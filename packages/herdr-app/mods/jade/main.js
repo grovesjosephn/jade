@@ -329,7 +329,7 @@ export default class Jade extends View {
       .child(div().text_size(11).text_color(t.dim).child(String(count)));
   }
 
-  card(report, ctx, width) {
+  card(report, ctx) {
     const { t, ps, ags, shownSpace } = ctx;
     const target = { name: report.workspace, path: report.path };
     const isMain = report.workspace === "main";
@@ -354,8 +354,11 @@ export default class Jade extends View {
       .when(!space, (el) => el.border(1.5).border_color(t.dim));
     return v_flex()
       .id(`card-${report.workspace}`)
-      .flex_none()
-      .w(width)
+      // Sized by the row, not by a measured width: the measure isn't in the units the drawing is zoomed by.
+      .flex_grow(1)
+      .flex_shrink(1)
+      .flex_basis(MIN_CARD)
+      .min_w(0)
       .rounded(10)
       .overflow_hidden()
       .border(1)
@@ -578,13 +581,13 @@ export default class Jade extends View {
   }
 
   // main first, then feature workspaces and review workspaces, each under a small heading.
-  cards(ctx, width) {
+  cards(ctx) {
     const main = this.reports.filter((r) => r.workspace === "main");
     const reviews = this.reports.filter((r) => isTicket(r.workspace));
     const features = this.reports.filter((r) => r.workspace !== "main" && !isTicket(r.workspace));
-    const out = main.map((r) => this.card(r, ctx, width));
-    if (features.length) out.push(this.section(ctx.t, "Workspaces", features.length), ...features.map((r) => this.card(r, ctx, width)));
-    if (reviews.length) out.push(this.section(ctx.t, "Reviews", reviews.length), ...reviews.map((r) => this.card(r, ctx, width)));
+    const out = main.map((r) => this.card(r, ctx));
+    if (features.length) out.push(this.section(ctx.t, "Workspaces", features.length), ...features.map((r) => this.card(r, ctx)));
+    if (reviews.length) out.push(this.section(ctx.t, "Reviews", reviews.length), ...reviews.map((r) => this.card(r, ctx)));
     return out;
   }
 
@@ -603,10 +606,6 @@ export default class Jade extends View {
         }
       });
     if (!this.hub) return base.child(this.empty(t));
-    // Columns of cards about 380px wide, as many as fit.
-    const inner = Math.max(0, this.width - PAD * 2);
-    const columns = Math.max(1, Math.min(this.reports.length || 1, Math.floor((inner + GAP) / (MIN_CARD + GAP))));
-    const cardWidth = Math.floor((inner - GAP * (columns - 1)) / columns);
     const list = div()
       .id("jade-workspaces")
       .overflow_y_scroll()
@@ -617,7 +616,7 @@ export default class Jade extends View {
       .items_start()
       .content_start()
       .gap(GAP)
-      .children(this.cards(ctx, cardWidth))
+      .children(this.cards(ctx))
       .when(this.reports.length === 0 && !this.loading, (el) => el.child(div().p(12).text_color(t.dim).child("No workspaces yet.")));
     // A popup is as tall as its content (up to its height), so there the list sizes to
     // its cards; in a pane or tab it fills what the header and footer leave.
