@@ -450,6 +450,7 @@ export default class Jade extends View {
     const s = summary(this.reports);
     const stat = (n, word, color) =>
       h_flex()
+        .flex_none()
         .gap(4)
         .items_baseline()
         .child(div().text_size(13).font_semibold().text_color(n && color ? color : t.foreground).child(String(n)))
@@ -481,7 +482,7 @@ export default class Jade extends View {
             v_flex()
               .flex_1()
               .min_w(0)
-              .child(h_flex().gap(6).items_baseline().child(div().text_size(15).font_semibold().text_color(t.foreground).child("jade")).when(Boolean(this.version), (el) => el.child(div().text_size(11).text_color(t.dim).child(`v${this.version}`))))
+              .child(h_flex().min_w(0).overflow_hidden().gap(6).items_baseline().child(div().text_size(15).font_semibold().text_color(t.foreground).child("jade")).when(Boolean(this.version), (el) => el.child(div().text_size(11).text_color(t.dim).child(`v${this.version}`))))
               .child(div().truncate().text_size(11.5).text_color(t.muted).child(this.hub ? tilde(this.hub, home()) + (this.org ? `  ·  ${this.org}` : "") : ""))
           )
           .child(
@@ -510,7 +511,9 @@ export default class Jade extends View {
       .when(this.reports.length > 0, (el) =>
         el.child(
           h_flex()
-            .gap(14)
+            .flex_wrap()
+            .gap_x(14)
+            .gap_y(2)
             .child(stat(s.apps, s.apps === 1 ? "app" : "apps"))
             .child(stat(s.workspaces, s.workspaces === 1 ? "workspace" : "workspaces"))
             .child(stat(s.dirty, "with changes", t.ansi3))
@@ -529,11 +532,15 @@ export default class Jade extends View {
       .bg(t.chrome)
       .child(
         h_flex()
+          .flex_wrap()
           .gap(8)
           .items_center()
           .child(
             Input.new(this.input)
-              .flex_1()
+              .flex_grow(1)
+              .flex_shrink(1)
+              .flex_basis(140)
+              .min_w(0)
               .h(30)
               .px(10)
               .items_center()
