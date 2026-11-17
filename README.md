@@ -177,7 +177,7 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | `jade review <ticket> [--pick app=branch] [--no-gh] [--dry-run]` | Fetch every app, then create `workspace/<ticket>/` with only the apps that have a branch (or, via `gh`, an open PR title) matching the ticket, each checked out on its real branch. Apps with several candidates are left out until you choose one with `--pick`. |
 | `jade workspace list [--json]` | List every workspace and the branch each app is on. |
 | `jade workspace update [workspace]` | Merge each app's latest default branch into a workspace (the current one by default, or `main`). |
-| `jade workspace remove <name> [-d] [-f]` | Remove a workspace's worktrees. `-d` also deletes branch `<name>` in the apps that have it, skipping unmerged ones unless you add `-f`, and reports any other refusal with git's reason. Unpublished apps' unmerged branches are never force-deleted. |
+| `jade workspace remove <name> [--apps a,b] [-d] [-f]` | Remove a workspace's worktrees. `-d` also deletes branch `<name>` in the apps that have it, skipping unmerged ones unless you add `-f`, and reports any other refusal with git's reason. Unpublished apps' unmerged branches are never force-deleted. `--apps` removes only the named apps and keeps the workspace: it drops them from `.jade-group.json` so they aren't reported missing, and refuses a worktree with uncommitted changes or a detached HEAD unless you add `-f`. |
 
 ### Day-to-day
 

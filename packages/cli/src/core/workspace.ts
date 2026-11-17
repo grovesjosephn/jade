@@ -9,6 +9,11 @@ import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-ba
  * from there would introduce a circular import.
  */
 
+/** The app names in a comma-separated `--apps` value: trimmed, deduplicated, blanks dropped. */
+export function parseAppNames(raw: string): string[] {
+  return Array.from(new Set(raw.split(",").map((a) => a.trim()).filter(Boolean)));
+}
+
 export interface ResolvedApp {
   name: string;
   /** Absolute path the app's worktree would live at, whether or not it exists */

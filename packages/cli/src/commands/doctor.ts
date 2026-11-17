@@ -6,7 +6,7 @@ import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
-import { readWorkspaceMeta, writeWorkspaceMeta, type WorkspaceMeta } from "../core/workspace-meta.ts";
+import { readWorkspaceMeta, subsetMeta, writeWorkspaceMeta, type WorkspaceMeta } from "../core/workspace-meta.ts";
 import { copyEnvToWorktree } from "../core/env.ts";
 import { buildAttention, collectApps, type AppReport, type Attention } from "../core/health.ts";
 import type { JadeConfig } from "../core/config.ts";
@@ -106,7 +106,7 @@ function subsetMetaFor(workspace: ResolvedWorkspace): WorkspaceMeta | null {
   if (workspace.isMain) return null;
   const present = workspace.apps.filter((a) => a.present);
   if (present.length === 0 || present.length === workspace.apps.length) return null;
-  return { kind: "subset", branches: Object.fromEntries(present.map((a) => [a.name, workspace.name])) };
+  return subsetMeta(workspace.name, present.map((a) => a.name));
 }
 
 /**

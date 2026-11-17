@@ -8,6 +8,7 @@ import { copyEnvToWorktree } from "../../core/env.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../../adapters/fs-backend.ts";
 import { hubArgs, resolveHub } from "../../core/hub.ts";
 import { readWorkspaceMeta, writeWorkspaceMeta } from "../../core/workspace-meta.ts";
+import { parseAppNames } from "../../core/workspace.ts";
 
 export type SelectAppsFn = (apps: string[]) => Promise<string[] | symbol>;
 
@@ -46,7 +47,7 @@ export type ResolvedAppsList = {
 
 /** Parses a comma-separated `--apps` value against the known/candidate app lists. Pure and unit-testable. */
 export function resolveAppsList(rawApps: string, bareRepos: string[], candidateApps: string[]): ResolvedAppsList {
-  const requested = Array.from(new Set(rawApps.split(",").map((a) => a.trim()).filter(Boolean)));
+  const requested = parseAppNames(rawApps);
   const invalid = requested.filter((a) => !bareRepos.includes(a));
   const valid = requested.filter((a) => bareRepos.includes(a));
   return {

@@ -19,7 +19,8 @@ export interface WorkspaceMeta {
    * review: built by `jade review` from a ticket. import: made by `jade
    * import` for a branch whose name can't be a workspace name (e.g. `feature/x`).
    * subset: made by `jade workspace add` with only some of the hub's apps
-   * (`--apps`, or a partial pick at the prompt), so the rest are expected absent.
+   * (`--apps`, or a partial pick at the prompt), or left with only some by
+   * `jade workspace remove --apps`, so the rest are expected absent.
    */
   kind: WorkspaceKind;
   /** For review workspaces, the id the workspace was built from, e.g. JADE-01 */
@@ -61,6 +62,27 @@ export async function writeWorkspaceMeta(
   fs: FileSystemBackend = realFileSystemBackend
 ): Promise<void> {
   await fs.writeFile(getWorkspaceMetaPath(workspacePath), JSON.stringify(meta, null, 2) + "\n");
+}
+
+/** Subset metadata listing `apps`, each on the workspace's own branch. */
+export function subsetMeta(workspaceName: string, apps: string[]): WorkspaceMeta {
+  return { kind: "subset", branches: Object.fromEntries(apps.map((app) => [app, workspaceName])) };
+}
+
+/**
+ * The metadata once `removed` apps leave the workspace. Metadata that exists
+ * drops their entries and keeps its kind. A workspace without metadata expects
+ * every hub app, so it becomes a subset of the apps that `remain`.
+ */
+export function withoutApps(
+  meta: WorkspaceMeta | null,
+  workspaceName: string,
+  removed: string[],
+  remain: string[]
+): WorkspaceMeta {
+  if (!meta) return subsetMeta(workspaceName, remain);
+  const branches = Object.fromEntries(Object.entries(meta.branches).filter(([app]) => !removed.includes(app)));
+  return { ...meta, branches };
 }
 
 /**

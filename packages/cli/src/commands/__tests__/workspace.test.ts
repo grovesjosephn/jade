@@ -685,3 +685,121 @@ describe("workspace add records which apps belong in the workspace", () => {
     expect((await readWorkspaceMeta(workspacePath("feat")))?.branches).toEqual({ api: "feat", web: "feat" });
   });
 });
+
+describe("workspace remove --apps", () => {
+  let fx: Awaited<ReturnType<typeof createHubFixture>>;
+
+  afterEach(async () => {
+    if (fx) await fx.tempDir.cleanup();
+  });
+
+  const workspacePath = (name: string) => join(fx.root, "workspace", name);
+  const add = (args: Record<string, unknown>) =>
+    makeWorkspaceAddCommand(fx.mock.git, selectNone).run!({ args: { hub: fx.root, ...args } } as any);
+  const remove = (args: Record<string, unknown>) =>
+    makeWorkspaceRemoveCommand(fx.mock.git).run!({ args: { hub: fx.root, name: "feat", ...args } } as any);
+  const exists = (path: string) => realFileSystemBackend.pathExists(path);
+  const dirty = (app: string) =>
+    fx.mock.getState(fx.barePath(app))!.statuses.set(fx.appPath("feat", app), { staged: 0, unstaged: 1, untracked: 0 });
+
+  test("removes only the named apps and drops them from the workspace's subset", async () => {
+    fx = await createHubFixture(["api", "web", "docs"]);
+    await add({ name: "feat", apps: "api,web" });
+    await remove({ apps: "web" });
+
+    expect(await exists(fx.appPath("feat", "web"))).toBe(false);
+    expect(await exists(fx.appPath("feat", "api"))).toBe(true);
+    expect(await readWorkspaceMeta(workspacePath("feat"))).toEqual({ kind: "subset", branches: { api: "feat" } });
+  });
+
+  test("a workspace without metadata becomes a subset of the apps it still holds", async () => {
+    fx = await createHubFixture(["api", "web", "docs"]);
+    await add({ name: "feat", all: true });
+    await remove({ apps: "docs" });
+
+    expect(await readWorkspaceMeta(workspacePath("feat"))).toEqual({
+      kind: "subset",
+      branches: { api: "feat", web: "feat" },
+    });
+  });
+
+  test("keeps the workspace's own files", async () => {
+    fx = await createHubFixture(["api", "web"]);
+    await add({ name: "feat", all: true });
+    await realFileSystemBackend.writeFile(join(workspacePath("feat"), "NOTES.md"), "keep\n");
+    await remove({ apps: "web" });
+
+    expect(await realFileSystemBackend.readFile(join(workspacePath("feat"), "NOTES.md"))).toBe("keep\n");
+  });
+
+  test("refuses, removing nothing, when a named app has uncommitted changes", async () => {
+    fx = await createHubFixture(["api", "web", "docs"]);
+    await add({ name: "feat", all: true });
+    dirty("web");
+
+    await expectsExit(async () => void (await withCapturedConsole(() => remove({ apps: "docs,web" }))));
+    expect(await exists(fx.appPath("feat", "web"))).toBe(true);
+    expect(await exists(fx.appPath("feat", "docs"))).toBe(true);
+    expect(await readWorkspaceMeta(workspacePath("feat"))).toBeNull();
+  });
+
+  test("refuses a detached HEAD", async () => {
+    fx = await createHubFixture(["api", "web"]);
+    await add({ name: "feat", all: true });
+    fx.mock.getState(fx.barePath("web"))!.worktrees.set(fx.appPath("feat", "web"), "HEAD");
+
+    await expectsExit(async () => void (await withCapturedConsole(() => remove({ apps: "web" }))));
+    expect(await exists(fx.appPath("feat", "web"))).toBe(true);
+  });
+
+  test("-f removes a worktree with uncommitted changes", async () => {
+    fx = await createHubFixture(["api", "web"]);
+    await add({ name: "feat", all: true });
+    dirty("web");
+    await remove({ apps: "web", force: true });
+
+    expect(await exists(fx.appPath("feat", "web"))).toBe(false);
+  });
+
+  test("naming an app listed in the metadata but with no worktree drops the entry", async () => {
+    fx = await createHubFixture(["api", "web", "gone"]);
+    await add({ name: "feat", all: true });
+    await realFileSystemBackend.remove(fx.appPath("feat", "gone"));
+    await realFileSystemBackend.writeFile(
+      join(workspacePath("feat"), ".jade-group.json"),
+      JSON.stringify({ kind: "subset", branches: { api: "feat", web: "feat", gone: "feat" } })
+    );
+    await remove({ apps: "gone" });
+
+    expect((await readWorkspaceMeta(workspacePath("feat")))?.branches).toEqual({ api: "feat", web: "feat" });
+    expect(await exists(fx.appPath("feat", "api"))).toBe(true);
+    expect(fx.mock.calls.filter((c) => c.method === "worktreeRemove")).toHaveLength(0);
+  });
+
+  test("rejects an unknown app", async () => {
+    fx = await createHubFixture(["api", "web"]);
+    await add({ name: "feat", all: true });
+
+    await expectsExit(async () => void (await withCapturedConsole(() => remove({ apps: "nope" }))));
+    expect(await exists(fx.appPath("feat", "api"))).toBe(true);
+  });
+
+  test("refuses to remove every app, pointing at removing the workspace", async () => {
+    fx = await createHubFixture(["api", "web"]);
+    await add({ name: "feat", all: true });
+
+    await expectsExit(async () => void (await withCapturedConsole(() => remove({ apps: "api,web" }))));
+    expect(await exists(fx.appPath("feat", "api"))).toBe(true);
+    expect(await exists(workspacePath("feat"))).toBe(true);
+  });
+
+  test("-d deletes the workspace's branch in the removed apps only", async () => {
+    fx = await createHubFixture(["api", "web"]);
+    await add({ name: "feat", all: true });
+    await withCapturedConsole(() => remove({ apps: "web", deleteBranches: true }));
+
+    const deletes = fx.mock.calls.filter((c) => c.method === "deleteBranch");
+    expect(deletes).toHaveLength(1);
+    expect(deletes[0]!.args[0]).toBe(fx.appPath("main", "web"));
+  });
+});
