@@ -290,29 +290,40 @@ describe("status command — workspace view", () => {
     expect(out).toContain("(none)");
   });
 
-  test("flags branch drift and offers a checkout fix", async () => {
+  test("does not flag a feature workspace app on a differently named branch", async () => {
     const { hubPath, mock, barePath, appPath } = await setup({
       apps: ["app1"],
       workspace: "feat-x",
     });
 
-    // Simulate gitWorktreeAdd's uniquified-branch fallback.
+    // A branch cut off to better describe the work, or gitWorktreeAdd's uniquified fallback.
     mock.getState(barePath("app1"))!.worktrees.set(appPath("app1"), "feat-x-a1b2c3d");
 
-    // The terse view shows the actual branch and marks it; the fix hint is JSON-only.
     const out = (await runStatus(hubPath, "feat-x", mock)).join("\n");
     expect(out).toContain("feat-x-a1b2c3d");
-    expect(out).toContain("[drift]");
+    expect(out).not.toContain("[drift]");
 
     const json = JSON.parse(
       (await runStatus(hubPath, "feat-x", mock, { json: true })).join("")
     );
+    expect(json.apps[0].drift).toBe(false);
+    expect(json.attention).toEqual([]);
+  });
+
+  test("flags the main workspace on a non-default branch and offers a checkout fix", async () => {
+    const { hubPath, mock, barePath } = await setup({ apps: ["app1"] });
+    mock.getState(barePath("app1"))!.worktrees.set(join(hubPath, "main", "app1"), "side");
+
+    const out = (await runStatus(hubPath, "main", mock)).join("\n");
+    expect(out).toContain("[drift]");
+
+    const json = JSON.parse((await runStatus(hubPath, "main", mock, { json: true })).join(""));
     expect(json.apps[0].drift).toBe(true);
     expect(json.attention).toContainEqual(
       expect.objectContaining({
         app: "app1",
         kind: "branch-drift",
-        fix: expect.stringContaining("jade checkout feat-x --app app1"),
+        fix: expect.stringContaining("jade checkout main --app app1"),
       })
     );
   });

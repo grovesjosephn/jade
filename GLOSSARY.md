@@ -92,12 +92,13 @@ HEAD. `jade workspace add --from <branch|tag|commit>` sets another.
 
 **Suffixed branch.** When git won't check out the expected branch, because
 another worktree has it or a name like `test/x` clashes with `test`, jade
-creates `<branch>-<short sha>` instead. That app is then in drift.
+creates `<branch>-<short sha>` instead. Feature workspaces don't mind: an app can be on any branch there.
 
 ## Health
 
-**Drift** (`branch-drift`). An app that's on a different branch from the one
-expected.
+**Drift** (`branch-drift`). An app in `main/` that's on a different branch from the
+default one. Feature workspaces never drift, because the branch an app is on there
+is the user's call.
 
 **Detached HEAD** (`detached-head`). An app worktree that isn't on any branch.
 

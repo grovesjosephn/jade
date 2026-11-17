@@ -121,7 +121,7 @@ A few details worth knowing:
 
 - **Hub discovery.** Any jade command run from inside the tree walks up until it finds `.bare/`, so you can run it from any workspace or app directory. Pass `--hub <path>` to point at a hub explicitly.
 - **Upstream tracking.** `git clone --bare` leaves out the fetch refspec. jade adds it back and does an initial fetch, so new worktrees track `origin/<branch>` automatically.
-- **Branch collisions.** Git won't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. When either happens, jade creates a uniquely suffixed branch instead (e.g. `feat-x-a1b2c3d`), and `jade status` reports that app as `[drift]`.
+- **Branch collisions.** Git won't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. When either happens, jade creates a uniquely suffixed branch instead (e.g. `feat-x-a1b2c3d`). A workspace's name is where its apps start, not a rule: an app can sit on any branch, and `jade status` only reports `[drift]` for an app in `main/` that's off its default branch.
 - **`.env` templates.** Files in `.env/<app>/.env` are copied into new worktrees by `workspace add`, and into every worktree by `jade env sync`.
 
 ### `jade.json`
@@ -201,14 +201,14 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 ### Checking on a workspace
 
 `jade status` adapts to where you run it. Inside a workspace, it lists each app and its
-branch, and marks anything that doesn't match:
+branch, and marks anything that looks wrong:
 
 ```console
 $ cd ~/work/acme/workspace/feat-navigation
 $ jade status
 workspace: feat-navigation
   frontend  feat-navigation
-  backend   feat-navigation-a1b2c3d  [drift]
+  backend   feat-navigation-v2
 ```
 
 Pass a name (`jade status feat-auth`) to report on a workspace from anywhere, or
@@ -219,7 +219,7 @@ safe fixes for you.
 
 A workspace made by `jade review` records each app's expected branch in
 `workspace/<ticket>/.jade-group.json`. That way `status` and `doctor` don't count
-its PR branches as drift, or its left-out apps as missing.
+its left-out apps as missing.
 
 ## 🖥️ herdr-tui & tmux
 

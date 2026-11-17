@@ -80,8 +80,8 @@ export function expectedBranch(workspaceName: string, appName: string, meta: Wor
  * - "default": no metadata, and `branch` is the workspace's name, which is what a
  *   workspace without metadata expects anyway. Nothing written.
  * - "mismatch": no metadata, and `branch` differs from the workspace's name.
- *   Nothing written; status will report the app as drifted unless the caller
- *   writes metadata for the workspace itself.
+ *   Nothing written; the caller writes metadata for the workspace itself if
+ *   doctor should know the app's branch.
  */
 export async function recordAppBranch(
   workspacePath: string,
