@@ -43,6 +43,40 @@ export function spaceForWorkspace(workspace, spaceList, paneList) {
   );
 }
 
+/**
+ * The workspace you're working in: the one whose space is shown, else the one
+ * holding the focused terminal's folder. null when neither is a workspace.
+ */
+export function currentWorkspace(reports, shownSpace, focusedCwd, spaceList, paneList) {
+  if (shownSpace) {
+    const hit = reports.find(
+      (r) => spaceForWorkspace({ name: r.workspace, path: r.path }, spaceList, paneList)?.id === shownSpace.id
+    );
+    if (hit) return hit.workspace;
+  }
+  return reports.find((r) => inside(focusedCwd, r.path))?.workspace ?? null;
+}
+
+/**
+ * Whether a card shows its apps and fixes. Only the current workspace starts open;
+ * `overrides` (name -> boolean) holds what the user toggled.
+ */
+export const isExpanded = (name, current, overrides) => overrides[name] ?? name === current;
+
+/**
+ * The cards in display order: the current workspace first, on its own, then main,
+ * feature workspaces and review workspaces. Each workspace appears once.
+ */
+export function arrangeCards(reports, current) {
+  const rest = reports.filter((r) => r.workspace !== current);
+  return {
+    current: reports.find((r) => r.workspace === current) ?? null,
+    main: rest.filter((r) => r.workspace === "main"),
+    features: rest.filter((r) => r.workspace !== "main" && !isTicket(r.workspace)),
+    reviews: rest.filter((r) => isTicket(r.workspace)),
+  };
+}
+
 /** Agents whose pane sits in `dir`, with the pane's folder. */
 export function agentsIn(dir, agentList, paneList) {
   const cwd = new Map(paneList.map((p) => [p.pane, p.cwd]));
@@ -83,6 +117,12 @@ export const problems = (report) => (report?.attention ?? []).filter((a) => a.ki
  * every app in the hub.
  */
 export const shownApps = (report) => (report.workspace === "main" ? [] : (report.apps ?? []).filter((a) => a.present));
+
+/**
+ * Whether a card has anything to fold away. main's card is just a way to open it,
+ * unless its status failed or it has something to fix.
+ */
+export const hasBody = (report) => report.workspace !== "main" || Boolean(report.failed) || problems(report).length > 0;
 
 /**
  * The hub summary from `jade status --root --json`, from jade 0.4 (view "hub",

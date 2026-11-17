@@ -4,6 +4,7 @@ Notable changes to `jade`, a CLI for managing multi-repo development hubs built 
 
 ## Unreleased
 
+- herdr-app mod: workspace cards start folded to their header, except the current one (the workspace whose space is shown, else the one holding the focused terminal's folder), which is open and listed first. A folded card shows an "N to fix" pill when it has problems, and a chevron on each header opens or folds it.
 - `jade workspace add` with only some of the hub's apps (`--apps`, or a partial pick at the prompt) now records them in `.jade-group.json` (`kind: "subset"`). `jade status` and `jade doctor` no longer report the other apps as missing, and `jade doctor --add-missing` no longer creates worktrees for them. Apps added to the workspace later are added to the list. Workspaces with every app, and ones created before this change, keep the default shape.
 
 ## 0.4.0 — 2026-11

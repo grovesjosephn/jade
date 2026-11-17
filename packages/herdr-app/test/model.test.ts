@@ -2,8 +2,12 @@ import { describe, test, expect } from "bun:test";
 import {
   agentsIn,
   appState,
+  arrangeCards,
   changes,
+  currentWorkspace,
+  hasBody,
   inside,
+  isExpanded,
   mostUrgent,
   orderWorkspaces,
   problems,
@@ -129,5 +133,58 @@ describe("jade herdr-app model", () => {
     expect(readHubView(old)).toEqual({ hub: "/h", workspaces: ["main", "x"], version: "0.3.0", orgUrl: "acme" });
     expect(readHubView({ view: "workspace", workspace: "x" })).toBeNull();
     expect(readHubView(null)).toBeNull();
+  });
+
+  describe("collapsing cards", () => {
+    const report = (workspace: string, over: Record<string, unknown> = {}) => ({
+      workspace,
+      path: workspace === "main" ? `${ROOT}/main` : `${ROOT}/workspace/${workspace}`,
+      apps: [],
+      attention: [],
+      ...over,
+    });
+    const reports = [report("main"), report("auth"), report("zeta"), report("JADE-1")];
+    const space = (id: string, name: string, folder: string) => ({ id, name, named: true, machine: null, folder, tabs: [{ id: `${id}1` }] });
+
+    test("the current workspace is the one whose space is shown", () => {
+      const spaces = [space("a", "main", `${ROOT}/main`), space("b", "zeta", `${ROOT}/workspace/zeta`)];
+      expect(currentWorkspace(reports, spaces[1], null as any, spaces, [])).toBe("zeta");
+    });
+
+    test("without a workspace space shown, the focused terminal's folder decides", () => {
+      const other = space("x", "scratch", "/elsewhere");
+      expect(currentWorkspace(reports, other, `${ROOT}/workspace/auth/api/src`, [other], [])).toBe("auth");
+      expect(currentWorkspace(reports, other, "/elsewhere", [other], [])).toBeNull();
+    });
+
+    test("only the current workspace starts open, and a toggle wins either way", () => {
+      expect(isExpanded("auth", "auth", {})).toBe(true);
+      expect(isExpanded("zeta", "auth", {})).toBe(false);
+      expect(isExpanded("zeta", "auth", { zeta: true })).toBe(true);
+      expect(isExpanded("auth", "auth", { auth: false })).toBe(false);
+    });
+
+    test("the current workspace goes first and appears once", () => {
+      const arranged = arrangeCards(reports, "zeta");
+      expect(arranged.current?.workspace).toBe("zeta");
+      expect(arranged.main.map((r) => r.workspace)).toEqual(["main"]);
+      expect(arranged.features.map((r) => r.workspace)).toEqual(["auth"]);
+      expect(arranged.reviews.map((r) => r.workspace)).toEqual(["JADE-1"]);
+    });
+
+    test("main as the current workspace isn't listed twice, and no current leaves every card in place", () => {
+      expect(arrangeCards(reports, "main").main).toEqual([]);
+      const none = arrangeCards(reports, null);
+      expect(none.current).toBeNull();
+      expect(none.main).toHaveLength(1);
+      expect(none.features).toHaveLength(2);
+    });
+
+    test("main folds only when it has something to hide", () => {
+      expect(hasBody(report("main"))).toBe(false);
+      expect(hasBody(report("main", { failed: "boom" }))).toBe(true);
+      expect(hasBody(report("main", { attention: [{ app: "api", kind: "branch-drift", message: "x", fix: "y" }] }))).toBe(true);
+      expect(hasBody(report("auth"))).toBe(true);
+    });
   });
 });

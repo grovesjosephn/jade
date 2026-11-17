@@ -16,6 +16,10 @@ import { exec, run, props, theme, spaces, panes, agents, focused, home, shared, 
 import {
   agentsIn,
   appState,
+  arrangeCards,
+  currentWorkspace,
+  hasBody,
+  isExpanded,
   inside,
   isTicket,
   mostUrgent,
@@ -53,6 +57,7 @@ export default class Jade extends View {
     this.reports = []; // jade status --json per workspace, in display order
     this.loading = false;
     this.busy = {}; // action key -> what it's doing
+    this.expanded = {}; // workspace -> true/false once the user toggles its card
     this.width = 400;
     this.input = InputState.new({ value: "", placeholder: "new workspace: a branch name" });
     this.input.on("change", (_e, cx) => {
@@ -338,6 +343,8 @@ export default class Jade extends View {
     const status = mostUrgent(here.map((a) => a.status));
     const fixes = problems(report);
     const shown = Boolean(space && shownSpace && space.id === shownSpace.id);
+    const foldable = hasBody(report);
+    const open = !foldable || isExpanded(report.workspace, ctx.current, this.expanded);
     const review = isTicket(report.workspace);
     const fixKey = `fix-${report.workspace}`;
     const apps = shownApps(report);
@@ -390,8 +397,24 @@ export default class Jade extends View {
                   .items_center()
                   .child(div().min_w(0).truncate().text_size(13.5).font_semibold().text_color(t.foreground).child(report.workspace))
                   .when(review, (el) => el.child(this.pill("review", t.accent, t.accent + "22")))
+                  // A folded card hides its fix row, so say there's something in it.
+                  .when(!open && fixes.length > 0, (el) => el.child(this.pill(`${fixes.length} to fix`, t.blocked, t.blocked + "26")))
               )
               .child(div().truncate().text_size(11.5).text_color(t.dim).child(meta))
+          )
+          .when(foldable, (el) =>
+            el.child(
+              this.button(
+                `fold-${report.workspace}`,
+                open ? "chevron-up" : "chevron-down",
+                "",
+                (cx) => {
+                  this.expanded[report.workspace] = !open;
+                  cx.notify();
+                },
+                { tip: open ? "Collapse" : "Show its apps" }
+              )
+            )
           )
           .when(!shown, (el) =>
             el.child(
@@ -401,11 +424,11 @@ export default class Jade extends View {
             )
           )
       )
-      .when(Boolean(report.failed), (el) => el.child(div().px(12).pb(10).text_size(12).text_color(t.blocked).child(report.failed)))
-      .when(!report.failed && !isMain && apps.length === 0, (el) =>
+      .when(open && Boolean(report.failed), (el) => el.child(div().px(12).pb(10).text_size(12).text_color(t.blocked).child(report.failed)))
+      .when(open && !report.failed && !isMain && apps.length === 0, (el) =>
         el.child(div().px(12).py(8).border_t(1).border_color(t.border).text_size(12).text_color(t.dim).child("No apps yet: jade add <repo>, or jade create <name> for a new one."))
       )
-      .when(apps.length > 0, (el) =>
+      .when(open && apps.length > 0, (el) =>
         el.child(
           v_flex()
             .pt(3)
@@ -415,7 +438,7 @@ export default class Jade extends View {
             .children(apps.map((app, i) => this.appRow(report, app, i, ctx)))
         )
       )
-      .when(fixes.length > 0, (el) =>
+      .when(open && fixes.length > 0, (el) =>
         el.child(
           h_flex()
             .px(12)
@@ -587,12 +610,11 @@ export default class Jade extends View {
       );
   }
 
-  // main first, then feature workspaces and review workspaces, each under a small heading.
+  // The current workspace first and open, then main, then feature workspaces and review
+  // workspaces under small headings, folded unless the user opened them.
   cards(ctx) {
-    const main = this.reports.filter((r) => r.workspace === "main");
-    const reviews = this.reports.filter((r) => isTicket(r.workspace));
-    const features = this.reports.filter((r) => r.workspace !== "main" && !isTicket(r.workspace));
-    const out = main.map((r) => this.card(r, ctx));
+    const { current, main, features, reviews } = arrangeCards(this.reports, ctx.current);
+    const out = [...(current ? [current] : []), ...main].map((r) => this.card(r, ctx));
     if (features.length) out.push(this.section(ctx.t, "Workspaces", features.length), ...features.map((r) => this.card(r, ctx)));
     if (reviews.length) out.push(this.section(ctx.t, "Reviews", reviews.length), ...reviews.map((r) => this.card(r, ctx)));
     return out;
@@ -602,6 +624,7 @@ export default class Jade extends View {
     const t = theme();
     const ctx = { t, ps: panes(), ags: agents(), spaceList: spaces() };
     ctx.shownSpace = ctx.spaceList.find((s) => s.active) ?? null;
+    ctx.current = currentWorkspace(this.reports, ctx.shownSpace, focused()?.cwd, ctx.spaceList, ctx.ps);
     const base = v_flex()
       .id("root")
       .size_full()
