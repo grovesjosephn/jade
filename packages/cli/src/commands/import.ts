@@ -243,8 +243,8 @@ export function makeImportCommand(
         process.exit(1);
       }
 
-      // A workspace whose name isn't its branch needs metadata saying so, or
-      // status and doctor report the app as drifted (and doctor would move it).
+      // A workspace whose name isn't its branch needs metadata saying so, so
+      // doctor knows where to put a detached HEAD or a missing worktree.
       const workspacePath = plan.workspace ? getWorkspacePath(hub, plan.workspace) : null;
       const workspaceExisted = workspacePath ? await fs.pathExists(workspacePath) : false;
       const workspaceMeta = workspacePath && workspaceExisted ? await readWorkspaceMeta(workspacePath, fs) : null;

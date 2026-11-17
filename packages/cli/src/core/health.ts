@@ -34,6 +34,11 @@ export interface AppReport {
   branch: string | null;
   /** The branch this workspace expects the app on; null when the app isn't expected here */
   expectedBranch: string | null;
+  /**
+   * On a different branch than `main/` tracks. Only `main/` can drift: a feature
+   * workspace's name is a starting point, and branching off it to better describe
+   * the work is normal, so it never counts.
+   */
   drift: boolean;
   detached: boolean;
   tree: (WorktreeStatus & { clean: boolean }) | null;
@@ -131,7 +136,7 @@ export async function collectApps(
           path: app.path,
           branch,
           expectedBranch: expected,
-          drift: !detached && expected !== null && branch !== expected,
+          drift: workspace.isMain && !detached && expected !== null && branch !== expected,
           detached,
           tree: tree
             ? { ...tree, clean: tree.staged === 0 && tree.unstaged === 0 && tree.untracked === 0 }
@@ -200,9 +205,7 @@ export function buildAttention(workspace: ResolvedWorkspace, apps: AppReport[]):
       attention.push({
         app: app.name,
         kind: "branch-drift",
-        message:
-          `on '${app.branch}', not '${target}' ` +
-          `(the branch was likely already checked out in another workspace)`,
+        message: `on '${app.branch}', not the default branch '${target}'`,
         fix: `cd ${workspace.path} && jade checkout ${target} --app ${app.name}`,
       });
     }

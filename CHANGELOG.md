@@ -4,6 +4,7 @@ Notable changes to `jade`, a CLI for managing multi-repo development hubs built 
 
 ## Unreleased
 
+- `jade status`, `jade doctor` and the herdr-app mod no longer report an app on a differently named branch as drift (`[drift]`, `branch-drift`) in a feature workspace. A workspace's name is where its apps start; cutting a branch that better describes the work is normal, and so is a suffixed branch from a collision. Drift now means an app in `main/` that's off its default branch. The workspace name (or recorded branch) is still where `doctor` puts a detached HEAD or a new worktree.
 - `jade workspace add` with only some of the hub's apps (`--apps`, or a partial pick at the prompt) now records them in `.jade-group.json` (`kind: "subset"`). `jade status` and `jade doctor` no longer report the other apps as missing, and `jade doctor --add-missing` no longer creates worktrees for them. Apps added to the workspace later are added to the list. Workspaces with every app, and ones created before this change, keep the default shape.
 
 ## 0.4.0 — 2026-11

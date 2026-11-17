@@ -33,59 +33,63 @@ describe("doctor", () => {
       ...opts,
     });
 
-  test("puts a drifted app back on the workspace branch", async () => {
+  test("puts a drifted main app back on its default branch", async () => {
     fx = await createHubFixture(["api"]);
-    await addWorkspace("feat", "api");
     const state = fx.mock.getState(fx.barePath("api"))!;
-    state.worktrees.set(fx.appPath("feat", "api"), "side");
+    state.worktrees.set(fx.appPath("main", "api"), "side");
 
-    const entries = await run("feat");
+    const entries = await run("main");
 
     expect(entries).toEqual([
-      expect.objectContaining({ app: "api", kind: "branch-drift", outcome: { status: "fixed", detail: "checked out feat" } }),
+      expect.objectContaining({ app: "api", kind: "branch-drift", outcome: { status: "fixed", detail: "checked out main" } }),
     ]);
-    expect(state.worktrees.get(fx.appPath("feat", "api"))).toBe("feat");
+    expect(state.worktrees.get(fx.appPath("main", "api"))).toBe("main");
   });
 
   test("dry run reports without checking out", async () => {
     fx = await createHubFixture(["api"]);
-    await addWorkspace("feat", "api");
     const state = fx.mock.getState(fx.barePath("api"))!;
-    state.worktrees.set(fx.appPath("feat", "api"), "side");
+    state.worktrees.set(fx.appPath("main", "api"), "side");
 
-    const entries = await run("feat", { dryRun: true });
+    const entries = await run("main", { dryRun: true });
 
     expect(entries[0]!.outcome.status).toBe("would-fix");
-    expect(state.worktrees.get(fx.appPath("feat", "api"))).toBe("side");
+    expect(state.worktrees.get(fx.appPath("main", "api"))).toBe("side");
   });
 
   test("won't check out over uncommitted changes", async () => {
     fx = await createHubFixture(["api"]);
-    await addWorkspace("feat", "api");
     const state = fx.mock.getState(fx.barePath("api"))!;
-    state.worktrees.set(fx.appPath("feat", "api"), "side");
-    state.statuses.set(fx.appPath("feat", "api"), { staged: 0, unstaged: 1, untracked: 0 });
+    state.worktrees.set(fx.appPath("main", "api"), "side");
+    state.statuses.set(fx.appPath("main", "api"), { staged: 0, unstaged: 1, untracked: 0 });
 
-    const entries = await run("feat");
+    const entries = await run("main");
 
     expect(entries[0]!.outcome).toEqual(
       expect.objectContaining({ status: "skipped", detail: expect.stringContaining("uncommitted changes") })
     );
-    expect(state.worktrees.get(fx.appPath("feat", "api"))).toBe("side");
+    expect(state.worktrees.get(fx.appPath("main", "api"))).toBe("side");
   });
 
   test("won't steal a branch checked out in another worktree", async () => {
     fx = await createHubFixture(["api"]);
-    await addWorkspace("feat", "api");
     const state = fx.mock.getState(fx.barePath("api"))!;
-    state.worktrees.set(fx.appPath("feat", "api"), "feat-mock");
-    state.worktrees.set(join(fx.root, "elsewhere"), "feat");
+    state.worktrees.set(fx.appPath("main", "api"), "side");
+    state.worktrees.set(join(fx.root, "elsewhere"), "main");
 
-    const entries = await run("feat");
+    const entries = await run("main");
 
     expect(entries[0]!.outcome).toEqual(
       expect.objectContaining({ status: "skipped", detail: expect.stringContaining("is checked out at") })
     );
+  });
+
+  test("leaves a feature workspace app on a branch cut from its workspace alone", async () => {
+    fx = await createHubFixture(["api"]);
+    await addWorkspace("feat", "api");
+    fx.mock.getState(fx.barePath("api"))!.worktrees.set(fx.appPath("feat", "api"), "feat-follow-up");
+
+    expect(await run("feat")).toEqual([]);
   });
 
   test("copies a missing .env", async () => {
