@@ -6,7 +6,7 @@ import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
-import { readWorkspaceMeta } from "../core/workspace-meta.ts";
+import { readWorkspaceMeta, writeWorkspaceMeta, type WorkspaceMeta } from "../core/workspace-meta.ts";
 import { copyEnvToWorktree } from "../core/env.ts";
 import { buildAttention, collectApps, type AppReport, type Attention } from "../core/health.ts";
 import type { JadeConfig } from "../core/config.ts";
@@ -22,7 +22,7 @@ export interface DoctorEntry {
   /** The pre-0.4 name for `workspace`, kept so older readers keep working. */
   group: string;
   app: string;
-  kind: Attention["kind"];
+  kind: Attention["kind"] | "adopt";
   message: string;
   outcome: FixOutcome;
 }
@@ -96,6 +96,20 @@ async function fixMissingEnv(ctx: FixContext, app: AppReport): Promise<FixOutcom
 }
 
 /**
+ * Subset metadata for a default-shape workspace that holds only some of the
+ * hub's apps, so status and doctor stop reporting the rest as missing. Each
+ * present app is expected on the workspace's own branch, which keeps real drift
+ * visible. null for main (it expects every app on its default branch), and when
+ * the workspace has no apps or already holds every one: there is nothing to record.
+ */
+function subsetMetaFor(workspace: ResolvedWorkspace): WorkspaceMeta | null {
+  if (workspace.isMain) return null;
+  const present = workspace.apps.filter((a) => a.present);
+  if (present.length === 0 || present.length === workspace.apps.length) return null;
+  return { kind: "subset", branches: Object.fromEntries(present.map((a) => [a.name, workspace.name])) };
+}
+
+/**
  * Diagnose one workspace and apply the safe fixes. Each attention kind maps to a
  * direct function call — the `fix` strings `jade status --json` prints are
  * for humans, not something to shell out.
@@ -106,15 +120,36 @@ export async function doctorWorkspace(
   git: GitBackend,
   fs: FileSystemBackend,
   config: JadeConfig,
-  opts: { dryRun: boolean; addMissing: boolean }
+  opts: { dryRun: boolean; addMissing: boolean; adopt?: boolean }
 ): Promise<DoctorEntry[]> {
   const workspace = await resolveWorkspace(hub, workspaceName, fs);
-  const meta = await readWorkspaceMeta(workspace.path, fs);
+  let meta = await readWorkspaceMeta(workspace.path, fs);
+  const entries: DoctorEntry[] = [];
+
+  // A workspace made before subset metadata existed expects every app. Adopt the
+  // apps it holds as its subset, then diagnose against that.
+  const adopted = opts.adopt && !meta ? subsetMetaFor(workspace) : null;
+  if (adopted) {
+    const kept = Object.keys(adopted.branches).length;
+    if (!opts.dryRun) await writeWorkspaceMeta(workspace.path, adopted, fs);
+    meta = adopted;
+    entries.push({
+      workspace: workspaceName,
+      group: workspaceName,
+      app: "(workspace)",
+      kind: "adopt",
+      message: `holds ${kept} of ${workspace.apps.length} apps; the rest are reported missing`,
+      outcome: {
+        status: opts.dryRun ? "would-fix" : "fixed",
+        detail: `${opts.dryRun ? "record" : "recorded"} ${kept} app${kept === 1 ? "" : "s"} as the workspace's subset (.jade-group.json)`,
+      },
+    });
+  }
+
   const apps = await collectApps(hub, workspace, git, fs, config, meta, true);
   const attention = buildAttention(workspace, apps);
-  const ctx: FixContext = { hub, workspace: workspace, git, fs, ...opts };
+  const ctx: FixContext = { hub, workspace: workspace, git, fs, dryRun: opts.dryRun, addMissing: opts.addMissing };
 
-  const entries: DoctorEntry[] = [];
   for (const item of attention) {
     // Not publishing yet is a choice, not a fault doctor should keep failing on.
     if (item.kind === "unpublished") continue;
@@ -151,7 +186,7 @@ export function makeDoctorCommand(
     meta: {
       name: "doctor",
       description:
-        "Find and fix workspace problems: branch drift, detached HEADs, missing .env files and (with --add-missing) missing worktrees",
+        "Find and fix workspace problems: branch drift, detached HEADs, missing .env files and (with --add-missing) missing worktrees. With --adopt, record a partial workspace's apps as its subset",
     },
     args: {
       name: {
@@ -167,6 +202,12 @@ export function makeDoctorCommand(
       addMissing: {
         type: "boolean",
         description: "Also create worktrees for apps missing from a workspace",
+        default: false,
+      },
+      adopt: {
+        type: "boolean",
+        description:
+          "For a default-shape workspace that holds only some of the hub's apps, record those apps as its subset so the rest stop being reported missing",
         default: false,
       },
       json: {
@@ -197,7 +238,7 @@ export function makeDoctorCommand(
       }
 
       const asJson = args.json as boolean;
-      const opts = { dryRun: args.dryRun as boolean, addMissing: args.addMissing as boolean };
+      const opts = { dryRun: args.dryRun as boolean, addMissing: args.addMissing as boolean, adopt: args.adopt as boolean };
       const jadeConfig = await config.readConfig(hub);
 
       setJsonMode(asJson);

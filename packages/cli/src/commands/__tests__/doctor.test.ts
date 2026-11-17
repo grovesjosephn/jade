@@ -7,7 +7,7 @@ import { expectsExit, withCapturedConsole } from "../../test/helpers.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
 import { realConfigBackend } from "../../core/config-backend.ts";
-import { writeWorkspaceMeta } from "../../core/workspace-meta.ts";
+import { readWorkspaceMeta, writeWorkspaceMeta } from "../../core/workspace-meta.ts";
 
 describe("doctor", () => {
   let fx: HubFixture;
@@ -26,7 +26,7 @@ describe("doctor", () => {
     await rm(join(fx.root, "workspace", name, ".jade-group.json"), { force: true });
   }
 
-  const run = async (workspace: string, opts: { dryRun?: boolean; addMissing?: boolean } = {}) =>
+  const run = async (workspace: string, opts: { dryRun?: boolean; addMissing?: boolean; adopt?: boolean } = {}) =>
     doctorWorkspace(fx.root, workspace, fx.mock.git, realFileSystemBackend, await realConfigBackend.readConfig(fx.root), {
       dryRun: false,
       addMissing: false,
@@ -109,6 +109,88 @@ describe("doctor", () => {
     const entries = await run("feat", { addMissing: true });
     expect(entries[0]!.outcome.status).toBe("fixed");
     expect(fx.mock.getState(fx.barePath("web"))!.worktrees.get(fx.appPath("feat", "web"))).toBe("feat");
+  });
+
+  describe("--adopt", () => {
+    const metaOf = (name: string) => readWorkspaceMeta(join(fx.root, "workspace", name));
+
+    test("records the apps a default-shape workspace holds, so the rest stop being missing", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      await addWorkspace("feat", "api");
+      expect(await metaOf("feat")).toBeNull();
+
+      const entries = await run("feat", { adopt: true });
+
+      expect(entries.map((e) => [e.kind, e.outcome.status])).toEqual([["adopt", "fixed"]]);
+      expect(await metaOf("feat")).toEqual({ kind: "subset", branches: { api: "feat" } });
+      expect(await run("feat")).toEqual([]);
+    });
+
+    test("without --adopt the missing apps are still reported and nothing is written", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      await addWorkspace("feat", "api");
+
+      expect((await run("feat")).map((e) => e.kind)).toEqual(["missing-worktree"]);
+      expect(await metaOf("feat")).toBeNull();
+    });
+
+    test("expects the workspace's own branch, so real drift stays visible", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      await addWorkspace("feat", "api");
+      fx.mock.getState(fx.barePath("api"))!.worktrees.set(fx.appPath("feat", "api"), "side");
+
+      const entries = await run("feat", { adopt: true, dryRun: true });
+
+      expect(entries.map((e) => [e.kind, e.outcome.status])).toEqual([
+        ["adopt", "would-fix"],
+        ["branch-drift", "would-fix"],
+      ]);
+    });
+
+    test("dry run writes nothing but diagnoses as if it had", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      await addWorkspace("feat", "api");
+
+      const entries = await run("feat", { adopt: true, dryRun: true });
+
+      expect(entries.map((e) => [e.kind, e.outcome.status])).toEqual([["adopt", "would-fix"]]);
+      expect(await metaOf("feat")).toBeNull();
+    });
+
+    test("leaves a workspace that holds every app alone", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      await addWorkspace("feat", "api,web");
+
+      expect(await run("feat", { adopt: true })).toEqual([]);
+      expect(await metaOf("feat")).toBeNull();
+    });
+
+    test("leaves a workspace that holds no apps alone", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      await mkdir(join(fx.root, "workspace", "empty"), { recursive: true });
+
+      expect((await run("empty", { adopt: true })).map((e) => e.kind)).not.toContain("adopt");
+      expect(await metaOf("empty")).toBeNull();
+    });
+
+    test("keeps existing metadata, such as a review workspace's recorded branches", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      await fx.mock.git.worktreeAdd(fx.barePath("api"), fx.appPath("JADE-7", "api"), "feature/JADE-7");
+      const review = { kind: "review", ticket: "JADE-7", branches: { api: "feature/JADE-7" } } as const;
+      await writeWorkspaceMeta(join(fx.root, "workspace", "JADE-7"), review);
+
+      await run("JADE-7", { adopt: true });
+
+      expect(await metaOf("JADE-7")).toEqual(review);
+    });
+
+    test("never adopts main", async () => {
+      fx = await createHubFixture(["api", "web"]);
+      fx.mock.getState(fx.barePath("api"))!.worktrees.set(fx.appPath("main", "api"), "main");
+
+      expect((await run("main", { adopt: true })).map((e) => e.kind)).not.toContain("adopt");
+      expect(await realFileSystemBackend.pathExists(join(fx.root, "main", ".jade-group.json"))).toBe(false);
+    });
   });
 
   test("a review workspace expects its recorded branches and no other apps", async () => {
