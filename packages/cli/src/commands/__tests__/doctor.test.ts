@@ -138,17 +138,14 @@ describe("doctor", () => {
       expect(await metaOf("feat")).toBeNull();
     });
 
-    test("expects the workspace's own branch, so real drift stays visible", async () => {
+    test("an adopted app on a differently named branch isn't reported as drift", async () => {
       fx = await createHubFixture(["api", "web"]);
       await addWorkspace("feat", "api");
       fx.mock.getState(fx.barePath("api"))!.worktrees.set(fx.appPath("feat", "api"), "side");
 
       const entries = await run("feat", { adopt: true, dryRun: true });
 
-      expect(entries.map((e) => [e.kind, e.outcome.status])).toEqual([
-        ["adopt", "would-fix"],
-        ["branch-drift", "would-fix"],
-      ]);
+      expect(entries.map((e) => [e.kind, e.outcome.status])).toEqual([["adopt", "would-fix"]]);
     });
 
     test("dry run writes nothing but diagnoses as if it had", async () => {

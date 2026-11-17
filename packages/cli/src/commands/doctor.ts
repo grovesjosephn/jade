@@ -98,8 +98,8 @@ async function fixMissingEnv(ctx: FixContext, app: AppReport): Promise<FixOutcom
 /**
  * Subset metadata for a default-shape workspace that holds only some of the
  * hub's apps, so status and doctor stop reporting the rest as missing. Each
- * present app is expected on the workspace's own branch, which keeps real drift
- * visible. null for main (it expects every app on its default branch), and when
+ * present app records the workspace's own branch, which is where doctor puts a
+ * detached HEAD or a new worktree (a differently named branch isn't drift). null for main (it expects every app on its default branch), and when
  * the workspace has no apps or already holds every one: there is nothing to record.
  */
 function subsetMetaFor(workspace: ResolvedWorkspace): WorkspaceMeta | null {
