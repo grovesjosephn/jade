@@ -5,6 +5,7 @@ import add from "./src/commands/add.ts";
 import remove from "./src/commands/remove.ts";
 import workspace from "./src/commands/workspace/index.ts";
 import { makeWorkspaceNewCommand } from "./src/commands/workspace/new.ts";
+import fork from "./src/commands/fork.ts";
 import checkout from "./src/commands/checkout.ts";
 import status from "./src/commands/status.ts";
 import open from "./src/commands/open.ts";
@@ -34,6 +35,7 @@ const main = defineCommand({
   subCommands: {
     init,
     new: makeWorkspaceNewCommand(),
+    fork,
     add,
     import: importCommand,
     create,

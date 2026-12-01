@@ -38,6 +38,37 @@ async function copyEnvFiles(
   return paths;
 }
 
+/**
+ * `jade fork` in a hub: give a new worktree the .env files of the worktree it
+ * was forked from. Each path the hub stores for the app (and the root `.env`)
+ * is taken from the source worktree when it has it, else from the store. A
+ * file the new worktree already has (one moved across as untracked work, say)
+ * is left alone. Returns the paths copied.
+ */
+export async function copyEnvFromWorktree(
+  hub: string,
+  appName: string,
+  sourceWorktree: string,
+  worktreePath: string,
+  fs: FileSystemBackend = realFileSystemBackend
+): Promise<string[]> {
+  const storeDir = resolve(hub, ".env", appName);
+  const paths = [...new Set([".env", ...(await listEnvPaths(storeDir, fs))])];
+  const copied: string[] = [];
+  for (const path of paths) {
+    const dest = resolve(worktreePath, path);
+    if (await fs.pathExists(dest)) continue;
+    const fromSource = resolve(sourceWorktree, path);
+    const fromStore = resolve(storeDir, path);
+    const source = (await fs.pathExists(fromSource)) ? fromSource : (await fs.pathExists(fromStore)) ? fromStore : null;
+    if (!source) continue;
+    await fs.mkdirp(dirname(dest));
+    await fs.copyFile(source, dest);
+    copied.push(path);
+  }
+  return copied;
+}
+
 export async function copyEnvToWorktree(
   hub: string,
   appName: string,

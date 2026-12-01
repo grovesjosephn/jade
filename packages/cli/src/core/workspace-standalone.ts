@@ -217,7 +217,7 @@ export async function createStandaloneWorkspace(
 }
 
 /** Copy `<home>/.env` into the worktree, unless the worktree already has one (a tracked .env, say) */
-async function copyHomeEnv(home: string, worktree: string, fs: FileSystemBackend): Promise<boolean> {
+export async function copyHomeEnv(home: string, worktree: string, fs: FileSystemBackend): Promise<boolean> {
   const source = resolve(home, ".env");
   const dest = resolve(worktree, ".env");
   if (!(await fs.pathExists(source)) || (await fs.pathExists(dest))) return false;
