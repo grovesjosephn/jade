@@ -5,14 +5,14 @@ next to your spaces and agents, and opens them as spaces. Version 0.3.0; see
 the [changelog](../../CHANGELOG.md).
 
 - **One card per workspace:** `main` first, then feature workspaces under "Workspaces" and review workspaces (ticket names like `JADE-42`) under "Reviews". Each card's header has the workspace's name over a summary line (its apps, its agents, and whether it's open as a space).
-- **Only the workspace's own apps:** main's card lists none, since it's just a way to open main. Other workspaces list only the apps they have a worktree of, each with its branch, uncommitted changes (`+staged ~unstaged ?untracked`), drift or a detached HEAD in red, and a "local" pill for apps not published yet.
+- **Only the workspace's own apps:** main's card lists none, since it's just a way to open main. Other workspaces list only the apps they have a worktree of, each with its branch, uncommitted changes (`+staged ~unstaged ?untracked`), a detached HEAD in red, a "local" pill for apps not published yet, a yellow `↓N ↑M` beside the changes for how many commits the branch is behind and ahead of the app's default branch on origin (as of jade's last fetch, so run `jade update` for current counts), and a red "origin?" pill when origin looks like the wrong repository. Hover either for the detail. main's card, which lists no apps, says "N behind origin" instead. These need a jade that reports `base` in `status --json`; older versions just show neither.
 - **Live agents:** a dot by each workspace's name shows a spinner while an agent in it is working, a pulsing "Needs you" when one is blocked, and a dot when one finished. Otherwise the dot is filled with the accent color when the workspace is open as a space and hollow when it isn't. App rows show their own agents the same way, and the workspace you're looking at has an accent border.
 - **Open / Go:** opens the workspace as a space named after it, with a root tab (an agent there sees every app) and one tab per app. When the space already exists, it goes there. Clicking an app opens or selects that app's tab.
-- **Fix** runs `jade doctor <workspace>`. **Update** runs `jade update`. **New workspace** runs `jade workspace add <name> --all`.
+- **Fix** runs `jade doctor <workspace>`. **Update** runs `jade update`. **New workspace** runs `jade workspace add <name> --all`. The trash button on a workspace card (every card but main) asks first, then runs `jade workspace remove <name>`: the worktrees go, branches stay. If the workspace is open as a space, that space closes afterwards, ending its terminals. The confirmation names the apps whose uncommitted changes would be lost, any agents still running there, and the space it will close.
 
 It finds the hub from the focused terminal's folder, then the shown space's,
 then the last hub it used. When none of those is in a hub, it offers a
-folder picker. It reads again every 20 seconds, and after each action.
+folder picker. While it is on screen it reads again every 6 minutes (the refresh button reads now), and after each action; a hidden copy (another panel tab, a hidden panel, Herdr off screen) reads nothing until it shows again.
 
 ## Install
 

@@ -2,12 +2,15 @@ import { describe, test, expect } from "bun:test";
 import {
   agentsIn,
   appState,
+  behindCount,
   changes,
   inside,
   mostUrgent,
   orderWorkspaces,
+  originNote,
   problems,
   readHubView,
+  removalWarnings,
   shownApps,
   spaceForWorkspace,
   summary,
@@ -55,6 +58,42 @@ describe("jade herdr-app model", () => {
     expect(changes({ staged: 0, unstaged: 3, untracked: 0 })).toBe("~3");
   });
 
+  test("origin note: behind and ahead, a wrong-looking origin, or nothing", () => {
+    const base = (over) => ({ ref: "origin/main", behind: 0, ahead: 0, related: true, ...over });
+    expect(originNote(app({ base: base({}) }))).toBeNull();
+    expect(originNote(app({ base: base({ ahead: 4 }) }))).toEqual({
+      kind: "base",
+      text: "↑4",
+      label: "4 commits ahead of origin/main, as of the last fetch",
+    });
+    expect(originNote(app({ base: base({ behind: 3, ahead: 1 }) }))).toEqual({
+      kind: "base",
+      text: "↓3 ↑1",
+      label: "3 commits behind and 1 ahead of origin/main, as of the last fetch",
+    });
+    expect(originNote(app({ base: base({ behind: 1 }) }))?.label).toBe("1 commit behind origin/main, as of the last fetch");
+    expect(originNote(app({ base: base({ behind: 9, related: false }) }))).toMatchObject({ kind: "origin", text: "origin?" });
+    // A published app whose origin lacks the default branch has no base to compare.
+    expect(originNote(app({ base: null, published: true, defaultBranch: "main" }))).toMatchObject({ kind: "origin" });
+    expect(originNote(app({ base: null, published: false, defaultBranch: "main" }))).toBeNull();
+    // Output from a jade without these fields, a missing app and a broken one say nothing.
+    expect(originNote(app())).toBeNull();
+    expect(originNote(app({ present: false, base: base({ behind: 2 }) }))).toBeNull();
+    expect(originNote(app({ error: "boom", base: base({ behind: 2 }) }))).toBeNull();
+  });
+
+  test("behind count: apps behind their default branch, not origin problems", () => {
+    const report = {
+      apps: [
+        app({ base: { ref: "origin/main", behind: 2, ahead: 0, related: true } }),
+        app({ name: "cms", base: { ref: "origin/main", behind: 0, ahead: 3, related: true } }),
+        app({ name: "web", base: { ref: "origin/main", behind: 5, ahead: 0, related: false } }),
+        app({ name: "ui" }),
+      ],
+    };
+    expect(behindCount(report)).toBe(1);
+  });
+
   test("agent status: the most urgent wins", () => {
     expect(mostUrgent(["idle", "working", "done"])).toBe("done");
     expect(mostUrgent(["working", "blocked"])).toBe("blocked");
@@ -99,6 +138,32 @@ describe("jade herdr-app model", () => {
     const feat = { apps: [app({ present: false })], attention: [{ app: "api", kind: "missing-worktree" }] };
     expect(problems(main)).toEqual([]);
     expect(summary([main, feat])).toEqual({ apps: 2, workspaces: 2, dirty: 1, needs: 1 });
+  });
+
+  test("a branch behind the default branch isn't a problem, a mismatched origin is", () => {
+    const report = {
+      apps: [app()],
+      attention: [
+        { app: "api", kind: "behind-default" },
+        { app: "web", kind: "origin-mismatch" },
+      ],
+    };
+    expect(problems(report).map((a) => a.kind)).toEqual(["origin-mismatch"]);
+  });
+
+  test("removal warnings: uncommitted changes, running agents, an open space", () => {
+    const report = {
+      apps: [
+        app({ tree: { staged: 1, unstaged: 0, untracked: 0, clean: false } }),
+        app({ name: "web", tree: { staged: 0, unstaged: 0, untracked: 2, clean: false } }),
+        app({ name: "ui" }),
+        app({ name: "gone", present: false, tree: { staged: 1, unstaged: 0, untracked: 0, clean: false } }),
+      ],
+    };
+    expect(removalWarnings(report, 2)).toEqual(["Uncommitted changes in api, web will be lost.", "2 agents are running in it."]);
+    expect(removalWarnings(report, 1)[1]).toBe("1 agent is running in it.");
+    expect(removalWarnings({ apps: [app({ name: "ui" })] })).toEqual([]);
+    expect(removalWarnings({ apps: [app({ name: "ui" })] }, 0, true)).toEqual(["Its open space closes too, ending its terminals."]);
   });
 
   test("workspace names jade workspace add accepts", () => {

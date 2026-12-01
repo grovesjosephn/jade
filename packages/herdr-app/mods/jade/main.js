@@ -12,17 +12,20 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { exec, run, props, theme, spaces, panes, agents, focused, home, shared, setShared, notify, closeOverlay, pickFolder } from "herdr";
+import { exec, run, props, theme, spaces, panes, agents, focused, home, shared, setShared, notify, closeOverlay, pickFolder, window } from "herdr";
 import {
   agentsIn,
   appState,
+  behindCount,
   inside,
   isTicket,
   mostUrgent,
   orderWorkspaces,
   placeOf,
   readHubView,
+  originNote,
   problems,
+  removalWarnings,
   spaceForWorkspace,
   shownApps,
   summary,
@@ -32,7 +35,8 @@ import {
 
 const ICON = (name) => `mods/jade/icons/${name}.svg`;
 // Data, not drawing: git state changes outside Herdr too (a commit in an editor).
-const REFRESH_MS = 20000;
+// One read is ~5 CPU-seconds of git, so rarely; the refresh button is there for now.
+const REFRESH_MS = 360000;
 const PAD = 12;
 const GAP = 10;
 const MIN_CARD = 380;
@@ -53,6 +57,7 @@ export default class Jade extends View {
     this.reports = []; // jade status --json per workspace, in display order
     this.loading = false;
     this.busy = {}; // action key -> what it's doing
+    this.confirmingRemove = null; // the workspace whose delete is waiting for a yes
     this.width = 400;
     this.input = InputState.new({ value: "", placeholder: "new workspace: a branch name" });
     this.input.on("change", (_e, cx) => {
@@ -61,8 +66,16 @@ export default class Jade extends View {
     });
     this.input.on("submit", (_e, cx) => this.addWorkspace(cx));
     this.inputError = "";
+    this.readAt = 0;
     this.refresh(cx);
-    cx.timer.every(REFRESH_MS, (cx) => this.refresh(cx, { quiet: true }));
+    // A copy keeps its timers while hidden (another stack child, a hidden panel,
+    // Herdr on another Space), and one read is ~5 CPU-seconds of git. So the timer
+    // only asks for a redraw while the window is on screen, and render reads when
+    // the data is old: a copy that isn't shown isn't rendered, so it never reads.
+    cx.timer.every(REFRESH_MS, (cx) => {
+      if (window()?.visible === false) return;
+      cx.notify();
+    });
   }
 
   bin() {
@@ -97,8 +110,11 @@ export default class Jade extends View {
 
   refresh(cx, { quiet = false } = {}) {
     if (this.loading) return;
+    this.readAt = Date.now();
     this.loading = !quiet;
-    cx.notify();
+    // A quiet read changes nothing on screen yet, and render starts quiet reads,
+    // where cx.notify() isn't allowed.
+    if (!quiet) cx.notify();
     cx.spawn(async (cx) => {
       try {
         const view = await this.findHub();
@@ -220,9 +236,20 @@ export default class Jade extends View {
     });
   }
 
+  // Deletes a workspace, then closes the space showing it: its terminals sit in
+  // folders that are gone. Only after jade succeeds, so a failed delete keeps them.
+  removeWorkspace(cx, report) {
+    const name = report.workspace;
+    this.act(cx, `remove-${name}`, `Deleting ${name}…`, ["workspace", "remove", name], () => {
+      if (this.confirmingRemove === name) this.confirmingRemove = null;
+      const space = spaceForWorkspace({ name, path: report.path }, spaces(), panes());
+      if (space) run("space.close", { id: space.id, confirmed: true });
+    });
+  }
+
   // ---- drawing ----
 
-  button(id, icon, label, action, { primary = false, busy = null, tip = null } = {}) {
+  button(id, icon, label, action, { primary = false, danger = false, busy = null, tip = null } = {}) {
     const t = theme();
     return h_flex()
       .id(id)
@@ -235,15 +262,16 @@ export default class Jade extends View {
       .rounded(7)
       .text_size(12)
       .cursor_pointer()
-      .when(primary, (el) => el.bg(t.solid).text_color(t.solid_foreground).hover((s) => s.opacity(0.9)))
-      .when(!primary, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
+      .when(primary && !danger, (el) => el.bg(t.solid).text_color(t.solid_foreground).hover((s) => s.opacity(0.9)))
+      .when(danger, (el) => el.bg(t.blocked).text_color("#ffffff").hover((s) => s.opacity(0.9)))
+      .when(!primary && !danger, (el) => el.text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
       .when(Boolean(tip), (el) => el.tooltip(tip))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => {
         cx.stop_propagation();
         if (!busy) action(cx);
       })
-      .child(busy ? svg(ICON("spinner")).size(13).spin(900) : svg(ICON(icon)).size(13))
+      .when(Boolean(busy || icon), (el) => el.child(busy ? svg(ICON("spinner")).size(13).spin(900) : svg(ICON(icon)).size(13)))
       .when(Boolean(label), (el) => el.child(busy ?? label));
   }
 
@@ -276,6 +304,7 @@ export default class Jade extends View {
   appRow(report, app, i, ctx) {
     const { t, ps, ags } = ctx;
     const state = appState(app);
+    const origin = originNote(app);
     const here = app.present ? agentsIn(app.path, ags, ps) : [];
     const status = mostUrgent(here.map((a) => a.status));
     const warn = state.kind === "drift" || state.kind === "detached" || state.kind === "error";
@@ -303,6 +332,8 @@ export default class Jade extends View {
       .child(div().flex_1().min_w(0).truncate().text_color(app.present ? t.foreground : t.dim).child(app.name))
       .when(state.kind === "dirty", (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi3).child(state.label)))
       .when(app.present && app.published === false, (el) => el.child(this.pill("local", t.muted, t.raised)))
+      .when(origin?.kind === "base", (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi3).child(origin.text).tooltip(origin.label)))
+      .when(origin?.kind === "origin", (el) => el.child(this.pill(origin.text, t.blocked, t.blocked + "22").tooltip(origin.label)))
       .when(Boolean(status), (el) => el.child(this.statusMark(status, t, 11)))
       .child(
         h_flex()
@@ -340,11 +371,15 @@ export default class Jade extends View {
     const shown = Boolean(space && shownSpace && space.id === shownSpace.id);
     const review = isTicket(report.workspace);
     const fixKey = `fix-${report.workspace}`;
+    const removeKey = `remove-${report.workspace}`;
+    const confirming = !isMain && this.confirmingRemove === report.workspace;
     const apps = shownApps(report);
     const total = (report.apps ?? []).length;
     const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    const behind = isMain ? behindCount(report) : 0;
     const meta = [
       isMain ? `default branch of ${plural(total, "app")}` : plural(apps.length, "app"),
+      behind ? `${behind} behind origin` : "",
       here.length ? plural(here.length, "agent") : "",
       shown ? "shown" : space ? "open" : "not open",
     ].filter(Boolean).join("  ·  ");
@@ -397,6 +432,20 @@ export default class Jade extends View {
               })
             )
           )
+          .when(!isMain, (el) =>
+            el.child(
+              this.button(
+                `ask-remove-${report.workspace}`,
+                "trash",
+                "",
+                (cx) => {
+                  this.confirmingRemove = confirming ? null : report.workspace;
+                  cx.notify();
+                },
+                { tip: "Delete this workspace…" }
+              )
+            )
+          )
       )
       .when(Boolean(report.failed), (el) => el.child(div().px(12).pb(10).text_size(12).text_color(t.blocked).child(report.failed)))
       .when(!report.failed && !isMain && apps.length === 0, (el) =>
@@ -440,6 +489,45 @@ export default class Jade extends View {
               })
             )
         )
+      )
+      .when(confirming, (el) => el.child(this.removeConfirm(report, here.length, Boolean(space), removeKey, t)));
+  }
+
+  // The yes-or-no under a card before `jade workspace remove` runs.
+  removeConfirm(report, agentCount, spaceOpen, key, t) {
+    const name = report.workspace;
+    const warnings = removalWarnings(report, agentCount, spaceOpen);
+    return v_flex()
+      .px(12)
+      .py(8)
+      .gap(6)
+      .border_t(1)
+      .border_color(t.border)
+      .bg(t.blocked + "12")
+      .child(
+        div()
+          .text_size(12)
+          .text_color(t.foreground)
+          .child(`Delete ${name}? This removes workspace/${name}/ and its worktrees. The ${name} branches stay.`)
+      )
+      .children(warnings.map((w) => div().text_size(12).font_medium().text_color(t.blocked).child(w)))
+      .child(
+        h_flex()
+          .gap(6)
+          .justify_end()
+          .child(
+            this.button(`cancel-remove-${name}`, null, "Cancel", (cx) => {
+              this.confirmingRemove = null;
+              cx.notify();
+            })
+          )
+          .child(
+            this.button(`remove-${name}`, "trash", "Delete", (cx) => this.removeWorkspace(cx, report), {
+              danger: true,
+              busy: this.busy[key] ?? null,
+              tip: `jade workspace remove ${name}`,
+            })
+          )
       );
   }
 
@@ -589,6 +677,8 @@ export default class Jade extends View {
   }
 
   render(cx) {
+    // Shown again after a while (or the timer's redraw): read now. Slack so a tick lands.
+    if (Date.now() - this.readAt >= REFRESH_MS - 1000) this.refresh(cx, { quiet: true });
     const t = theme();
     const ctx = { t, ps: panes(), ags: agents(), spaceList: spaces() };
     ctx.shownSpace = ctx.spaceList.find((s) => s.active) ?? null;
