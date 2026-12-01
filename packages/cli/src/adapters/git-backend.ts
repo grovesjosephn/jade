@@ -20,6 +20,7 @@ export interface WorktreeAddOptions {
   from?: string;
 }
 
+import type { BaseComparison } from "./git.ts";
 import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git-import.ts";
 
 export interface GitBackend {
@@ -51,6 +52,10 @@ export interface GitBackend {
   initRepo(bareRepoPath: string, worktreePath: string, branch: string): Promise<void>;
   /** Whether the repo has an `origin` remote (false for apps never published) */
   hasOrigin(bareRepoPath: string): Promise<boolean>;
+  /** The URL `origin` points at; null when there's no origin remote */
+  originUrl(bareRepoPath: string): Promise<string | null>;
+  /** HEAD of the worktree at `cwd` against `baseBranch`, from the last fetch; null when there's nothing to compare */
+  compareToBase(cwd: string, baseBranch: string): Promise<BaseComparison | null>;
   /** Local branches with commits no remote-tracking branch contains */
   unpushedBranches(bareRepoPath: string): Promise<string[]>;
   /** Add `origin` at `url`, push `branches` with upstream, fetch */
@@ -86,6 +91,8 @@ import {
   gitFastForwardToOrigin,
   gitInitRepo,
   gitHasOrigin,
+  gitCompareToBase,
+  gitOriginUrl,
   gitUnpushedBranches,
   gitPublish,
 } from "./git.ts";
@@ -114,6 +121,8 @@ export const realGitBackend: GitBackend = {
   fastForwardToOrigin: gitFastForwardToOrigin,
   initRepo: gitInitRepo,
   hasOrigin: gitHasOrigin,
+  compareToBase: gitCompareToBase,
+  originUrl: gitOriginUrl,
   unpushedBranches: gitUnpushedBranches,
   publish: gitPublish,
   inspectImportSource: gitInspectImportSource,

@@ -53,8 +53,8 @@ Commands find the hub by **walking up from cwd** until a `.bare/` directory exis
 | `jade workspace add <name> [-a] [--apps app1,app2] [--from <branch>] [--hub path]` | Create `workspace/<name>/` (or add missing apps). `-a` adds all apps without prompting; `--apps` adds exactly the named apps non-interactively (bypasses both `-a` and the prompt). A new workspace with only some of the hub's apps (via `--apps` or the prompt) gets `.jade-group.json` with `kind: "subset"` listing them, so status and doctor expect the others absent; apps added to it later join the list. New branches start from the bare repo's HEAD, or from `--from` (whichever of local `<from>` and `origin/<from>` is further ahead; an app where it doesn't exist is skipped). A branch that exists only on origin is checked out from it. |
 | `jade workspace list [--hub path]` | List workspaces and each app's current branch. |
 | `jade review <ticket> [--pick app=branch] [--no-gh] [--dry-run]` | Build `workspace/<ticket>/` from the apps whose branch or open PR matches the ticket, each on its real branch. See [[jade-review]]. |
-| `jade exec [-g workspace] [--apps a,b] [-p] -- <cmd...>` | Run a command in every app of a workspace (current workspace by default), with `JADE_APP`, `JADE_WORKSPACE` and `JADE_HUB` set (plus the old names `JADE_GROUP` and `JADE_ROOT`); exits non-zero if any app failed. |
-| `jade doctor [workspace] [--dry-run] [--add-missing] [--json]` | Apply the fixes `jade status` reports (drift, detached HEAD, missing `.env`; missing worktrees with `--add-missing`). Skips dirty worktrees and branches checked out elsewhere; exits non-zero while problems remain (with `--dry-run`, while anything would be fixed). |
+| `jade exec [-g workspace] [--apps a,b] [-p] [--shell] -- <cmd...>` | Run a command in every app of a workspace (current workspace by default), with `JADE_APP`, `JADE_WORKSPACE` and `JADE_HUB` set (plus the old names `JADE_GROUP` and `JADE_ROOT`); exits non-zero if any app failed. The command runs directly, with no shell; pass `--shell` and one quoted string for `&&`, pipes and the like. |
+| `jade doctor [workspace] [--dry-run] [--add-missing] [--json]` | Apply the fixes `jade status` reports (drift in `main`, detached HEAD, missing `.env`; missing worktrees with `--add-missing`). Skips dirty worktrees and branches checked out elsewhere; exits non-zero while problems remain (with `--dry-run`, while anything would be fixed). |
 | `jade workspace remove <name> [-d] [-f] [--hub path]` | Remove workspace worktrees and delete `workspace/<name>/`. **Cannot remove `main`.** `-d` deletes branch `<name>` in the apps that have it locally (from `main/<app>` as reference), and says which ones it skipped as unmerged and which failed for another reason; `-f` force-deletes branches. |
 
 ## Reading `jade status`
@@ -73,12 +73,12 @@ The text workspace view is deliberately terse — workspace name plus installed 
 ```
 workspace: feat-auth
   cms       feat-auth
-  frontend  feat-auth-a1b2c3d  [drift]
+  frontend  feat-auth-a1b2c3d
 ```
 
-Markers cover only what can contradict the branch: `[drift]` (branch ≠ workspace name) and `[detached]` (detached HEAD). Apps with **no worktree in this workspace are omitted** from the text view.
+Markers cover only what can contradict the branch or say where it stands: `[drift]` (in `main` only: branch ≠ the app's default branch), `[detached]` (detached HEAD), `[behind N]` (the branch lacks N commits of `origin/<default branch>`, as of the last fetch) and `[origin?]` (the branch shares no history with `origin/<default branch>`, so `origin` may be the wrong repository). Outside `main`, an app's branch may differ from the workspace name — branches are created with that name but can be switched or renamed afterwards, and that isn't a problem. Apps with **no worktree in this workspace are omitted** from the text view.
 
-**`--json` is the full report — use it for anything beyond eyeballing branches.** It adds, per app, `tree` (staged/unstaged/untracked + `clean`), `env` (`present`/`sourceAvailable`), and `present: false` rows for apps missing from the workspace; plus `herdr` (herdr-tui) open/focused state and an `attention[]` array pairing each problem with the command that fixes it. `attention[].kind` is one of `branch-drift`, `detached-head`, `missing-worktree`, `missing-env`, `git-error`, `unpublished` (no remote yet; `jade doctor` leaves this one alone). Each app's `expectedBranch` is what drift is measured against: the default branch in `main`, the branch recorded in `.jade-group.json` for a review or import workspace, else the workspace name.
+**`--json` is the full report — use it for anything beyond eyeballing branches.** It adds, per app, `tree` (staged/unstaged/untracked + `clean`), `env` (`present`/`sourceAvailable`), and `present: false` rows for apps missing from the workspace; plus `herdr` (herdr-tui) open/focused state and an `attention[]` array pairing each problem with the command that fixes it. `attention[].kind` is one of `branch-drift`, `detached-head`, `missing-worktree`, `missing-env`, `git-error`, `unpublished` (no remote yet; `jade doctor` leaves this one alone), `behind-default` (doctor leaves this alone too) and `origin-mismatch` (doctor reports it, you fix the remote). Per app, `base` is `{ref, behind, ahead, related}` against the app's `defaultBranch` (null when there's nothing to compare), and `originUrl` is origin's URL with credentials masked. Each app's `expectedBranch` is the branch it's created on (and what doctor re-attaches a detached HEAD to): the default branch in `main`, the branch recorded in `.jade-group.json` for a review or import workspace, else the workspace name. Drift is only measured in `main`.
 
 ```
 --json (hub)       → {view:"hub", version, hub, orgUrl, workspaces:[...]}
@@ -89,7 +89,7 @@ jade 0.4 also prints the old names beside the new ones (`root` beside `hub`, `gr
 
 **When scripting or parsing, always pass `--summary` or an explicit `<workspace>`** — never rely on cwd. Branch on the `view` field, don't assume a shape.
 
-Cost: the hub view is a pure directory scan; the text workspace view is one git call per app; `--json` is two plus a herdr-tui query. Ahead/behind vs upstream is **not** reported — it would need a fetch to be truthful.
+Cost: the hub view is a pure directory scan; the text workspace view is a few local git calls per app (branch, default branch, the comparison with it); `--json` adds a status call and two config reads, plus a herdr-tui query. Nothing fetches, so `behind` reflects the last fetch (`jade update` refreshes it). Ahead/behind against a branch's own upstream is **not** reported.
 
 ## Agent workflow
 
@@ -99,7 +99,7 @@ When output isn't a terminal (as when an agent runs jade), it's plain lines tagg
 2. Run **`jade status <workspace>`** to see one workspace's apps and branches; add **`--json`** when you need dirty state, `.env` gaps, missing apps, or fix commands. Prefer it over **`jade workspace list`** when you care about *one* workspace; `jade workspace list` remains the way to see branches across *all* workspaces at once.
 3. In jade, a **workspace** is either **`main/`** or **`workspace/<name>/`**, and the **hub** is the folder holding `.bare/`, `jade.json` and every workspace.
 4. Edit and run git **inside** `main/<app>/` or `workspace/<name>/<app>/`, not inside `.bare/`.
-5. After **`jade workspace add`**, run **`jade status <name>`** — it flags a uniquified branch as `[drift]`; `jade doctor <name> --dry-run` shows the fix, and `jade doctor <name>` applies it.
+5. After **`jade workspace add`**, run **`jade status <name>`** to see each app's actual branch (a collision gives a uniquified name like `feat-auth-a1b2c3d`); `jade doctor <name> --dry-run` shows any fixes, and `jade doctor <name>` applies them.
 
 ## Migrating an existing project
 
@@ -123,7 +123,7 @@ Use this checklist whenever a project already exists on disk, whatever shape it'
 
 - **`main` is special**: listed with other workspaces but lives at **`main/`** in the hub; **`jade workspace remove main`** is rejected.
 - **`jade add short-name`** requires **`orgUrl`** in `jade.json`; otherwise use a full git URL.
-- **Folder name vs branch**: the workspace directory name is the *intended* branch for non-`main` workspaces; collisions can produce a different branch name—**`jade status <workspace>`** shows the real branch and flags it `[drift]`.
+- **Folder name vs branch**: the workspace directory name is the *intended* branch for non-`main` workspaces; collisions can produce a different branch name, and branches may be switched or renamed later—**`jade status <workspace>`** shows the real branch. Neither is flagged; only `main` is checked for drift.
 - **`jade status` is cwd-sensitive**: the same command prints a workspace list at the hub and a per-app report inside a workspace. Pass **`--summary`** or an explicit **`<workspace>`** whenever the shape matters.
 - **A workspace can silently lack an app**: **`jade add`** only creates worktrees in `.bare/` and `main/`, so default-shape workspaces created earlier miss it (a `subset` workspace doesn't expect it, so nothing is flagged there). The terse text view **omits** such apps — use **`jade status <workspace> --json`** to see them (`present: false`); **`jade workspace add <workspace> --apps <app>`** or **`jade doctor <workspace> --add-missing`** backfills.
 

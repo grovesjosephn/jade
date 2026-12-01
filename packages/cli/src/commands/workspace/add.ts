@@ -2,7 +2,7 @@ import { defineCommand } from "citty";
 import { resolve } from "path";
 import { multiselect, isCancel } from "@clack/prompts";
 import { intro, outro, cancel, log, spinner, canPrompt } from "../../adapters/ui.ts";
-import { getBarePath, getWorkspacePath, listBareRepos } from "../../core/layout.ts";
+import { getBarePath, getWorkspacePath, isSafeGitOperand, isUsableName, listBareRepos } from "../../core/layout.ts";
 import { type GitBackend, realGitBackend } from "../../adapters/git-backend.ts";
 import { copyEnvToWorktree } from "../../core/env.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../../adapters/fs-backend.ts";
@@ -132,6 +132,15 @@ export function makeWorkspaceAddCommand(
 
       const name = args.name as string;
       const all = args.all as boolean;
+      if (!isUsableName(name)) {
+        cancel(`'${name}' isn't a usable workspace name (letters, digits, '.', '_' and '-', not starting with one of the last three)`);
+        process.exit(1);
+      }
+      const from = args.from as string | undefined;
+      if (from !== undefined && !isSafeGitOperand(from)) {
+        cancel(`'${from}' isn't a usable --from value`);
+        process.exit(1);
+      }
       const worktreeDirPath = getWorkspacePath(hub, name);
       const existing = await fs.pathExists(worktreeDirPath);
 

@@ -129,8 +129,7 @@ export function makeCreateCommand(
         try {
           const actual = await git.worktreeAdd(bareRepoPath, resolve(workspacePath, appName), workspace);
           // A review workspace lists the apps it expects; record the new one so
-          // status and doctor don't treat it as stray. In a plain workspace a
-          // uniquified branch stays reported as drift.
+          // status and doctor don't treat it as stray.
           if (actual) await recordAppBranch(workspacePath, workspace, appName, actual, fs);
           log.success(`Added to workspace/${workspace}/ on '${actual}'`);
         } catch (error) {

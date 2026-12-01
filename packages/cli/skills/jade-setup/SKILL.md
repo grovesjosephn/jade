@@ -133,7 +133,7 @@ jade workspace remove feat-navigation -d   # -d also deletes the branches
 
 If you use the [herdr-tui](https://herdr.dev) terminal multiplexer, `jade open`
 turns a workspace into its own herdr-tui workspace with one tab per app
-plus a root tab. See the README's "herdr-tui & tmux" section for the plugin
+plus a root tab. See the README's "herdr-tui, Rex & tmux" section for the plugin
 install steps and keybinding setup — not needed to use jade on its own.
 
 ## 7. Optional: install the agent skill into other projects

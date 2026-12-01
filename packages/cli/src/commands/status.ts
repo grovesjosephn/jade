@@ -99,9 +99,16 @@ function printWorkspaceStatus(workspace: ResolvedWorkspace, apps: AppReport[]): 
     const rows = installed.map((app) => ({
       name: app.name,
       branch: app.error ? "(error)" : (app.branch ?? "?"),
-      // Only branch-level facts earn a marker here; the branch is the one thing
-      // this view reports, so drift and detachment are what can contradict it.
-      marker: app.detached ? "[detached]" : app.drift ? "[drift]" : "",
+      // Only branch-level facts earn a marker here: drift and detachment
+      // contradict the branch shown, and `[behind N]` / `[origin?]` say how it
+      // stands against the default branch (as of the last fetch).
+      marker: [
+        app.detached ? "[detached]" : app.drift ? "[drift]" : "",
+        app.base && app.base.related && app.base.behind > 0 ? `[behind ${app.base.behind}]` : "",
+        app.base && !app.base.related ? "[origin?]" : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
     }));
 
     const nameWidth = Math.max(...rows.map((r) => r.name.length));

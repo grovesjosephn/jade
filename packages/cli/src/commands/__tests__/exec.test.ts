@@ -10,8 +10,13 @@ describe("parseExecCommand", () => {
     expect(parseExecCommand(["-g", "x", "--", "git", "status", "--", "y"])).toEqual(["git", "status", "--", "y"]);
   });
 
-  test("treats one argument with whitespace as a shell string", () => {
-    expect(parseExecCommand(["--", "bun install && bun test"])).toEqual(["sh", "-c", "bun install && bun test"]);
+  test("never starts a shell unless asked: one argument with spaces stays one argument", () => {
+    expect(parseExecCommand(["--", "bun install && bun test"])).toEqual(["bun install && bun test"]);
+  });
+
+  test("--shell runs exactly one string through sh -c", () => {
+    expect(parseExecCommand(["--", "bun install && bun test"], true)).toEqual(["sh", "-c", "bun install && bun test"]);
+    expect(parseExecCommand(["--", "git", "status"], true)).toBeNull();
   });
 
   test("returns null without -- or without a command", () => {
@@ -99,5 +104,18 @@ describe("exec command", () => {
 
     await expectsExit(() => exec(runner, { group: "main" }, []));
     await expectsExit(() => exec(runner, { group: "nope" }, ["ls"]));
+  });
+
+  test("a quoted string is refused without --shell, and runs through sh -c with it", async () => {
+    fx = await createHubFixture(["api"]);
+    const { runs, runner } = recordingRunner();
+
+    await expectsExit(() => exec(runner, { group: "main" }, ["git status && git log"]));
+    expect(runs).toEqual([]);
+
+    await withCapturedConsole(() => exec(runner, { group: "main", shell: true }, ["git status && git log"]));
+    expect(runs.map((r) => r.argv)).toEqual([["sh", "-c", "git status && git log"]]);
+
+    await expectsExit(() => exec(runner, { group: "main", shell: true }, ["git", "status"]));
   });
 });

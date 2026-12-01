@@ -10,18 +10,41 @@ export function getAppEnvSourcePath(hub: string, appName: string): string {
   return resolve(hub, ".env", appName, ".env");
 }
 
+/** Find stored .env files, relative to the app, preserving monorepo paths. */
+async function listEnvPaths(dir: string, fs: FileSystemBackend): Promise<string[]> {
+  const paths: string[] = [];
+  if (await fs.pathExists(resolve(dir, ".env"))) paths.push(".env");
+  for (const child of (await fs.listDirectories(dir)).sort()) {
+    for (const path of await listEnvPaths(resolve(dir, child), fs)) {
+      paths.push(`${child}/${path}`);
+    }
+  }
+  return paths;
+}
+
+async function copyEnvFiles(
+  hub: string,
+  appName: string,
+  worktreePath: string,
+  fs: FileSystemBackend
+): Promise<string[]> {
+  const sourceDir = resolve(hub, ".env", appName);
+  const paths = await listEnvPaths(sourceDir, fs);
+  for (const path of paths) {
+    const destPath = resolve(worktreePath, path);
+    await fs.mkdirp(dirname(destPath));
+    await fs.copyFile(resolve(sourceDir, path), destPath);
+  }
+  return paths;
+}
+
 export async function copyEnvToWorktree(
   hub: string,
   appName: string,
   worktreePath: string,
   fs: FileSystemBackend = realFileSystemBackend
 ): Promise<boolean> {
-  const sourcePath = getAppEnvSourcePath(hub, appName);
-  if (!await fs.pathExists(sourcePath)) return false;
-
-  const destPath = resolve(worktreePath, ".env");
-  await fs.copyFile(sourcePath, destPath);
-  return true;
+  return (await copyEnvFiles(hub, appName, worktreePath, fs)).length > 0;
 }
 
 /**
@@ -61,9 +84,9 @@ export async function syncEnvToWorkspace(
     const worktreePath = resolve(workspacePath, appName);
     if (!await fs.pathExists(worktreePath)) continue;
 
-    const didCopy = await copyEnvToWorktree(hub, appName, worktreePath, fs);
-    if (didCopy) {
-      copied.push(`${workspaceName}/${appName}`);
+    const paths = await copyEnvFiles(hub, appName, worktreePath, fs);
+    if (paths.length > 0) {
+      copied.push(...paths.map((path) => `${workspaceName}/${appName}/${path}`));
     } else {
       skipped.push(appName);
     }

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm } from "fs/promises";
+import { mkdtemp, mkdir, realpath, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { $ } from "bun";
@@ -14,7 +14,8 @@ export interface TempDir {
  * Create a temporary directory for tests. Call cleanup() in afterEach.
  */
 export async function createTempDir(): Promise<TempDir> {
-  const path = await mkdtemp(join(tmpdir(), "jade-test-"));
+  // Resolve symlinks (macOS: /var -> /private/var) so paths match what git reports.
+  const path = await realpath(await mkdtemp(join(tmpdir(), "jade-test-")));
   return {
     path,
     cleanup: async () => {

@@ -17,9 +17,32 @@ import {
   type TmuxRunner,
   type TmuxAttacher,
 } from "../adapters/tmux.ts";
+import {
+  defaultRunRex,
+  findRexSessionByLabel,
+  parseCreatedRexSession,
+  rexAppClientIds,
+  type RexRunner,
+} from "../adapters/rex.ts";
 import { hubArgs, resolveHub } from "../core/hub.ts";
 
-export type { HerdrTuiRunner, TmuxRunner, TmuxAttacher };
+export type { HerdrTuiRunner, TmuxRunner, TmuxAttacher, RexRunner };
+
+type Multiplexer = "herdr-tui" | "tmux" | "rex";
+
+/**
+ * Which multiplexer `jade open` drives. `--tmux` always wins. Otherwise the
+ * innermost multiplexer we're running in: herdr-tui (`HERDR_ENV=1`), then a
+ * tmux client (`$TMUX`, which also covers tmux running inside a Rex pane),
+ * then Rex (`REX_BLOCK`). tmux is the fallback from a plain terminal.
+ */
+function pickMultiplexer(forceTmux: boolean): Multiplexer {
+  if (forceTmux) return "tmux";
+  if (process.env.HERDR_ENV === "1") return "herdr-tui";
+  if (process.env.TMUX) return "tmux";
+  if (process.env.REX_BLOCK) return "rex";
+  return "tmux";
+}
 
 /** Find an existing herdr-tui workspace's id by its label, from `workspace list` JSON. */
 function findWorkspaceIdByLabel(listOutput: string, label: string): string | null {
@@ -126,18 +149,110 @@ async function openWithTmux(
   return await attachTmux(workspace);
 }
 
+/**
+ * Rex backend for `jade open`, used inside a Rex terminal (`REX_BLOCK` set).
+ * The jade workspace becomes a Rex session labeled with its name: a root
+ * window at the workspace folder plus one window per app. An existing session
+ * with that label is reused as-is (on whichever window was active, like tmux's
+ * switch-client). Either way, jade then asks the Rex app showing this terminal
+ * to go to that session (a new one's root window), which needs Remote
+ * Control turned on in Rex.app's settings; when it can't, the session is
+ * still there in the sidebar and jade says so instead of failing.
+ */
+async function openWithRex(
+  runRex: RexRunner,
+  workspace: string,
+  workspacePath: string,
+  apps: string[]
+): Promise<void> {
+  let sessionId = findRexSessionByLabel(await runRex(["ls", "--json"]), workspace);
+  let rootWindowId: string | null = null;
+  const existed = sessionId !== null;
+
+  if (!sessionId) {
+    const created = parseCreatedRexSession(
+      await runRex(["new", workspace, "-c", workspacePath, "--window", workspace, "--json"])
+    );
+    if (!created) {
+      cancel(`Rex did not return a session id for '${workspace}'.`);
+      process.exit(1);
+    }
+    sessionId = created.sessionId;
+    rootWindowId = created.rootWindowId;
+
+    for (const app of apps) {
+      await runRex([
+        "window",
+        "new",
+        "-s",
+        sessionId,
+        app,
+        "-c",
+        resolve(workspacePath, app),
+        "--focus=false",
+        "--json",
+      ]);
+    }
+
+    if (apps.length > 0) {
+      log.success(`Opened Rex session '${workspace}' with windows: ${workspace} (root), ${apps.join(", ")}`);
+    } else {
+      log.warn(`No apps found in '${workspace}'. Opened the '${workspace}' Rex session with a root window only.`);
+    }
+  }
+
+  // Switch the Rex app(s) showing this terminal over to the session.
+  const selectArgs = [`session_id=${sessionId}`, ...(rootWindowId ? [`window_id=${rootWindowId}`] : [])];
+  let switched = false;
+  let switchError: string | null = null;
+  try {
+    const clientArgs = ["client", "ls", "--json", ...(process.env.REX_BLOCK ? ["-s", process.env.REX_BLOCK] : [])];
+    for (const clientId of rexAppClientIds(await runRex(clientArgs))) {
+      try {
+        await runRex(["-C", clientId, "do", "session.select", ...selectArgs]);
+        switched = true;
+      } catch (error) {
+        switchError = error instanceof Error ? error.message : String(error);
+      }
+    }
+  } catch (error) {
+    switchError = error instanceof Error ? error.message : String(error);
+  }
+
+  if (!switched) {
+    log.warn(
+      switchError
+        ? `Couldn't switch Rex to '${workspace}': ${switchError}`
+        : `No Rex app is showing this terminal, so jade couldn't switch to '${workspace}'.`
+    );
+    outro(
+      existed
+        ? `Rex session '${workspace}' is already open. Pick it in Rex's session list.`
+        : `Rex session '${workspace}' is ready. Pick it in Rex's session list, and run claude in its root window for cross-app context.`
+    );
+    return;
+  }
+
+  outro(
+    existed
+      ? `Switched to existing '${workspace}' Rex session. Run claude in its root window for cross-app context.`
+      : `Ready — run claude in the '${workspace}' root window for cross-app context.`
+  );
+}
+
 export function makeOpenCommand(
   runHerdrTui: HerdrTuiRunner = defaultRunHerdrTui,
   fs: FileSystemBackend = realFileSystemBackend,
   config: ConfigBackend = realConfigBackend,
   runTmux: TmuxRunner = defaultRunTmux,
-  attachTmux: TmuxAttacher = defaultAttachTmux
+  attachTmux: TmuxAttacher = defaultAttachTmux,
+  runRex: RexRunner = defaultRunRex
 ) {
   return defineCommand({
     meta: {
       name: "open",
       description:
-        "Open a workspace as a dedicated herdr-tui workspace or tmux session (labeled with the workspace name), with a root tab/window plus one per app",
+        "Open a workspace as a dedicated herdr-tui workspace, Rex session or tmux session (labeled with the workspace name), with a root tab/window plus one per app",
     },
     args: {
       group: {
@@ -148,7 +263,7 @@ export function makeOpenCommand(
       ...hubArgs,
       tmux: {
         type: "boolean",
-        description: "Force the tmux backend, even inside a herdr-tui pane (HERDR_ENV=1)",
+        description: "Force the tmux backend, even inside a herdr-tui pane (HERDR_ENV=1) or a Rex terminal (REX_BLOCK)",
         default: false,
       },
     },
@@ -160,10 +275,7 @@ export function makeOpenCommand(
         process.exit(1);
       }
 
-      // herdr-tui wins when both are active, unless --tmux forces the tmux
-      // backend; otherwise tmux is the universal fallback — it needs no
-      // pre-existing session (see openWithTmux).
-      const useHerdrTui = process.env.HERDR_ENV === "1" && !args.tmux;
+      const multiplexer = pickMultiplexer(Boolean(args.tmux));
 
       const workspace =
         (args.group as string | undefined) ||
@@ -191,9 +303,19 @@ export function makeOpenCommand(
         ...[...present].filter((app) => !configOrder.includes(app)).sort(),
       ];
 
-      intro(`Opening '${workspace}' in ${useHerdrTui ? "herdr-tui" : "tmux"}`);
+      intro(`Opening '${workspace}' in ${multiplexer === "rex" ? "Rex" : multiplexer}`);
 
-      if (!useHerdrTui) {
+      if (multiplexer === "rex") {
+        try {
+          await openWithRex(runRex, workspace, workspacePath, apps);
+        } catch (error) {
+          cancel(`Failed to drive Rex: ${error instanceof Error ? error.message : error}`);
+          process.exit(1);
+        }
+        return;
+      }
+
+      if (multiplexer === "tmux") {
         let tmuxExitCode: number | undefined;
         try {
           tmuxExitCode = await openWithTmux(runTmux, attachTmux, workspace, workspacePath, apps);

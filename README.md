@@ -16,7 +16,7 @@ Clone each repo once. Work on many branches across many repos at the same time.
 [Quick start](#-quick-start) ·
 [Layout](#-how-it-works) ·
 [Commands](#-commands) ·
-[herdr-tui & tmux](#-herdr-tui--tmux) ·
+[herdr-tui, Rex & tmux](#-herdr-tui-rex--tmux) ·
 [Agent skills](#-agent-skills) ·
 [Development](#-development)
 
@@ -43,7 +43,7 @@ while a review is open.
 - 🌿 **A workspace per branch.** A *hub* holds your apps; each *workspace* in it is a folder of those apps, all on one branch.
 - 🧭 **Contextual.** Commands work out which hub and workspace you're in by walking up from your current directory.
 - 🩺 **Self-diagnosing.** `jade status` flags branch drift, detached HEADs, dirty trees, and missing `.env` files, and suggests the command that fixes each one.
-- 🖥️ **Terminal-native.** `jade open` turns a workspace into a [herdr-tui](https://herdr.dev) workspace or a tmux session, with one tab per app.
+- 🖥️ **Terminal-native.** `jade open` turns a workspace into a [herdr-tui](https://herdr.dev) workspace, a Rex session or a tmux session, with one tab per app.
 - 🤖 **Agent-ready.** It ships skills that teach Claude Code and Cursor how a jade hub is laid out.
 
 ## 📦 Install
@@ -121,8 +121,8 @@ A few details worth knowing:
 
 - **Hub discovery.** Any jade command run from inside the tree walks up until it finds `.bare/`, so you can run it from any workspace or app directory. Pass `--hub <path>` to point at a hub explicitly.
 - **Upstream tracking.** `git clone --bare` leaves out the fetch refspec. jade adds it back and does an initial fetch, so new worktrees track `origin/<branch>` automatically.
-- **Branch collisions.** Git won't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. When either happens, jade creates a uniquely suffixed branch instead (e.g. `feat-x-a1b2c3d`), and `jade status` reports that app as `[drift]`.
-- **`.env` templates.** Files in `.env/<app>/.env` are copied into new worktrees by `workspace add`, and into every worktree by `jade env sync`.
+- **Branch collisions.** Git won't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. When either happens, jade creates a uniquely suffixed branch instead (e.g. `feat-x-a1b2c3d`) and says so. After a workspace is created, its apps can switch or rename branches freely; only `main/` is held to each app's default branch.
+- **`.env` templates.** Files named `.env` anywhere under `.env/<app>/` are copied into new worktrees by `workspace add`, and into every worktree by `jade env sync`, preserving paths relative to the app. For a monorepo, store `.env/monorepo/packages/api/.env` to populate `main/monorepo/packages/api/.env` and `workspace/<name>/monorepo/packages/api/.env`. Root templates (`.env/<app>/.env`) still work. Sync overwrites matching destination files and creates missing parent directories; unrelated files are left alone.
 
 ### `jade.json`
 
@@ -186,10 +186,10 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | `jade status [name] [--summary] [--json]` | Inside a workspace, show its apps and branches. Outside one, show the hub summary. |
 | `jade update [-v]` | Fast-forward every app in `main/` to the latest from origin. |
 | `jade checkout <branch> [--app <app>] [-c]` | Check out a branch (or create one with `-c`) in an app. |
-| `jade exec [-g workspace] [--apps a,b] [-p] -- <cmd...>` | Run a command in every app of a workspace (the current one by default), with `JADE_APP`, `JADE_WORKSPACE` and `JADE_HUB` set (and their old names `JADE_GROUP` and `JADE_ROOT`). Keeps going past failures and exits non-zero if any app failed. `-p` runs all apps at once. A single quoted argument runs through `sh -c`. |
-| `jade doctor [workspace] [--dry-run] [--add-missing] [--json]` | Fix what `jade status` flags: put drifted or detached apps back on their branch, and copy missing `.env` files. With `--add-missing`, it also creates missing worktrees. It never checks out over uncommitted changes or takes a branch another worktree has checked out. Outside a workspace, it checks every workspace. |
-| `jade env sync` | Copy `.env/<app>/.env` into every worktree of that app. |
-| `jade open [workspace] [--tmux]` | Open a workspace as a herdr-tui workspace or tmux session. See [below](#-herdr-tui--tmux). |
+| `jade exec [-g workspace] [--apps a,b] [-p] [--shell] -- <cmd...>` | Run a command in every app of a workspace (the current one by default), with `JADE_APP`, `JADE_WORKSPACE` and `JADE_HUB` set (and their old names `JADE_GROUP` and `JADE_ROOT`). Keeps going past failures and exits non-zero if any app failed. `-p` runs all apps at once. The command runs directly, with no shell; for pipes, `&&` and the like pass `--shell` and one quoted string (`jade exec --shell -- "bun install && bun test"`). |
+| `jade doctor [workspace] [--dry-run] [--add-missing] [--json]` | Fix what `jade status` flags: put detached apps, and apps in `main/` that drifted off their default branch, back on their branch, and copy missing `.env` files. With `--add-missing`, it also creates missing worktrees. It never checks out over uncommitted changes or takes a branch another worktree has checked out. Outside a workspace, it checks every workspace. |
+| `jade env sync` | Copy `.env` files under `.env/<app>/` into every worktree of that app, preserving nested paths. |
+| `jade open [workspace] [--tmux]` | Open a workspace as a herdr-tui workspace, Rex session or tmux session. See [below](#-herdr-tui-rex--tmux). |
 | `jade skills install` | Install the bundled agent skills. See [below](#-agent-skills). |
 
 > **Adding a new app to an existing workspace:** `jade add` only checks the
@@ -204,12 +204,22 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 branch, and marks anything that doesn't match:
 
 ```console
-$ cd ~/work/acme/workspace/feat-navigation
+$ cd ~/work/acme/main
 $ jade status
-workspace: feat-navigation
-  frontend  feat-navigation
-  backend   feat-navigation-a1b2c3d  [drift]
+workspace: main
+  frontend  main  [behind 3]
+  backend   hotfix-login  [drift]
 ```
+
+`[behind 3]` means the app's branch lacks 3 commits that the app's default branch has on
+`origin`. It's measured from the last fetch (`jade status` never touches the network), so
+run `jade update` first for a current answer. `[origin?]` means the branch shares no
+history with `origin/<default branch>`, which usually means `origin` points at a different
+repository; `--json` shows the origin URL (credentials masked) and the exact comparison.
+
+Only `main/` is checked for drift, against each app's default branch. In any other
+workspace, an app's branch can differ from the workspace name: jade creates it with
+that name, but switching or renaming it afterwards is fine.
 
 Pass a name (`jade status feat-auth`) to report on a workspace from anywhere, or
 `--summary` to force the hub summary (`--root` is its old name). `--json` returns the full report: working-tree
@@ -219,9 +229,9 @@ safe fixes for you.
 
 A workspace made by `jade review` records each app's expected branch in
 `workspace/<ticket>/.jade-group.json`. That way `status` and `doctor` don't count
-its PR branches as drift, or its left-out apps as missing.
+its left-out apps as missing, and re-add any of them on its PR branch.
 
-## 🖥️ herdr-tui & tmux
+## 🖥️ herdr-tui, Rex & tmux
 
 `jade open` lays a workspace out in your terminal multiplexer like this:
 
@@ -241,9 +251,20 @@ When jade runs inside a [herdr-tui](https://herdr.dev) session (`HERDR_ENV=1`), 
 workspace becomes a **dedicated herdr-tui workspace** labeled with its name, and it
 gets focus. jade drives herdr-tui through its `herdr` CLI and uses `HERDR_BIN_PATH` when it's set.
 
+### Rex
+
+When jade runs in a Rex terminal (`REX_BLOCK` set, and not inside herdr-tui or a
+tmux client), the workspace becomes a **Rex session** labeled with its name: a root
+window plus one window per app. If a session with that label already exists, jade
+reuses it. jade then asks the Rex app showing your terminal to go to the session's
+root window. That needs **Remote Control** turned on in Rex.app's Settings, under
+General; without it the session is still created, and jade tells you to pick it from
+Rex's session list. jade runs `rex` from `REX_BIN_PATH`, else `$REX_BIN_DIR/rex`
+(which Rex sets in its terminals), else `rex` on your `PATH`.
+
 ### tmux
 
-Outside herdr-tui, or when you pass `--tmux`, jade creates a **tmux session** named
+Outside herdr-tui and Rex, or when you pass `--tmux`, jade creates a **tmux session** named
 after the workspace. How it hands control to you depends on where you run it:
 
 | Where you run it | What happens |

@@ -55,6 +55,30 @@ describe("copyEnvToWorktree", () => {
     expect(copied).toBe(false);
   });
 
+  test("preserves nested paths alongside a root env and creates missing directories", async () => {
+    tempDir = await createTempDir();
+    const hub = tempDir.path;
+    const source = join(hub, ".env", "mono");
+    const worktree = join(hub, "main", "mono");
+    await mkdir(join(source, "packages", "api"), { recursive: true });
+    await mkdir(join(source, "packages", "web"), { recursive: true });
+    await mkdir(join(worktree, "packages", "api"), { recursive: true });
+    await Bun.write(join(source, ".env"), "ROOT=1\n");
+    await Bun.write(join(source, "packages", "api", ".env"), "API=1\n");
+    await Bun.write(join(source, "packages", "web", ".env"), "WEB=1\n");
+    await Bun.write(join(source, "notes.txt"), "not an env template");
+    await Bun.write(join(worktree, "packages", "api", ".env"), "OLD=1\n");
+    await Bun.write(join(worktree, "keep.txt"), "keep");
+
+    expect(await copyEnvToWorktree(hub, "mono", worktree)).toBe(true);
+
+    expect(await Bun.file(join(worktree, ".env")).text()).toBe("ROOT=1\n");
+    expect(await Bun.file(join(worktree, "packages", "api", ".env")).text()).toBe("API=1\n");
+    expect(await Bun.file(join(worktree, "packages", "web", ".env")).text()).toBe("WEB=1\n");
+    expect(await Bun.file(join(worktree, "notes.txt")).exists()).toBe(false);
+    expect(await Bun.file(join(worktree, "keep.txt")).text()).toBe("keep");
+  });
+
   test("overwrites existing env in worktree", async () => {
     tempDir = await createTempDir();
     const ws = tempDir.path;
@@ -91,7 +115,7 @@ describe("syncEnvToWorkspace", () => {
 
     const result = await syncEnvToWorkspace(ws, "main", ["alpha", "beta"]);
 
-    expect(result.copied).toEqual(["main/alpha", "main/beta"]);
+    expect(result.copied).toEqual(["main/alpha/.env", "main/beta/.env"]);
     expect(result.skipped).toEqual([]);
     expect(await Bun.file(join(ws, "main", "alpha", ".env")).text()).toBe("A=1\n");
     expect(await Bun.file(join(ws, "main", "beta", ".env")).text()).toBe("B=2\n");
@@ -108,7 +132,7 @@ describe("syncEnvToWorkspace", () => {
 
     const result = await syncEnvToWorkspace(ws, "main", ["alpha", "beta"]);
 
-    expect(result.copied).toEqual(["main/alpha"]);
+    expect(result.copied).toEqual(["main/alpha/.env"]);
     expect(result.skipped).toEqual(["beta"]);
   });
 
@@ -135,7 +159,7 @@ describe("syncEnvToWorkspace", () => {
 
     const result = await syncEnvToWorkspace(ws, "feat", ["app"]);
 
-    expect(result.copied).toEqual(["feat/app"]);
+    expect(result.copied).toEqual(["feat/app/.env"]);
     expect(await Bun.file(join(ws, "workspace", "feat", "app", ".env")).text()).toBe("X=42\n");
   });
 });

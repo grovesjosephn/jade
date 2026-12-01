@@ -1,8 +1,9 @@
 import { defineCommand } from "citty";
 import { resolve } from "path";
 import { intro, outro, cancel, log, spinner } from "../adapters/ui.ts";
-import { getBarePath, getWorkspacePath } from "../core/layout.ts";
+import { getBarePath, getWorkspacePath, isSafeGitOperand, isUsableName } from "../core/layout.ts";
 import { addAppToConfig } from "../core/config.ts";
+import { redactUrls } from "../core/redact.ts";
 import { buildOrgRepoUrl, deriveAppName, isRepoUrl } from "../core/repo-url.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
@@ -52,6 +53,11 @@ export function makeAddCommand(
       let url: string;
       let appName = args.name as string | undefined;
 
+      if (!isSafeGitOperand(input)) {
+        cancel(`'${input}' isn't a usable repository name or URL`);
+        process.exit(1);
+      }
+
       if (isRepoUrl(input)) {
         url = input;
         if (!appName) {
@@ -78,6 +84,12 @@ export function makeAddCommand(
         log.info(`Using orgUrl from config: ${jadeConfig.orgUrl}`);
       }
 
+      // The app name becomes a directory under .bare/ and a repo name, so it must be a plain name.
+      if (!isUsableName(appName)) {
+        cancel(`'${appName}' isn't a usable app name. Pass --name <app> (letters, digits, '.', '_' and '-').`);
+        process.exit(1);
+      }
+
       const barePath = getBarePath(hub);
       const bareRepoPath = resolve(barePath, appName);
 
@@ -88,7 +100,7 @@ export function makeAddCommand(
 
       try {
         const cloneSpinner = spinner();
-        cloneSpinner.start(`Cloning ${appName} from ${url}`);
+        cloneSpinner.start(`Cloning ${appName} from ${redactUrls(url)}`);
         await git.cloneBare(url, bareRepoPath);
         cloneSpinner.stop(`Cloned bare repository to .bare/${appName}`);
 

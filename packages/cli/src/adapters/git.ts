@@ -48,7 +48,7 @@ export function parseStatusPorcelain(output: string): WorktreeStatus {
  * Clone a bare repository
  */
 export async function gitCloneBare(url: string, destPath: string): Promise<void> {
-  await realGitProcessRunner.run(["clone", "--bare", url, destPath]);
+  await realGitProcessRunner.run(["clone", "--bare", "--", url, destPath]);
   // `git clone --bare` omits the fetch refspec, so `git fetch` can't populate
   // refs/remotes/origin/*. Worktrees need those refs to pull updates from main.
   await realGitProcessRunner.run(
@@ -488,6 +488,74 @@ export async function gitHasOrigin(bareRepoPath: string): Promise<boolean> {
     nothrow: true,
   });
   return exitCode === 0;
+}
+
+/**
+ * The URL `origin` points at, or null when there's no origin remote.
+ */
+export async function gitOriginUrl(bareRepoPath: string): Promise<string | null> {
+  const { stdout, exitCode } = await realGitProcessRunner.run(["config", "--get", "remote.origin.url"], {
+    cwd: bareRepoPath,
+    nothrow: true,
+  });
+  return exitCode === 0 && stdout.trim() ? stdout.trim() : null;
+}
+
+/**
+ * Where a worktree's HEAD stands against the app's default branch.
+ */
+export interface BaseComparison {
+  /** The ref compared against, e.g. "origin/main" (the bare repo's own "main" when it has no origin) */
+  ref: string;
+  /** Commits on `ref` that HEAD lacks */
+  behind: number;
+  /** Commits on HEAD that `ref` lacks */
+  ahead: number;
+  /** False when HEAD and `ref` share no commit at all, which means `origin` isn't this app's repository */
+  related: boolean;
+}
+
+/**
+ * Compare a worktree's HEAD with the app's default branch, using whatever the
+ * last fetch left in `refs/remotes/origin/*` (no network). The bare repo's own
+ * branch is the fallback when there is no `origin` ref to compare with.
+ *
+ * Returns null when there is nothing to compare against: no such ref, or a
+ * worktree with no commits.
+ */
+export async function gitCompareToBase(cwd: string, baseBranch: string): Promise<BaseComparison | null> {
+  let ref: string | null = null;
+  for (const candidate of [`refs/remotes/origin/${baseBranch}`, `refs/heads/${baseBranch}`]) {
+    if (await refExists(cwd, candidate)) {
+      ref = candidate;
+      break;
+    }
+  }
+  if (!ref) return null;
+
+  // `base...HEAD` with --left-right: the left count is only on base (behind), the right only on HEAD (ahead).
+  const { stdout, exitCode } = await realGitProcessRunner.run(
+    ["rev-list", "--left-right", "--count", `${ref}...HEAD`],
+    { cwd, nothrow: true }
+  );
+  if (exitCode !== 0) return null;
+  const [behindText, aheadText] = stdout.trim().split(/\s+/);
+  const behind = Number(behindText);
+  const ahead = Number(aheadText);
+  if (!Number.isInteger(behind) || !Number.isInteger(ahead)) return null;
+
+  // One side empty means one is an ancestor of the other, so they are related.
+  // Only a branch with commits on both sides can have no common ancestor.
+  let related = true;
+  if (behind > 0 && ahead > 0) {
+    const { exitCode: mergeBase } = await realGitProcessRunner.run(["merge-base", ref, "HEAD"], {
+      cwd,
+      nothrow: true,
+    });
+    related = mergeBase === 0;
+  }
+
+  return { ref: ref.replace(/^refs\/(heads|remotes)\//, ""), behind, ahead, related };
 }
 
 /**

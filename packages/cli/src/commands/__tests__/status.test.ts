@@ -290,31 +290,188 @@ describe("status command — workspace view", () => {
     expect(out).toContain("(none)");
   });
 
-  test("flags branch drift and offers a checkout fix", async () => {
+  test("doesn't flag a workspace app on a branch not named after the workspace", async () => {
     const { hubPath, mock, barePath, appPath } = await setup({
       apps: ["app1"],
       workspace: "feat-x",
     });
 
-    // Simulate gitWorktreeAdd's uniquified-branch fallback.
-    mock.getState(barePath("app1"))!.worktrees.set(appPath("app1"), "feat-x-a1b2c3d");
+    // Branches can be switched or renamed after the workspace is created.
+    mock.getState(barePath("app1"))!.worktrees.set(appPath("app1"), "feat-x-renamed");
 
-    // The terse view shows the actual branch and marks it; the fix hint is JSON-only.
     const out = (await runStatus(hubPath, "feat-x", mock)).join("\n");
-    expect(out).toContain("feat-x-a1b2c3d");
-    expect(out).toContain("[drift]");
+    expect(out).toContain("feat-x-renamed");
+    expect(out).not.toContain("[drift]");
 
     const json = JSON.parse(
       (await runStatus(hubPath, "feat-x", mock, { json: true })).join("")
+    );
+    expect(json.apps[0].drift).toBe(false);
+    expect(json.attention).not.toContainEqual(expect.objectContaining({ kind: "branch-drift" }));
+  });
+
+  test("flags branch drift in main and offers a checkout fix", async () => {
+    const { hubPath, mock, barePath } = await setup({ apps: ["app1"] });
+    mock.getState(barePath("app1"))!.worktrees.set(join(hubPath, "main", "app1"), "side");
+
+    const out = (await runStatus(hubPath, "main", mock)).join("\n");
+    expect(out).toContain("[drift]");
+
+    const json = JSON.parse(
+      (await runStatus(hubPath, "main", mock, { json: true })).join("")
     );
     expect(json.apps[0].drift).toBe(true);
     expect(json.attention).toContainEqual(
       expect.objectContaining({
         app: "app1",
         kind: "branch-drift",
-        fix: expect.stringContaining("jade checkout feat-x --app app1"),
+        fix: expect.stringContaining("jade checkout main --app app1"),
       })
     );
+  });
+
+  describe("behind the default branch", () => {
+    test("marks an app that's behind origin's default branch, in text and --json", async () => {
+      const { hubPath, mock, barePath, appPath } = await setup({ apps: ["app1", "app2"], workspace: "feat-x" });
+      mock.getState(barePath("app1"))!.baseComparisons.set(appPath("app1"), {
+        ref: "origin/main",
+        behind: 3,
+        ahead: 1,
+        related: true,
+      });
+
+      const out = await runStatus(hubPath, "feat-x", mock);
+      const app1 = out.find((l) => l.includes("app1"))!;
+      const app2 = out.find((l) => l.includes("app2"))!;
+      expect(app1).toContain("[behind 3]");
+      expect(app2).not.toContain("[behind");
+
+      const json = JSON.parse((await runStatus(hubPath, "feat-x", mock, { json: true })).join(""));
+      expect(json.apps[0].base).toEqual({ ref: "origin/main", behind: 3, ahead: 1, related: true });
+      expect(json.apps[0].defaultBranch).toBe("main");
+      expect(json.attention).toContainEqual(
+        expect.objectContaining({
+          app: "app1",
+          kind: "behind-default",
+          message: "3 commits behind origin/main, 1 ahead (as of the last fetch)",
+          fix: expect.stringContaining("jade update"),
+        })
+      );
+    });
+
+    test("says 'commit' for one, and offers only `jade update` in main", async () => {
+      const { hubPath, mock, barePath } = await setup({ apps: ["app1"] });
+      mock.getState(barePath("app1"))!.baseComparisons.set(join(hubPath, "main", "app1"), {
+        ref: "origin/main",
+        behind: 1,
+        ahead: 0,
+        related: true,
+      });
+      const json = JSON.parse((await runStatus(hubPath, "main", mock, { json: true })).join(""));
+      expect(json.attention).toContainEqual(
+        expect.objectContaining({ kind: "behind-default", message: "1 commit behind origin/main (as of the last fetch)", fix: "jade update" })
+      );
+    });
+
+    test("shows nothing for an app that's up to date or only ahead", async () => {
+      const { hubPath, mock, barePath, appPath } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      mock.getState(barePath("app1"))!.baseComparisons.set(appPath("app1"), {
+        ref: "origin/main",
+        behind: 0,
+        ahead: 5,
+        related: true,
+      });
+      const out = (await runStatus(hubPath, "feat-x", mock)).join("\n");
+      expect(out).not.toContain("[behind");
+      const json = JSON.parse((await runStatus(hubPath, "feat-x", mock, { json: true })).join(""));
+      expect(json.attention).not.toContainEqual(expect.objectContaining({ kind: "behind-default" }));
+    });
+
+    test("compares against the app's default branch, not the workspace's branch", async () => {
+      const { hubPath, mock, barePath } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      mock.getState(barePath("app1"))!.defaultBranch = "develop";
+      mock.calls.length = 0;
+      await runStatus(hubPath, "feat-x", mock);
+      const compare = mock.calls.find((c) => c.method === "compareToBase")!;
+      expect(compare.args[1]).toBe("develop");
+    });
+
+    test("a [drift] app that is also behind shows both markers", async () => {
+      const { hubPath, mock, barePath } = await setup({ apps: ["app1"] });
+      const wt = join(hubPath, "main", "app1");
+      mock.getState(barePath("app1"))!.worktrees.set(wt, "side");
+      mock.getState(barePath("app1"))!.baseComparisons.set(wt, { ref: "origin/main", behind: 2, ahead: 0, related: true });
+      const out = (await runStatus(hubPath, "main", mock)).join("\n");
+      expect(out).toContain("[drift] [behind 2]");
+    });
+
+    test("a failed comparison doesn't mark the app as an error", async () => {
+      const { hubPath, mock } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      mock.git.compareToBase = async () => {
+        throw new Error("boom");
+      };
+      const out = (await runStatus(hubPath, "feat-x", mock)).join("\n");
+      expect(out).not.toContain("(error)");
+      const json = JSON.parse((await runStatus(hubPath, "feat-x", mock, { json: true })).join(""));
+      expect(json.apps[0].error).toBeNull();
+      expect(json.apps[0].base).toBeNull();
+    });
+  });
+
+  describe("origin sanity", () => {
+    test("flags an origin whose history doesn't meet the branch's", async () => {
+      const { hubPath, mock, barePath, appPath } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      mock.getState(barePath("app1"))!.baseComparisons.set(appPath("app1"), {
+        ref: "origin/main",
+        behind: 40,
+        ahead: 2,
+        related: false,
+      });
+      const out = (await runStatus(hubPath, "feat-x", mock)).join("\n");
+      expect(out).toContain("[origin?]");
+      // Unrelated histories make the counts meaningless, so no [behind N].
+      expect(out).not.toContain("[behind");
+
+      const json = JSON.parse((await runStatus(hubPath, "feat-x", mock, { json: true })).join(""));
+      expect(json.attention).toContainEqual(
+        expect.objectContaining({ app: "app1", kind: "origin-mismatch", message: expect.stringContaining("shares no history with origin/main") })
+      );
+      expect(json.attention).not.toContainEqual(expect.objectContaining({ kind: "behind-default" }));
+    });
+
+    test("flags a published app whose origin has no default branch", async () => {
+      const { hubPath, mock, barePath, appPath } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      mock.getState(barePath("app1"))!.baseComparisons.set(appPath("app1"), null);
+      const json = JSON.parse((await runStatus(hubPath, "feat-x", mock, { json: true })).join(""));
+      expect(json.attention).toContainEqual(
+        expect.objectContaining({ app: "app1", kind: "origin-mismatch", message: expect.stringContaining("origin has no 'main' branch") })
+      );
+    });
+
+    test("an unpublished app with nothing to compare isn't an origin problem", async () => {
+      const { hubPath, mock, barePath, appPath } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      const state = mock.getState(barePath("app1"))!;
+      state.hasOrigin = false;
+      state.baseComparisons.set(appPath("app1"), null);
+      const json = JSON.parse((await runStatus(hubPath, "feat-x", mock, { json: true })).join(""));
+      expect(json.attention).not.toContainEqual(expect.objectContaining({ kind: "origin-mismatch" }));
+      expect(json.attention).toContainEqual(expect.objectContaining({ kind: "unpublished" }));
+    });
+
+    test("--json shows the origin URL with credentials masked", async () => {
+      const { hubPath, mock, barePath } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      mock.getState(barePath("app1"))!.originUrl = "https://user:secret@github.com/org/app1.git";
+      const json = JSON.parse((await runStatus(hubPath, "feat-x", mock, { json: true })).join(""));
+      expect(json.apps[0].originUrl).toBe("https://***@github.com/org/app1.git");
+      expect(JSON.stringify(json)).not.toContain("secret");
+    });
+
+    test("the text view doesn't read the origin URL", async () => {
+      const { hubPath, mock } = await setup({ apps: ["app1"], workspace: "feat-x" });
+      mock.calls.length = 0;
+      await runStatus(hubPath, "feat-x", mock);
+      expect(mock.calls.map((c) => c.method)).not.toContain("originUrl");
+    });
   });
 
   test("reports a detached HEAD as detached rather than drift", async () => {

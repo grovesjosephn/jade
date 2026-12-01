@@ -40,6 +40,15 @@ export function isUsableName(name: string): boolean {
 }
 
 /**
+ * Is a user-supplied value safe to hand git as a positional operand (a branch,
+ * start point or URL)? Git reads a leading `-` as an option, and control
+ * characters have no place in a ref or a URL.
+ */
+export function isSafeGitOperand(value: string): boolean {
+  return value.length > 0 && !value.startsWith("-") && !/[\x00-\x1f\x7f]/.test(value);
+}
+
+/**
  * Get the path to the .bare directory
  */
 export function getBarePath(hub: string): string {

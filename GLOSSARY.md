@@ -92,12 +92,13 @@ HEAD. `jade workspace add --from <branch|tag|commit>` sets another.
 
 **Suffixed branch.** When git won't check out the expected branch, because
 another worktree has it or a name like `test/x` clashes with `test`, jade
-creates `<branch>-<short sha>` instead. That app is then in drift.
+creates `<branch>-<short sha>` instead.
 
 ## Health
 
-**Drift** (`branch-drift`). An app that's on a different branch from the one
-expected.
+**Drift** (`branch-drift`). An app in `main/` that's on a different branch from
+its default branch. Other workspaces aren't checked: their apps start on the
+expected branch, but can switch or rename branches afterwards.
 
 **Detached HEAD** (`detached-head`). An app worktree that isn't on any branch.
 
@@ -107,8 +108,16 @@ expected.
 **Attention.** The list of problems `jade status --json` reports (`Attention`,
 `buildAttention`). Each item has a `kind` and the command that fixes it. The kinds
 are `missing-worktree`, `git-error`, `detached-head`, `branch-drift`,
-`unpublished` and `missing-env`. `jade doctor` applies the fixes, except for
-`unpublished`, which is a fact rather than a problem.
+`unpublished`, `missing-env`, `behind-default` and `origin-mismatch`. `jade doctor`
+applies the fixes, except for `unpublished` and `behind-default`, which are facts
+rather than problems, and `origin-mismatch`, which it reports but leaves to you.
+
+**Behind** (`behind-default`, `[behind N]`). A worktree's branch lacks N commits that
+the app's default branch has on `origin`. It uses the refs from the last fetch.
+
+**Origin mismatch** (`origin-mismatch`, `[origin?]`). `origin` looks like the wrong
+repository: it has no branch for the app's default branch, or that branch shares no
+history with the worktree's.
 
 ## Remotes and publishing
 
@@ -165,7 +174,7 @@ workspaces, workspace metadata, health, `.env`, import checks and publishing. Th
 no `process.exit` in it.
 
 **Adapter.** `adapters/` holds wrappers around outside programs and the
-filesystem: git, gh, fs, herdr-tui, herdr-core, tmux and the UI.
+filesystem: git, gh, fs, herdr-tui, herdr-core, Rex, tmux and the UI.
 
 **Backend.** An injectable interface that commands get their side effects
 through: `GitBackend`, `FileSystemBackend`, `ConfigBackend`. Tests pass in the
@@ -195,5 +204,9 @@ Open/Go button opens a workspace as a space, with a root tab plus one tab per ap
 own directory. Every app is a subfolder there, so an agent started in it sees
 all of them.
 
-**tmux session.** What `jade open` makes outside herdr-tui, or with `--tmux`. It's
+**Rex session.** What `jade open` makes in a Rex terminal (`REX_BLOCK` set): a
+session labeled with the workspace name, with a root window plus one window per
+app. Rex calls tabs windows and panes blocks.
+
+**tmux session.** What `jade open` makes outside herdr-tui and Rex, or with `--tmux`. It's
 named after the workspace, with a root window plus one window per app.

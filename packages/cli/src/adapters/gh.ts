@@ -1,4 +1,4 @@
-import { $ } from "bun";
+import { resolveBin, runProcess } from "./process.ts";
 
 /**
  * The GitHub CLI. Every gh call in jade goes through a GhRunner so commands
@@ -14,15 +14,13 @@ interface GhResult {
 export type GhRunner = (args: string[]) => Promise<GhResult>;
 
 export const runGh: GhRunner = async (args) => {
-  try {
-    const result = await $`gh ${args}`.quiet().nothrow();
-    return {
-      ok: result.exitCode === 0,
-      output: (result.exitCode === 0 ? result.stdout : result.stderr).toString().trim(),
-    };
-  } catch (error) {
-    return { ok: false, output: `could not run gh: ${error}` };
-  }
+  // A missing gh comes back as exit 127 with the reason in stderr, so it is an ordinary `ok: false`.
+  // GH_PROMPT_DISABLED stops gh from asking questions the captured run can't answer.
+  const result = await runProcess(resolveBin("gh", "JADE_GH_BIN"), args, { env: { GH_PROMPT_DISABLED: "1" } });
+  return {
+    ok: result.exitCode === 0,
+    output: (result.exitCode === 0 ? result.stdout : result.stderr).trim(),
+  };
 };
 
 /**

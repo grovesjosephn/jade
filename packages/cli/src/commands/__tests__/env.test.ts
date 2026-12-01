@@ -109,6 +109,33 @@ describe("env sync command", () => {
     expect(logs.some((l) => l.includes("No source .env for"))).toBe(true);
   });
 
+  test("syncs nested-only templates and copies them when creating a workspace", async () => {
+    tempDir = await createTempDir();
+    const hub = join(tempDir.path, "ws");
+    const { fs, getFileContent } = createMockFileSystemBackend();
+    const { config } = createMockConfigBackend();
+    const { git } = await setupWorkspaceWithEnv(hub, fs, config, [
+      { name: "mono", envContent: "ROOT=1\n" },
+    ]);
+    await fs.remove(join(hub, ".env", "mono", ".env"));
+    await fs.writeFile(join(hub, ".env", "mono", "packages", "api", ".env"), "API=1\n");
+    await makeWorkspaceAddCommand(git, selectAll, fs).run!({
+      args: { name: "feat-env", hub },
+    } as any);
+    const nested = join("mono", "packages", "api", ".env");
+    expect(getFileContent(join(hub, "workspace", "feat-env", nested))).toBe("API=1\n");
+
+    await fs.writeFile(join(hub, ".env", nested), "API=2\n");
+    const logs = await withCapturedConsole(() =>
+      makeEnvSyncCommand(fs).run!({ args: { hub } } as any)
+    );
+    expect(getFileContent(join(hub, "main", nested))).toBe("API=2\n");
+    expect(getFileContent(join(hub, "workspace", "feat-env", nested))).toBe("API=2\n");
+    expect(await fs.pathExists(join(hub, "main", "mono", ".env"))).toBe(false);
+    expect(logs.some((line) => line.includes("main/mono/packages/api/.env"))).toBe(true);
+    expect(logs.some((line) => line.includes("No source .env for"))).toBe(false);
+  });
+
   test("exits when no .env directory exists", async () => {
     tempDir = await createTempDir();
     const ws = join(tempDir.path, "ws");

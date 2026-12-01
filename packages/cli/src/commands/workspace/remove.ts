@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { resolve } from "path";
 import { intro, outro, cancel, log, spinner } from "../../adapters/ui.ts";
-import { getBarePath, getWorkspacePath, listBareRepos } from "../../core/layout.ts";
+import { getBarePath, getWorkspacePath, listBareRepos, listWorktreeDirs } from "../../core/layout.ts";
 import { type GitBackend, realGitBackend } from "../../adapters/git-backend.ts";
 import { GitError } from "../../adapters/git-process.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../../adapters/fs-backend.ts";
@@ -52,6 +52,13 @@ export function makeWorkspaceRemoveCommand(
 
       if (name === "main") {
         cancel(`Cannot remove the main workspace`);
+        process.exit(1);
+      }
+
+      // The name becomes a path that is deleted recursively, so it must be a workspace that exists:
+      // '..' would resolve to the hub itself and an absolute path to anywhere.
+      if (!(await listWorktreeDirs(hub, fs)).includes(name)) {
+        cancel(`Workspace '${name}' not found. See 'jade workspace list'.`);
         process.exit(1);
       }
 
