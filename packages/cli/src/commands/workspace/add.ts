@@ -5,6 +5,38 @@ import { type GitBackend, realGitBackend } from "../../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../../adapters/fs-backend.ts";
 import { resolveHub } from "../../core/hub.ts";
 import { addAppToWorkspace, workspaceNewArgs } from "../../core/workspace-apps.ts";
+import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../../adapters/git-discovery.ts";
+import { resolveContext } from "../../core/context.ts";
+import { addToStandaloneWorkspace, planStandaloneAdd } from "../../core/standalone-add.ts";
+
+/** `--repo <name>` with no hub: a clone beside the current jade workspace's clones */
+async function addRepoBeforeHub(
+  repo: string,
+  cwd: string,
+  git: GitBackend,
+  fs: FileSystemBackend,
+  discovery: GitDiscoveryBackend
+): Promise<void> {
+  const context = await resolveContext(cwd, { fs, git: discovery });
+  if (context.stage === "none" || context.stage === "hub") {
+    cancel(`Not in a jade hub or a jade workspace. Run this from inside a workspace.`);
+    process.exit(1);
+  }
+  const plan = await planStandaloneAdd(context, { input: repo, cwd, accept: "name" }, { fs, discovery });
+  if (!plan.ok) {
+    cancel(plan.reason);
+    process.exit(1);
+  }
+  intro(`Adding ${repo} to workspace '${plan.workspace.name}'`);
+  const result = await addToStandaloneWorkspace(plan, { git, fs, discovery });
+  if (!result.ok) {
+    cancel(`Could not add ${repo} to '${plan.workspace.name}': ${result.reason}`);
+    process.exit(1);
+  }
+  log.success(`Added ${result.app.path} on '${result.app.branch}'`);
+  if (result.app.envCopied) log.success(`Copied .env for: ${repo}`);
+  outro(`Done`);
+}
 
 export const WORKSPACE_ADD_DEPRECATED =
   "warn jade workspace add <name> is deprecated: use 'jade new <name>'. " +
@@ -23,7 +55,8 @@ export const WORKSPACE_ADD_DEPRECATED =
 export function makeWorkspaceAddCommand(
   createWorkspace: { run?: (ctx: never) => unknown },
   git: GitBackend = realGitBackend,
-  fs: FileSystemBackend = realFileSystemBackend
+  fs: FileSystemBackend = realFileSystemBackend,
+  deps: { cwd?: string; discovery?: GitDiscoveryBackend } = {}
 ) {
   return defineCommand({
     meta: {
@@ -55,10 +88,11 @@ export function makeWorkspaceAddCommand(
         cancel(`--repo adds an app to the current workspace; it doesn't take a workspace name ('${args.name}').`);
         process.exit(1);
       }
-      const hub = await resolveHub(args, fs);
+      const cwd = deps.cwd ?? process.cwd();
+      const hub = await resolveHub(args, fs, cwd);
       if (!hub) {
-        cancel(`Not in a jade hub. Run 'jade init' first.`);
-        process.exit(1);
+        const discovery = deps.discovery ?? realGitDiscoveryBackend;
+        return addRepoBeforeHub(repo, await discovery.canonical(cwd), git, fs, discovery);
       }
       const bareRepos = await listBareRepos(hub, fs);
       if (!bareRepos.includes(repo)) {

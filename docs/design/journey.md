@@ -88,9 +88,9 @@ a stale path behind. Worktrees made by hand with `git worktree add` have no mark
 | `jade switch [target]` | Moves the shell into a workspace. |
 | `jade status` | The stage, and the workspaces and their apps. |
 | `jade workspace remove <name>` | Removes a workspace safely. |
-| `jade add <repo>` | In a hub: registers a repo, and adds it to the current workspace. |
+| `jade add <repo>` | Brings a repo into the current workspace. In a hub it also registers the repo if it's new. |
 
-These work at every stage, except `jade add`, which needs a hub for now.
+These work at every stage.
 
 ### `jade new <name>`
 
@@ -126,6 +126,22 @@ Before changing anything, `fork` refuses a name that already exists as a directo
 in the middle of a merge, rebase, cherry-pick, revert or bisect. If a worktree can't be made, the ones
 already made are removed again. Work that won't apply in the fork goes back to the source. If it can't go
 back either, it stays in the stash list, and jade prints the command to restore it.
+
+### `jade add <repo>`
+
+Inside a jade workspace, `jade add` brings another repo into it. That's how a workspace grows from one repo
+to several. The repo's clone sits beside the workspace's other clones, and it can be named three ways:
+
+- **By name:** `jade add web` uses `<parent>/web`, which must already be a clone.
+- **By path:** `jade add ../web` is the same clone, spelled as a path.
+- **By URL:** `jade add <url>` clones it to `<parent>/<name>` first. `--name` picks the folder name.
+
+The repo gets a worktree at `<workspace>/<repo>/` on the workspace's branch: a new branch from its default
+branch, or the existing branch of that name. The marker gains the repo, and the clone's `.env` is copied in.
+The clone itself isn't switched or touched. A clone made from a URL stays even if the worktree then fails.
+
+Outside a workspace, `jade add` says to make one first with `jade new`. `jade workspace add --repo <name>`
+does the same as `jade add <name>`, for a clone that's already there.
 
 ### `jade list` and `jade switch`
 
@@ -191,7 +207,6 @@ Some existing spellings change meaning. Each change comes in two steps: a warnin
 ## Not built yet
 
 - Converting a clone into a hub with `jade init`.
-- `jade add <repo>` before a hub.
 - A hook that runs after a workspace is created.
 - `open`, `exec`, `doctor`, `update`, `env sync`, `checkout`, `review`, `workspace list` and
   `workspace update` before a hub.

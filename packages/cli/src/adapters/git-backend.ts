@@ -36,6 +36,8 @@ import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git
 
 export interface GitBackend {
   cloneBare(url: string, destPath: string): Promise<void>;
+  /** Clone as an ordinary repo with a work tree (a home clone before a hub) */
+  cloneRepo(url: string, destPath: string): Promise<void>;
   /** The default branch: HEAD in a bare repo; origin/HEAD, main or master in an ordinary clone */
   getDefaultBranch(repoPath: string): Promise<string>;
   worktreeAdd(
@@ -87,6 +89,7 @@ export interface GitBackend {
 
 import {
   gitCloneBare,
+  gitCloneRepo,
   gitGetDefaultBranch,
   gitWorktreeAdd,
   gitWorktreeList,
@@ -117,6 +120,7 @@ import { gitCarryWork, gitCheckImport, gitImportBare, gitInspectImportSource, gi
  */
 export const realGitBackend: GitBackend = {
   cloneBare: gitCloneBare,
+  cloneRepo: gitCloneRepo,
   getDefaultBranch: gitGetDefaultBranch,
   worktreeAdd: gitWorktreeAdd,
   worktreeList: gitWorktreeList,
