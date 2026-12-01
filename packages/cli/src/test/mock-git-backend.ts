@@ -1,7 +1,13 @@
 import { mkdir, rm } from "fs/promises";
 import { join } from "path";
 import type { BaseComparison } from "../adapters/git.ts";
-import type { GitBackend, WorktreeAddOptions, WorktreeInfo, WorktreeStatus } from "../adapters/git-backend.ts";
+import type {
+  GitBackend,
+  WorktreeAddOptions,
+  WorktreeInfo,
+  WorktreeRemoveOptions,
+  WorktreeStatus,
+} from "../adapters/git-backend.ts";
 import type { ImportSource, SourceRemote } from "../adapters/git-import.ts";
 
 /**
@@ -122,7 +128,8 @@ export function createMockGitBackend(): MockGitBackend {
      * Simulate worktree add:
      * - Creates the worktree directory on disk
      * - Tracks the branch->path mapping in memory
-     * - Resolves branch conflicts by appending "-mock" suffix (deterministic)
+     * - Resolves branch conflicts by appending "-mock" suffix (deterministic),
+     *   or throws under onConflict "refuse"
      */
     async worktreeAdd(
       bareRepoPath: string,
@@ -147,8 +154,11 @@ export function createMockGitBackend(): MockGitBackend {
 
       if (state.branches.has(requestedBranch)) {
         // Branch already exists — check if it's currently checked out elsewhere
-        const alreadyCheckedOut = [...state.worktrees.values()].includes(requestedBranch);
-        if (alreadyCheckedOut) {
+        const holder = [...state.worktrees.entries()].find(([, b]) => b === requestedBranch)?.[0];
+        if (holder !== undefined && options?.onConflict === "refuse") {
+          throw new Error(`Branch '${requestedBranch}' is already checked out at ${holder}`);
+        }
+        if (holder !== undefined) {
           // Conflict: produce a unique name deterministically
           actualBranch = `${requestedBranch}-mock`;
           state.branches.add(actualBranch);
@@ -181,14 +191,21 @@ export function createMockGitBackend(): MockGitBackend {
     },
 
     /**
-     * Simulate worktree remove: delete the in-memory record (caller removes the dir).
+     * Simulate worktree remove like git: refuse a worktree seeded dirty unless
+     * forced, otherwise delete the in-memory record and the directory on disk.
      */
-    async worktreeRemove(bareRepoPath: string, worktreePath: string): Promise<void> {
-      record("worktreeRemove", bareRepoPath, worktreePath);
+    async worktreeRemove(bareRepoPath: string, worktreePath: string, options?: WorktreeRemoveOptions): Promise<void> {
+      record("worktreeRemove", bareRepoPath, worktreePath, options);
       const state = states.get(bareRepoPath);
+      const st = state?.statuses.get(worktreePath);
+      if (st && st.staged + st.unstaged + st.untracked > 0 && !options?.force) {
+        throw new Error(`'${worktreePath}' contains modified or untracked files, use --force to delete it`);
+      }
       if (state) {
         state.worktrees.delete(worktreePath);
+        state.statuses.delete(worktreePath);
       }
+      await rm(worktreePath, { recursive: true, force: true });
     },
 
     /**

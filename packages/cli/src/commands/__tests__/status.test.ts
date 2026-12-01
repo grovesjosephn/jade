@@ -3,7 +3,7 @@ import { join } from "path";
 import { mkdir, rm } from "fs/promises";
 import { makeStatusCommand, resolveStatusTarget } from "../status.ts";
 import { makeAddCommand } from "../add.ts";
-import { makeWorkspaceAddCommand, type SelectAppsFn } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand, type SelectAppsFn } from "../workspace/new.ts";
 
 const selectAll: SelectAppsFn = async (apps) => apps;
 import {
@@ -64,7 +64,7 @@ describe("status command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll);
     const statusCmd = makeStatusCommand();
 
     await addCmd.run!({
@@ -101,6 +101,7 @@ describe("status command", () => {
     const parsed = JSON.parse(logs.join(""));
     expect(parsed).toEqual({
       view: "hub",
+      stage: "hub",
       version: pkg.version,
       hub: hubPath,
       root: hubPath,
@@ -229,7 +230,7 @@ describe("status command — workspace view", () => {
     if (opts.workspace) {
       const pick: SelectAppsFn = async (apps) =>
         opts.workspaceApps ? apps.filter((a) => opts.workspaceApps!.includes(a)) : apps;
-      await makeWorkspaceAddCommand(mock.git, pick).run!({
+      await makeWorkspaceNewCommand(mock.git, pick).run!({
         args: { name: opts.workspace, hub: hubPath },
       } as any);
     }
@@ -566,7 +567,7 @@ describe("status command — workspace view", () => {
   test("flags a missing .env in --json only", async () => {
     const { hubPath, mock } = await setup({ apps: ["app1"], workspace: "feat-x" });
 
-    // Written after the workspace exists, so `workspace add` didn't copy it in.
+    // Written after the workspace exists, so `workspace new` didn't copy it in.
     await mkdir(join(hubPath, ".env", "app1"), { recursive: true });
     await Bun.write(join(hubPath, ".env", "app1", ".env"), "KEY=value\n");
 

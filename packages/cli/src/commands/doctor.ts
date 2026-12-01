@@ -75,7 +75,7 @@ async function fixBranch(ctx: FixContext, app: AppReport): Promise<FixOutcome> {
 async function fixMissingWorktree(ctx: FixContext, app: AppReport): Promise<FixOutcome> {
   const branch = app.expectedBranch ?? ctx.workspace.name;
   if (!ctx.addMissing) {
-    return { status: "skipped", detail: `pass --add-missing, or: jade workspace add ${ctx.workspace.name} --apps ${app.name}` };
+    return { status: "skipped", detail: `pass --add-missing, or: jade new ${ctx.workspace.name} --apps ${app.name}` };
   }
   if (ctx.dryRun) return { status: "would-fix", detail: `add worktree on ${branch}` };
   try {

@@ -19,13 +19,17 @@ import {
   behindCount,
   inside,
   isTicket,
+  isUnknownCommand,
+  legacyNewWorkspaceArgs,
   mostUrgent,
+  newWorkspaceArgs,
   orderWorkspaces,
   placeOf,
   readHubView,
   originNote,
   problems,
   removalWarnings,
+  removeWorkspaceArgs,
   spaceForWorkspace,
   shownApps,
   summary,
@@ -150,13 +154,18 @@ export default class Jade extends View {
   }
 
   // Runs a jade command for a button: busy while it runs, a toast when it fails, then a fresh read.
-  act(cx, key, label, args, done) {
+  // `fallback` is the same command spelled for an older jade, tried when this one is an unknown command.
+  act(cx, key, label, args, done, fallback) {
     if (this.busy[key]) return;
     this.busy[key] = label;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await this.jade(args);
+        let r = await this.jade(args);
+        if (fallback && isUnknownCommand(r)) {
+          args = fallback;
+          r = await this.jade(args);
+        }
         if (r.ok) {
           const said = lastWords(r.out);
           if (said) notify({ title: label.replace(/…$/, ""), body: said, level: "success", timeout: 4000 });
@@ -231,16 +240,15 @@ export default class Jade extends View {
       this.inputError = `${name} already exists.`;
       return cx.notify();
     }
-    this.act(cx, "new", `Creating ${name}…`, ["workspace", "add", name, "--all"], () => {
-      this.input.set_value("");
-    });
+    // `jade new` since the verb rename; an older jade only knows `workspace add`.
+    this.act(cx, "new", `Creating ${name}…`, newWorkspaceArgs(name), () => this.input.set_value(""), legacyNewWorkspaceArgs(name));
   }
 
   // Deletes a workspace, then closes the space showing it: its terminals sit in
   // folders that are gone. Only after jade succeeds, so a failed delete keeps them.
   removeWorkspace(cx, report) {
     const name = report.workspace;
-    this.act(cx, `remove-${name}`, `Deleting ${name}…`, ["workspace", "remove", name], () => {
+    this.act(cx, `remove-${name}`, `Deleting ${name}…`, removeWorkspaceArgs(name), () => {
       if (this.confirmingRemove === name) this.confirmingRemove = null;
       const space = spaceForWorkspace({ name, path: report.path }, spaces(), panes());
       if (space) run("space.close", { id: space.id, confirmed: true });
@@ -633,7 +641,7 @@ export default class Jade extends View {
             this.button("new", "plus", "New workspace", (cx) => this.addWorkspace(cx), {
               primary: true,
               busy: this.busy.new ?? null,
-              tip: "jade workspace add <name> --all: a worktree of every app on branch <name>",
+              tip: "jade new <name> --all: a worktree of every app on branch <name>",
             })
           )
       )

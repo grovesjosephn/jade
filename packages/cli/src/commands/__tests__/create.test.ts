@@ -1,10 +1,11 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { existsSync } from "fs";
-import { makeCreateCommand, selectWorkspaces } from "../create.ts";
+import { makeCreateCommand } from "../create.ts";
+import { selectWorkspaces } from "../../core/create-app.ts";
 import { makePublishCommand } from "../publish.ts";
 import type { GhRunner } from "../../adapters/gh.ts";
 import { makeRemoveCommand } from "../remove.ts";
-import { makeWorkspaceAddCommand } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import { makeWorkspaceRemoveCommand } from "../workspace/remove.ts";
 import { makeWorkspaceUpdateCommand } from "../workspace/update.ts";
 import { makeUpdateCommand } from "../update.ts";
@@ -76,8 +77,8 @@ describe("create / publish", () => {
 
   test("--groups adds worktrees on each workspace's branch, and updates review metadata", async () => {
     fx = await createHubFixture(["api"]);
-    await makeWorkspaceAddCommand(fx.mock.git).run!({ args: { name: "feat", apps: "api", hub: fx.root } } as any);
-    await makeWorkspaceAddCommand(fx.mock.git).run!({ args: { name: "JADE-1", apps: "api", hub: fx.root } } as any);
+    await makeWorkspaceNewCommand(fx.mock.git).run!({ args: { name: "feat", apps: "api", hub: fx.root } } as any);
+    await makeWorkspaceNewCommand(fx.mock.git).run!({ args: { name: "JADE-1", apps: "api", hub: fx.root } } as any);
     const reviewPath = fx.appPath("JADE-1", "").replace(/\/$/, "");
     await writeWorkspaceMeta(reviewPath, { kind: "review", ticket: "JADE-1", branches: { api: "JADE-1" } });
 
@@ -197,7 +198,7 @@ describe("guards for work that exists nowhere else", () => {
 
   test("workspace remove -d -f doesn't force-delete branches of unpublished apps", async () => {
     fx = await createHubFixture(["api", "web"]);
-    await makeWorkspaceAddCommand(fx.mock.git).run!({ args: { name: "feat", all: true, hub: fx.root } } as any);
+    await makeWorkspaceNewCommand(fx.mock.git).run!({ args: { name: "feat", all: true, hub: fx.root } } as any);
     fx.mock.getState(fx.barePath("web"))!.hasOrigin = false;
 
     await makeWorkspaceRemoveCommand(fx.mock.git).run!({

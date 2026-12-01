@@ -3,6 +3,7 @@ import { cp, lstat, mkdir, readdir } from "fs/promises";
 import { dirname, isAbsolute, resolve } from "path";
 import { redactUrls } from "../core/redact.ts";
 import { fsExists, fsRemove } from "./fs.ts";
+import { classifyRepo, detectDefaultBranch } from "./git-discovery.ts";
 import { realGitProcessRunner } from "./git-process.ts";
 
 /**
@@ -106,24 +107,21 @@ async function refExists(repo: string, ref: string): Promise<boolean> {
  * `path` isn't inside a git work tree at all.
  */
 export async function gitInspectImportSource(path: string): Promise<ImportSource | null> {
-  if (!(await fsExists(path))) return null;
-  if ((await out(path, ["rev-parse", "--is-bare-repository"])) === "true") {
+  const location = await classifyRepo(path);
+  if (location.kind === "bare") {
     return blankSource(path, "it's a bare repository; point jade import at a working copy");
   }
-  const root = await out(path, ["rev-parse", "--show-toplevel"]);
-  if (!root) return null;
+  if (location.kind === "none") return null;
+  const { root, gitDir } = location;
 
-  const gitDir = await out(root, ["rev-parse", "--absolute-git-dir"]);
-  const commonDir = await out(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  const superproject = await out(root, ["rev-parse", "--show-superproject-working-tree"]);
   const head = await out(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
 
   let problem: string | null = null;
-  if (superproject) problem = `it's a submodule of ${superproject}`;
-  else if (gitDir && commonDir && resolve(gitDir) !== resolve(commonDir)) {
-    problem = `it's a linked worktree of ${dirname(commonDir)}; import the main checkout instead`;
+  if (location.kind === "submodule") problem = `it's a submodule of ${location.superproject}`;
+  else if (location.kind === "worktree") {
+    problem = `it's a linked worktree of ${dirname(location.commonDir)}; import the main checkout instead`;
   } else if (!head) problem = "it has no commits yet";
-  else if (gitDir) {
+  else {
     for (const [file, what] of [
       ["MERGE_HEAD", "a merge"],
       ["rebase-merge", "a rebase"],
@@ -143,20 +141,7 @@ export async function gitInspectImportSource(path: string): Promise<ImportSource
   const remotes = await listRemotes(root);
   const status = (await out(root, ["status", "--porcelain"])) ?? "";
 
-  let defaultBranch: string | null = null;
-  const originHead = remotes.find((r) => r.name === "origin")?.head;
-  if (originHead) defaultBranch = originHead;
-  else {
-    for (const candidate of ["main", "master"]) {
-      if (
-        (await refExists(root, `refs/heads/${candidate}`)) ||
-        (await refExists(root, `refs/remotes/origin/${candidate}`))
-      ) {
-        defaultBranch = candidate;
-        break;
-      }
-    }
-  }
+  const defaultBranch = await detectDefaultBranch(root);
 
   const stashList = (await out(root, ["stash", "list"])) ?? "";
   const worktreeList = (await out(root, ["worktree", "list", "--porcelain"])) ?? "";

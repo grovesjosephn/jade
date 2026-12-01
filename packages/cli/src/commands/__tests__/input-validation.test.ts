@@ -4,7 +4,7 @@ import { join } from "path";
 import { makeAddCommand } from "../add.ts";
 import { makeCheckoutCommand } from "../checkout.ts";
 import { makeReviewCommand } from "../review.ts";
-import { makeWorkspaceAddCommand } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import { makeWorkspaceRemoveCommand } from "../workspace/remove.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
 import { realConfigBackend } from "../../core/config-backend.ts";
@@ -37,9 +37,9 @@ describe("command input validation", () => {
     expect(existsSync(fx.tempDir.path)).toBe(true);
   });
 
-  test("workspace add refuses unusable names and option-like --from values", async () => {
+  test("workspace new refuses unusable names and option-like --from values", async () => {
     fx = await createHubFixture(["api"]);
-    const add = makeWorkspaceAddCommand(fx.mock.git, async (apps) => apps, realFileSystemBackend);
+    const add = makeWorkspaceNewCommand(fx.mock.git, async (apps) => apps, realFileSystemBackend);
 
     await expectsExit(() => add.run!({ args: { name: "-f", hub: fx.root, all: true } } as any));
     await expectsExit(() => add.run!({ args: { name: "../x", hub: fx.root, all: true } } as any));

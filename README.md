@@ -31,7 +31,7 @@ juggling three clones, three branch switches, and a lot of `git stash`. jade tur
 that into one command:
 
 ```bash
-jade workspace add feat-auth
+jade new feat-auth
 ```
 
 That gives you `workspace/feat-auth/` with **every app checked out on a
@@ -75,7 +75,7 @@ jade add backend
 jade add git@github.com:other-org/shared-lib.git --name shared
 
 # 3. Start a feature: a workspace with every app on branch feat-navigation
-jade workspace add feat-navigation --all
+jade new feat-navigation --all
 cd workspace/feat-navigation
 
 # 4. Hack, commit, push in each app as usual
@@ -122,7 +122,7 @@ A few details worth knowing:
 - **Hub discovery.** Any jade command run from inside the tree walks up until it finds `.bare/`, so you can run it from any workspace or app directory. Pass `--hub <path>` to point at a hub explicitly.
 - **Upstream tracking.** `git clone --bare` leaves out the fetch refspec. jade adds it back and does an initial fetch, so new worktrees track `origin/<branch>` automatically.
 - **Branch collisions.** Git won't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. When either happens, jade creates a uniquely suffixed branch instead (e.g. `feat-x-a1b2c3d`) and says so. After a workspace is created, its apps can switch or rename branches freely; only `main/` is held to each app's default branch.
-- **`.env` templates.** Files named `.env` anywhere under `.env/<app>/` are copied into new worktrees by `workspace add`, and into every worktree by `jade env sync`, preserving paths relative to the app. For a monorepo, store `.env/monorepo/packages/api/.env` to populate `main/monorepo/packages/api/.env` and `workspace/<name>/monorepo/packages/api/.env`. Root templates (`.env/<app>/.env`) still work. Sync overwrites matching destination files and creates missing parent directories; unrelated files are left alone.
+- **`.env` templates.** Files named `.env` anywhere under `.env/<app>/` are copied into new worktrees by `jade new` and `jade add`, and into every worktree by `jade env sync`, preserving paths relative to the app. For a monorepo, store `.env/monorepo/packages/api/.env` to populate `main/monorepo/packages/api/.env` and `workspace/<name>/monorepo/packages/api/.env`. Root templates (`.env/<app>/.env`) still work. Sync overwrites matching destination files and creates missing parent directories; unrelated files are left alone.
 
 ### `jade.json`
 
@@ -163,21 +163,23 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | Command | Description |
 |---|---|
 | `jade init <path> [--orgUrl <url>]` | Create a hub with `.bare/`, `main/`, `workspace/`, and `jade.json`. |
-| `jade add <name\|url> [--name <app>] [-b <branch>]` | Bare-clone a repo into `.bare/` and check it out in `main/`. |
+| `jade add <name\|url> [--name <app>] [-b <branch>]` | Bare-clone a repo into `.bare/`, check it out in `main/`, and register it in `jade.json`. Run it from inside a workspace and the app also gets a worktree there, on the branch that workspace expects (with its `.env` copied in). An app that's already in the hub, added from inside a workspace, just gets its worktree there. |
+| `jade add --new <name> [-b <branch>] [--remote [--public]]` | The same as `jade create <name>`. |
 | `jade import <path> [--name <app>] [-b <branch>] [-g <workspace>]` | Move an existing local clone into the hub. Its branches, tags and origin are copied into `.bare/<app>`, `main/<app>` is checked out on the default branch, and the branch you were on (with its staged, unstaged and untracked changes, and its `.env`) lands in `workspace/<workspace>/<app>`. The workspace is named after the branch unless you pass `-g`. Uncommitted work on the default branch needs `-g <name>` and goes on a new branch of that name. The original directory isn't touched. `--check` lists what deleting it would lose (exiting 1 if anything would be), `--remove-source` deletes it only when nothing would, and `--json` prints one JSON object for scripts. |
 | `jade create <name> [-b <branch>] [--groups a,b\|all\|none] [--remote [--public]]` | Start a brand-new repo locally: an empty bare repo in `.bare/`, `main/<name>` with one empty first commit, and a `jade.json` entry. Run it from inside a workspace and the app is added there too (or choose with `--groups`). No remote is created unless you pass `--remote`. The first commit needs a git identity (`user.name` / `user.email`). |
 | `jade publish <app> [--url <url>] [--public] [--all-branches]` | Give a local-only app a remote. It runs `gh repo create <org>/<app>` (private by default) under `orgUrl`, or uses `--url` for an existing empty repo on any host. Then it pushes the default branch with tracking and sets up fetching the way `jade add` does. Other local branches are listed so you can push them yourself, or push them all with `--all-branches`. |
-| `jade remove <app> [-f]` | Remove an app's worktrees from every workspace, delete its bare clone, and drop it from `jade.json`. It refuses when that would lose work: an app that was never published, commits that aren't on origin, or uncommitted changes. `-f` removes it anyway. |
+| `jade remove <app> [-f]` | Remove an app's worktrees from every workspace, delete its bare clone, and drop it from `jade.json`. It refuses when that would lose work: an app that was never published, commits that aren't on origin, or uncommitted changes. `-f` removes it anyway. **Changing at 1.0:** run inside a workspace, it will remove the app from that workspace only, and removing it from the hub will need `--hub` or the hub root. Until then it behaves as above and prints a notice on stderr inside a workspace. |
 
 ### Workspaces
 
 | Command | Description |
 |---|---|
-| `jade workspace add <name>` | Create `workspace/<name>/` with each chosen app on branch `<name>`. Choose apps with `-a/--all`, `--apps a,b`, or the interactive picker. Re-running it on an existing workspace adds the apps that are missing. A workspace created with only some of the apps records which ones (in `.jade-group.json`), so `status` and `doctor` don't report the rest as missing. `--from <branch>` starts new branches from that branch, tag or commit. For a branch, it uses whichever of the local branch and `origin/<branch>` is further ahead, so unpushed commits aren't dropped instead of the repo's HEAD. |
+| `jade new <name>` (or `jade workspace new <name>`) | Create `workspace/<name>/` with each chosen app on branch `<name>`. Choose apps with `-a/--all`, `--apps a,b`, or the interactive picker. Re-running it on an existing workspace adds the apps that are missing. A workspace created with only some of the apps records which ones (in `.jade-group.json`), so `status` and `doctor` don't report the rest as missing. `--from <branch>` starts new branches from that branch, tag or commit. For a branch, it uses whichever of the local branch and `origin/<branch>` is further ahead, so unpushed commits aren't dropped instead of the repo's HEAD. |
+| `jade workspace add --repo <app>` | From inside a workspace, add an app that's already in the hub to it. `jade workspace add <name>` still creates a workspace, but it is deprecated and prints a warning on stderr: use `jade new <name>`. At 1.0, `workspace add <app>` will add a repo to the current workspace. |
 | `jade review <ticket> [--pick app=branch] [--no-gh] [--dry-run]` | Fetch every app, then create `workspace/<ticket>/` with only the apps that have a branch (or, via `gh`, an open PR title) matching the ticket, each checked out on its real branch. Apps with several candidates are left out until you choose one with `--pick`. |
 | `jade workspace list [--json]` | List every workspace and the branch each app is on. |
 | `jade workspace update [workspace]` | Merge each app's latest default branch into a workspace (the current one by default, or `main`). |
-| `jade workspace remove <name> [-d] [-f]` | Remove a workspace's worktrees. `-d` also deletes branch `<name>` in the apps that have it, skipping unmerged ones unless you add `-f`, and reports any other refusal with git's reason. Unpublished apps' unmerged branches are never force-deleted. |
+| `jade workspace remove <name> [-d] [-f]` | Remove a workspace's worktrees, then its directory if nothing else is left in it (other files keep it, and jade says which). It refuses, touching nothing, while any worktree has uncommitted changes; `-f` removes them anyway. `-d` also deletes branch `<name>` in the apps that have it, skipping unmerged ones unless you add `-f`, and reports any other refusal with git's reason. Unpublished apps' unmerged branches are never force-deleted. |
 
 ### Day-to-day
 
@@ -192,11 +194,13 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | `jade open [workspace] [--tmux]` | Open a workspace as a herdr-tui workspace, Rex session or tmux session. See [below](#-herdr-tui-rex--tmux). |
 | `jade skills install` | Install the bundled agent skills. See [below](#-agent-skills). |
 
-> **Adding a new app to an existing workspace:** `jade add` only checks the
-> app out in `main/`. To pull it into a workspace, run
-> `jade workspace add <workspace> --apps <app>`. A workspace made with only
-> some apps (`--apps`, or a partial pick) doesn't expect apps you add to the hub
-> later; add them the same way if you want them there.
+> **Adding an app to a workspace:** run `jade add <app>` from inside the
+> workspace (it also checks the app out there), or, for an app that's already in
+> the hub, `jade workspace add --repo <app>` from inside it. Outside a workspace,
+> `jade add` only checks the app out in `main/`; pull it into one with
+> `jade new <workspace> --apps <app>`. A workspace made with only some apps
+> (`--apps`, or a partial pick) doesn't expect apps you add to the hub later,
+> unless you add them this way.
 
 ### Checking on a workspace
 

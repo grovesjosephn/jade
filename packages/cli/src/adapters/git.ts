@@ -1,6 +1,7 @@
 import { fsRemove } from "./fs.ts";
-import { realGitProcessRunner } from "./git-process.ts";
-import type { WorktreeAddOptions } from "./git-backend.ts";
+import { GitError, realGitProcessRunner } from "./git-process.ts";
+import { detectDefaultBranch } from "./git-discovery.ts";
+import type { WorktreeAddOptions, WorktreeRemoveOptions } from "./git-backend.ts";
 
 export interface WorktreeInfo {
   path: string;
@@ -71,14 +72,32 @@ export async function gitRemoveBareRepo(barePath: string): Promise<void> {
 }
 
 /**
- * Get the default branch name from a bare repository
+ * Get the default branch name of a repository.
+ *
+ * In a bare repo (every `.bare/<app>`) HEAD is the default branch. In an
+ * ordinary clone HEAD is whatever the user has checked out, so the clone's
+ * default is detected instead (origin/HEAD, main, master), falling back to
+ * HEAD only when none of those exist.
  */
-export async function gitGetDefaultBranch(bareRepoPath: string): Promise<string> {
+export async function gitGetDefaultBranch(repoPath: string): Promise<string> {
+  const { stdout: isBare } = await realGitProcessRunner.run(["rev-parse", "--is-bare-repository"], {
+    cwd: repoPath,
+    nothrow: true,
+  });
+  if (isBare.trim() === "false") {
+    const detected = await detectDefaultBranch(repoPath);
+    if (detected) return detected;
+  }
+  return await headOrFirstBranch(repoPath);
+}
+
+/** HEAD's branch, or a guess from the local branch list when HEAD names none */
+async function headOrFirstBranch(repoPath: string): Promise<string> {
   try {
-    const { stdout } = await realGitProcessRunner.run(["symbolic-ref", "HEAD"], { cwd: bareRepoPath });
+    const { stdout } = await realGitProcessRunner.run(["symbolic-ref", "HEAD"], { cwd: repoPath });
     return stdout.trim().replace("refs/heads/", "");
   } catch {
-    const { stdout: branches } = await realGitProcessRunner.run(["branch"], { cwd: bareRepoPath });
+    const { stdout: branches } = await realGitProcessRunner.run(["branch"], { cwd: repoPath });
 
     if (branches.includes("main")) return "main";
     if (branches.includes("master")) return "master";
@@ -178,7 +197,10 @@ export async function resolveStartPoint(bareRepoPath: string, from: string): Pro
  * @param worktreePath - Absolute path where the worktree should be created
  * @param branch - Optional branch name to checkout or create
  * @param options - `from`: start point for a branch that doesn't exist yet,
- *   resolved via resolveStartPoint; ignored when the branch already exists
+ *   resolved via resolveStartPoint; ignored when the branch already exists.
+ *   `onConflict`: what to do when `branch` can't be used as-is (checked out in
+ *   another worktree, or a name clash like test vs test/x): "suffix" (default)
+ *   makes `<branch>-<hash>` instead, "refuse" throws.
  * @returns The actual branch name used (may differ from input if conflict occurred)
  */
 export async function gitWorktreeAdd(
@@ -188,18 +210,29 @@ export async function gitWorktreeAdd(
   options: WorktreeAddOptions = {}
 ): Promise<string | undefined> {
   const run = (args: string[]) => realGitProcessRunner.run(args, { cwd: bareRepoPath });
+  const refuse = options.onConflict === "refuse";
   // Best-effort: only succeeds if origin/<upstream> exists on the remote
   const setUpstream = (upstream: string, local: string) =>
     realGitProcessRunner.run(["branch", `--set-upstream-to=origin/${upstream}`, local], {
       cwd: worktreePath,
       nothrow: true,
     });
+  // A branch that already exists keeps the upstream it has; one is only added
+  // when it has none (every branch of a fresh `clone --bare` starts that way).
+  const setUpstreamIfMissing = async (local: string) => {
+    if (!(await hasUpstreamConfig(bareRepoPath, local))) await setUpstream(local, local);
+  };
 
   if (!branch) {
     // No branch specified, use the repository's default branch
     const defaultBranch = await gitGetDefaultBranch(bareRepoPath);
-    await run(["worktree", "add", worktreePath, defaultBranch]);
-    await setUpstream(defaultBranch, defaultBranch);
+    try {
+      await run(["worktree", "add", worktreePath, defaultBranch]);
+    } catch (error) {
+      if (refuse) throw await conflictError(bareRepoPath, defaultBranch, error);
+      throw error;
+    }
+    await setUpstreamIfMissing(defaultBranch);
     return defaultBranch;
   }
 
@@ -207,9 +240,10 @@ export async function gitWorktreeAdd(
     // Branch exists locally - try to check it out
     try {
       await run(["worktree", "add", worktreePath, branch]);
-      await setUpstream(branch, branch);
+      await setUpstreamIfMissing(branch);
       return branch;
-    } catch {
+    } catch (error) {
+      if (refuse) throw await conflictError(bareRepoPath, branch, error);
       // Already checked out in another worktree (or another conflict):
       // create a uniquely named branch from it instead
       const uniqueName = await generateUniqueBranchName(bareRepoPath, branch);
@@ -225,7 +259,8 @@ export async function gitWorktreeAdd(
     try {
       await run(["worktree", "add", "--track", "-b", branch, worktreePath, `origin/${branch}`]);
       return branch;
-    } catch {
+    } catch (error) {
+      if (refuse) throw await conflictError(bareRepoPath, branch, error);
       // Hierarchical conflict like test vs test/something
       const uniqueName = await generateUniqueBranchName(bareRepoPath, branch);
       await run(["worktree", "add", "--no-track", "-b", uniqueName, worktreePath, `origin/${branch}`]);
@@ -250,12 +285,41 @@ export async function gitWorktreeAdd(
   try {
     await run(createArgs(branch));
     return branch;
-  } catch {
+  } catch (error) {
+    if (refuse) throw await conflictError(bareRepoPath, branch, error);
     // Failed to create (hierarchical conflict like test vs test/something)
     const uniqueName = await generateUniqueBranchName(bareRepoPath, branch);
     await run(createArgs(uniqueName));
     return uniqueName;
   }
+}
+
+/** Whether a local branch has an upstream configured (branch.<name>.remote) */
+async function hasUpstreamConfig(repoPath: string, branch: string): Promise<boolean> {
+  const { exitCode } = await realGitProcessRunner.run(["config", "--get", `branch.${branch}.remote`], {
+    cwd: repoPath,
+    nothrow: true,
+  });
+  return exitCode === 0;
+}
+
+/**
+ * The error gitWorktreeAdd throws under onConflict "refuse": names the
+ * worktree holding the branch when that's the reason, otherwise passes on
+ * git's own message.
+ */
+async function conflictError(bareRepoPath: string, branch: string, cause: unknown): Promise<Error> {
+  const holder = (await gitWorktreeList(bareRepoPath).catch(() => [])).find((wt) => wt.branch === branch);
+  if (holder) {
+    return new Error(`Branch '${branch}' is already checked out at ${holder.path}`, { cause });
+  }
+  const detail =
+    cause instanceof GitError
+      ? cause.stderr.trim().split("\n")[0]?.replace(/^fatal:\s*/, "")
+      : cause instanceof Error
+        ? cause.message
+        : String(cause);
+  return new Error(`Can't use branch '${branch}'${detail ? `: ${detail}` : ""}`, { cause });
 }
 
 /**
@@ -324,9 +388,17 @@ export async function gitWorktreeList(bareRepoPath: string): Promise<WorktreeInf
  * Remove a worktree from a bare repository
  * @param bareRepoPath - Path to the bare repository
  * @param worktreePath - Absolute path to the worktree to remove
+ * @param options - `force`: remove it even with uncommitted changes
  */
-export async function gitWorktreeRemove(bareRepoPath: string, worktreePath: string): Promise<void> {
-  await realGitProcessRunner.run(["worktree", "remove", worktreePath, "-f"], { cwd: bareRepoPath });
+export async function gitWorktreeRemove(
+  bareRepoPath: string,
+  worktreePath: string,
+  options: WorktreeRemoveOptions = {}
+): Promise<void> {
+  // Without --force git refuses a worktree with uncommitted changes (ignored
+  // files don't count), so nothing unsaved is lost by accident.
+  const force = options.force ? ["--force"] : [];
+  await realGitProcessRunner.run(["worktree", "remove", ...force, worktreePath], { cwd: bareRepoPath });
   await realGitProcessRunner.run(["worktree", "prune"], { cwd: bareRepoPath });
 }
 
@@ -449,7 +521,7 @@ export async function gitDeleteBranch(
  * Create a brand-new local repository: an empty bare repo, its first worktree
  * on `branch`, and one empty commit. The commit matters: a worktree added to
  * a repo with no commits becomes an unrelated orphan branch, so without it
- * the first `jade workspace add` would branch off nothing.
+ * the first `jade new` would branch off nothing.
  *
  * All-or-nothing: if any step fails (most often no git identity for the
  * commit), the bare repo and worktree are removed again.

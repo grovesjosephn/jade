@@ -222,7 +222,7 @@ export function buildAttention(workspace: ResolvedWorkspace, apps: AppReport[]):
           app: app.name,
           kind: "missing-worktree",
           message: "no worktree in this workspace",
-          fix: `jade workspace add ${workspace.name} --apps ${app.name}`,
+          fix: `jade new ${workspace.name} --apps ${app.name}`,
         });
       }
       continue;

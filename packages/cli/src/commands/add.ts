@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { resolve } from "path";
-import { intro, outro, cancel, log, spinner } from "../adapters/ui.ts";
-import { getBarePath, getWorkspacePath, isSafeGitOperand, isUsableName } from "../core/layout.ts";
+import { intro, outro, cancel, log, spinner, progressReporter } from "../adapters/ui.ts";
+import { getBarePath, getCurrentWorkspace, getWorkspacePath, isSafeGitOperand, isUsableName } from "../core/layout.ts";
 import { addAppToConfig } from "../core/config.ts";
 import { redactUrls } from "../core/redact.ts";
 import { buildOrgRepoUrl, deriveAppName, isRepoUrl } from "../core/repo-url.ts";
@@ -9,21 +9,26 @@ import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
 import { hubArgs, resolveHub } from "../core/hub.ts";
+import { addAppToWorkspace } from "../core/workspace-apps.ts";
+import { createLocalApp } from "../core/create-app.ts";
+import { runGh as defaultRunGh, type GhRunner } from "../adapters/gh.ts";
 
 export function makeAddCommand(
   git: GitBackend = realGitBackend,
   fs: FileSystemBackend = realFileSystemBackend,
-  config: ConfigBackend = realConfigBackend
+  config: ConfigBackend = realConfigBackend,
+  runGh: GhRunner = defaultRunGh
 ) {
   return defineCommand({
     meta: {
       name: "add",
-      description: "Add a repository to the workspace",
+      description:
+        "Add a repository: register it in the hub (if new) and, inside a workspace, put it in that workspace too",
     },
     args: {
       repoNameOrUrl: {
         type: "positional",
-        description: "Repository name (uses orgUrl from config) or full git URL",
+        description: "Repository name (uses orgUrl from config) or full git URL; with --new, the name of the new app",
         required: true,
       },
       name: {
@@ -35,10 +40,56 @@ export function makeAddCommand(
         alias: "b",
         description: "Default branch for the main workspace (auto-detected if not specified)",
       },
+      new: {
+        type: "boolean",
+        description: "Create a new, local-only repository as an app instead of cloning (same as `jade create`)",
+        default: false,
+      },
+      remote: {
+        type: "boolean",
+        description: "With --new: publish right away",
+        default: false,
+      },
+      public: {
+        type: "boolean",
+        description: "With --new --remote: create a public repository (default: private)",
+        default: false,
+      },
       ...hubArgs,
     },
     async run({ args }) {
-      intro(`Adding repository to workspace`);
+      if (args.new) {
+        if (args.name) {
+          cancel(`--name doesn't apply with --new: the name is the positional argument.`);
+          process.exit(1);
+        }
+        // `jade create`, through the same core function.
+        const hub = await resolveHub(args, fs);
+        if (!hub) {
+          cancel(`Not in a jade hub. Run 'jade init' first.`);
+          process.exit(1);
+        }
+        const result = await createLocalApp(
+          hub,
+          {
+            name: args.repoNameOrUrl as string,
+            branch: (args.branch as string | undefined) ?? "main",
+            remote: Boolean(args.remote),
+            public: Boolean(args.public),
+            cwd: process.cwd(),
+          },
+          { git, fs, config, runGh },
+          progressReporter()
+        );
+        if (!result.ok) {
+          if (result.error !== null) cancel(result.error);
+          process.exit(1);
+        }
+        outro(result.message);
+        return;
+      }
+
+      intro(`Adding repository`);
 
       const hub = await resolveHub(args, fs);
 
@@ -47,10 +98,7 @@ export function makeAddCommand(
         process.exit(1);
       }
 
-      const jadeConfig = await config.readConfig(hub);
       const input = args.repoNameOrUrl as string;
-
-      let url: string;
       let appName = args.name as string | undefined;
 
       if (!isSafeGitOperand(input)) {
@@ -59,15 +107,58 @@ export function makeAddCommand(
       }
 
       if (isRepoUrl(input)) {
-        url = input;
         if (!appName) {
-          const derived = deriveAppName(url);
+          const derived = deriveAppName(input);
           if (!derived) {
             cancel(`Could not extract app name from URL. Use --name flag.`);
             process.exit(1);
           }
           appName = derived;
         }
+      } else {
+        appName = appName || input;
+      }
+
+      // The app name becomes a directory under .bare/ and a repo name, so it must be a plain name.
+      if (!isUsableName(appName)) {
+        cancel(`'${appName}' isn't a usable app name. Pass --name <app> (letters, digits, '.', '_' and '-').`);
+        process.exit(1);
+      }
+
+      // Inside a feature workspace the app also gets a worktree there; `main/` never counts.
+      const current = getCurrentWorkspace(hub, process.cwd());
+      const workspace = current && current !== "main" ? current : null;
+
+      const barePath = getBarePath(hub);
+      const bareRepoPath = resolve(barePath, appName);
+
+      if (await fs.pathExists(bareRepoPath)) {
+        if (!workspace) {
+          cancel(`App '${appName}' already exists in .bare/`);
+          process.exit(1);
+        }
+        // Already registered: all that's left is its worktree in this workspace.
+        let added: Awaited<ReturnType<typeof addAppToWorkspace>>;
+        try {
+          added = await addAppToWorkspace(hub, workspace, appName, git, fs);
+        } catch (error) {
+          cancel(`Could not add ${appName} to workspace '${workspace}': ${error}`);
+          process.exit(1);
+        }
+        if (added.status === "present") {
+          cancel(`App '${appName}' is already in workspace '${workspace}'`);
+          process.exit(1);
+        }
+        log.success(`Added ${appName} to workspace/${workspace}/ on '${added.branch}'`);
+        if (added.envCopied) log.success(`Copied .env for: ${appName}`);
+        outro(`${appName} is already in the hub, so only its worktree here was added`);
+        return;
+      }
+
+      const jadeConfig = await config.readConfig(hub);
+      let url: string;
+      if (isRepoUrl(input)) {
+        url = input;
       } else {
         if (!jadeConfig.orgUrl) {
           cancel(
@@ -77,25 +168,8 @@ export function makeAddCommand(
           );
           process.exit(1);
         }
-
-        appName = appName || input;
         url = buildOrgRepoUrl(jadeConfig.orgUrl, input);
-
         log.info(`Using orgUrl from config: ${jadeConfig.orgUrl}`);
-      }
-
-      // The app name becomes a directory under .bare/ and a repo name, so it must be a plain name.
-      if (!isUsableName(appName)) {
-        cancel(`'${appName}' isn't a usable app name. Pass --name <app> (letters, digits, '.', '_' and '-').`);
-        process.exit(1);
-      }
-
-      const barePath = getBarePath(hub);
-      const bareRepoPath = resolve(barePath, appName);
-
-      if (await fs.pathExists(bareRepoPath)) {
-        cancel(`App '${appName}' already exists in .bare/`);
-        process.exit(1);
       }
 
       try {
@@ -140,6 +214,19 @@ export function makeAddCommand(
 
         await addAppToConfig(config, hub, appName, defaultBranch);
         log.success(`Updated jade.json config`);
+
+        if (workspace) {
+          try {
+            const added = await addAppToWorkspace(hub, workspace, appName, git, fs);
+            if (added.status === "added") {
+              log.success(`Added to workspace/${workspace}/ on '${added.branch}'`);
+              if (added.envCopied) log.success(`Copied .env for: ${appName}`);
+            }
+          } catch (error) {
+            log.warn(`Could not add to workspace/${workspace}/: ${error}`);
+            log.info(`Retry with: jade workspace add --repo ${appName}`);
+          }
+        }
 
         outro(`Successfully added ${appName}!`);
       } catch (error) {

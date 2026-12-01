@@ -18,6 +18,17 @@ export interface WorktreeStatus {
 export interface WorktreeAddOptions {
   /** Start point for a branch that doesn't exist yet locally or on origin */
   from?: string;
+  /**
+   * When the branch can't be used as-is (checked out in another worktree, or a
+   * name clash like test vs test/x): "suffix" (the default) creates
+   * `<branch>-<hash>` instead and returns that name; "refuse" throws.
+   */
+  onConflict?: "suffix" | "refuse";
+}
+
+export interface WorktreeRemoveOptions {
+  /** Remove the worktree even if it has uncommitted changes (`git worktree remove --force`) */
+  force?: boolean;
 }
 
 import type { BaseComparison } from "./git.ts";
@@ -25,7 +36,8 @@ import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git
 
 export interface GitBackend {
   cloneBare(url: string, destPath: string): Promise<void>;
-  getDefaultBranch(bareRepoPath: string): Promise<string>;
+  /** The default branch: HEAD in a bare repo; origin/HEAD, main or master in an ordinary clone */
+  getDefaultBranch(repoPath: string): Promise<string>;
   worktreeAdd(
     bareRepoPath: string,
     worktreePath: string,
@@ -37,7 +49,8 @@ export interface GitBackend {
   /** Fast-forward the worktree's branch to origin/<branch> if it's strictly behind */
   fastForwardToOrigin(cwd: string, branch: string): Promise<"updated" | "up-to-date" | "diverged" | "no-upstream">;
   worktreeList(bareRepoPath: string): Promise<WorktreeInfo[]>;
-  worktreeRemove(bareRepoPath: string, worktreePath: string): Promise<void>;
+  /** Remove a worktree; refuses one with uncommitted changes unless `force` */
+  worktreeRemove(bareRepoPath: string, worktreePath: string, options?: WorktreeRemoveOptions): Promise<void>;
   checkout(cwd: string, branch: string, create?: boolean): Promise<void>;
   currentBranch(cwd: string): Promise<string>;
   status(cwd: string): Promise<WorktreeStatus>;

@@ -5,12 +5,16 @@ import {
   behindCount,
   changes,
   inside,
+  isUnknownCommand,
+  legacyNewWorkspaceArgs,
   mostUrgent,
+  newWorkspaceArgs,
   orderWorkspaces,
   originNote,
   problems,
   readHubView,
   removalWarnings,
+  removeWorkspaceArgs,
   shownApps,
   spaceForWorkspace,
   summary,
@@ -166,7 +170,7 @@ describe("jade herdr-app model", () => {
     expect(removalWarnings({ apps: [app({ name: "ui" })] }, 0, true)).toEqual(["Its open space closes too, ending its terminals."]);
   });
 
-  test("workspace names jade workspace add accepts", () => {
+  test("workspace names jade new accepts", () => {
     for (const ok of ["feat-auth", "JADE-42", "v1.2_fix"]) expect(validWorkspaceName(ok)).toBe(true);
     for (const bad of ["main", "-x", "a/b", "a..b", "", "with space"]) expect(validWorkspaceName(bad)).toBe(false);
   });
@@ -194,5 +198,27 @@ describe("jade herdr-app model", () => {
     expect(readHubView(old)).toEqual({ hub: "/h", workspaces: ["main", "x"], version: "0.3.0", orgUrl: "acme" });
     expect(readHubView({ view: "workspace", workspace: "x" })).toBeNull();
     expect(readHubView(null)).toBeNull();
+  });
+});
+
+describe("deleting a workspace", () => {
+  test("passes --force, since the panel has already confirmed losing uncommitted changes", () => {
+    expect(removeWorkspaceArgs("feat")).toEqual(["workspace", "remove", "feat", "--force"]);
+  });
+});
+
+describe("creating a workspace with an older jade", () => {
+  test("jade new first, workspace add as the spelling for a jade without it", () => {
+    expect(newWorkspaceArgs("feat")).toEqual(["new", "feat", "--all"]);
+    expect(legacyNewWorkspaceArgs("feat")).toEqual(["workspace", "add", "feat", "--all"]);
+  });
+
+  test("an unknown command is the cue to fall back; other failures are not", () => {
+    const unknown = { ok: false, out: "USAGE jade init", err: "Unknown command \u001b[36mnew\u001b[39m" };
+    expect(isUnknownCommand(unknown)).toBe(true);
+    expect(isUnknownCommand({ ok: false, out: "", err: "Unknown command `new`" })).toBe(true);
+    expect(isUnknownCommand({ ok: false, out: "", err: "error No apps selected" })).toBe(false);
+    expect(isUnknownCommand({ ok: true, out: "Unknown command in a log line", err: "" })).toBe(false);
+    expect(isUnknownCommand(null)).toBe(false);
   });
 });

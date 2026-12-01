@@ -168,5 +168,24 @@ export function summary(reports) {
   return { apps: apps.size, workspaces: reports.length, dirty, needs };
 }
 
-/** A workspace name `jade workspace add` will take (the same rule as branch-safe folder names). */
+/** A workspace name `jade new` will take (the same rule as branch-safe folder names). */
 export const validWorkspaceName = (name) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && !name.includes("..") && name !== "main";
+
+/** `jade new <name> --all` makes a worktree of every app on branch <name>. */
+export const newWorkspaceArgs = (name) => ["new", name, "--all"];
+
+/** The same, spelled for an older jade, which has no `new`. */
+export const legacyNewWorkspaceArgs = (name) => ["workspace", "add", name, "--all"];
+
+/**
+ * Deleting a workspace, after the panel's own confirmation, which names the apps whose
+ * uncommitted changes would be lost. jade refuses dirty worktrees without `--force`;
+ * every jade that has `workspace remove` accepts `-f/--force`.
+ */
+export const removeWorkspaceArgs = (name) => ["workspace", "remove", name, "--force"];
+
+/**
+ * Whether a finished jade call failed because the installed jade doesn't know the command
+ * (citty's "Unknown command `new`", on stderr, exit 1). That's the cue to retry with the older spelling.
+ */
+export const isUnknownCommand = (result) => !result?.ok && /unknown command/i.test(`${result?.err ?? ""}\n${result?.out ?? ""}`);

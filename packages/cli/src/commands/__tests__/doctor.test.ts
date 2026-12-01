@@ -2,7 +2,7 @@ import { describe, test, expect, afterEach } from "bun:test";
 import { writeFile, mkdir, rm } from "fs/promises";
 import { join } from "path";
 import { doctorWorkspace, makeDoctorCommand } from "../doctor.ts";
-import { makeWorkspaceAddCommand } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import { expectsExit, withCapturedConsole } from "../../test/helpers.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
@@ -22,7 +22,7 @@ describe("doctor", () => {
    * `--apps` alone would record a subset that expects the others absent.
    */
   async function addWorkspace(name: string, apps: string) {
-    await makeWorkspaceAddCommand(fx.mock.git).run!({ args: { name, apps, hub: fx.root } } as any);
+    await makeWorkspaceNewCommand(fx.mock.git).run!({ args: { name, apps, hub: fx.root } } as any);
     await rm(join(fx.root, "workspace", name, ".jade-group.json"), { force: true });
   }
 

@@ -43,6 +43,26 @@ bun run install-global   # places binary at ~/.local/bin/jade
 Verify with `jade --help`. Make sure `~/.local/bin` (or wherever `bun link`
 puts it) is on `PATH`.
 
+Then, once, install the shell wrapper so `jade switch` and `jade new` can move
+your shell into a workspace (a program can't change its parent shell's
+directory by itself):
+
+```bash
+jade shell install      # adds one line to ~/.zshrc, ~/.bashrc or fish's config
+```
+
+Open a new terminal afterwards. Without it, `jade switch <name>` prints the path
+instead, so `cd "$(jade switch <name>)"` still works.
+
+### Not ready for a hub?
+
+You don't need one to start. Inside any normal clone, `jade new <name>` makes a
+workspace beside it (`~/code/api` gets `~/code/<name>/api`) on a new branch
+from the default branch, and leaves the clone and its uncommitted work alone. In
+a folder of clones, `jade new <name> --apps api,web` makes one workspace with
+both. `jade status`, `jade list`, `jade switch` and `jade workspace remove` work
+there too. Come back to the steps below when you want a hub.
+
 ## 3. Initialize the hub
 
 Pick a directory that will hold everything — `.bare/` clones, worktree
@@ -80,8 +100,9 @@ jade add https://github.com/other-org/shared-lib --name shared   # full URL, no 
 ```
 
 Each `add` bare-clones the repo into `.bare/<app>/` and checks out a
-worktree on the default branch into `main/<app>/`. It also back-fills the app
-into every **existing** workspace (there's only `main` at this point).
+worktree on the default branch into `main/<app>/`. Run from inside a feature
+workspace, it also adds the app to that workspace (there's only `main` at this
+point).
 
 Already have a checkout with work in progress? Import it instead of cloning
 again:
@@ -114,8 +135,7 @@ jade workspace list    # workspaces + each app's current branch
 A "workspace" puts every app on the same branch, side by side:
 
 ```bash
-jade workspace add feat-navigation
-cd workspace/feat-navigation
+jade new feat-navigation    # with the shell wrapper, this lands you in workspace/feat-navigation
 ```
 
 Now `frontend/` and `backend/` here are both git worktrees on a
@@ -154,7 +174,7 @@ jade skills install --scope user        # install to ~/.claude/skills (and/or ~/
 - **`jade add <short-name>` fails** — you didn't set `orgUrl` in `jade.json`.
   Either add `orgUrl` (re-run `jade init --orgUrl ...` isn't idempotent for
   this — edit `jade.json` directly) or use a full git URL with `add`.
-- **Wrong branch after `workspace add`** — if the intended branch name
+- **Wrong branch after `jade new`** — if the intended branch name
   collided with an existing one, git may have uniquified it. Verify with
   `jade workspace list` rather than assuming the workspace name equals the
   branch name.

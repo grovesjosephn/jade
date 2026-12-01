@@ -1,6 +1,6 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { makeExecCommand, parseExecCommand, type ExecRunner } from "../exec.ts";
-import { makeWorkspaceAddCommand } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import { expectsExit, withCapturedConsole } from "../../test/helpers.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
@@ -67,7 +67,7 @@ describe("exec command", () => {
 
   test("--apps limits the run and skips apps absent from the workspace", async () => {
     fx = await createHubFixture(["api", "web"]);
-    await makeWorkspaceAddCommand(fx.mock.git).run!({
+    await makeWorkspaceNewCommand(fx.mock.git).run!({
       args: { name: "feat", apps: "web", hub: fx.root },
     } as any);
     const { runs, runner } = recordingRunner();

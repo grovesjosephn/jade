@@ -8,7 +8,10 @@ import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-ba
 import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
 import { defaultRunHerdrTui, findTuiWorkspaceByLabel, type HerdrTuiRunner } from "../adapters/herdr-tui.ts";
 import pkg from "../../package.json" with { type: "json" };
-import { hubArgs, resolveHub } from "../core/hub.ts";
+import { hubArgs } from "../core/hub.ts";
+import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import { type PreHubContext, homesScope, resolveLocation } from "../core/context.ts";
+import { describeStandaloneWorkspaces, type StandaloneWorkspaceReport } from "../core/workspace-standalone.ts";
 
 export type StatusTarget = { view: "hub" } | { view: "workspace"; name: string };
 
@@ -79,7 +82,72 @@ function printStatus(hub: string, orgUrl: string | undefined, workspaces: string
 function printStatusJson(hub: string, orgUrl: string | undefined, workspaces: string[]): void {
   console.log(
     // `root` and `groups` are the pre-0.4 names, kept so older readers keep working.
-    JSON.stringify({ view: "hub", version: pkg.version, hub, root: hub, orgUrl, workspaces, groups: workspaces })
+    JSON.stringify({ view: "hub", stage: "hub", version: pkg.version, hub, root: hub, orgUrl, workspaces, groups: workspaces })
+  );
+}
+
+const STAGE_LABELS: Record<PreHubContext["stage"], string> = {
+  solo: "one clone, no jade workspaces yet",
+  parallel: "one clone with jade workspaces",
+  multi: "jade workspaces across several clones",
+  folder: "a folder of clones",
+};
+
+function appRow(app: StandaloneWorkspaceReport["apps"][number]): string {
+  if (!app.present) return `${app.name}  (missing)`;
+  const branch = app.detached ? "(detached)" : (app.branch ?? "?");
+  const marks = [
+    !app.detached && app.branch !== null && app.branch !== app.expectedBranch ? `[expected ${app.expectedBranch}]` : "",
+    app.dirty ? "[dirty]" : "",
+  ].filter(Boolean);
+  return `${app.name}  ${branch}${marks.length > 0 ? `  ${marks.join(" ")}` : ""}`;
+}
+
+/**
+ * Before the hub: the stage jade inferred, the home clones, jade's workspaces
+ * (the current one starred) and worktrees made by hand.
+ */
+function printStandaloneStatus(context: PreHubContext, workspaces: StandaloneWorkspaceReport[], explicit: boolean): void {
+  const lines: string[] = [`version: ${pkg.version}`, `stage: ${context.stage} (${STAGE_LABELS[context.stage]})`];
+  lines.push(context.homes.length === 1 ? "home:" : "homes:");
+  for (const home of context.homes) {
+    lines.push(`  - ${home.name}  ${home.path}  (default branch: ${home.defaultBranch ?? "unknown"})`);
+  }
+  lines.push("workspaces:");
+  if (workspaces.length === 0) lines.push("  (none)");
+  for (const w of workspaces) {
+    lines.push(`  ${w.current ? "*" : "-"} ${w.name}  ${w.path}`);
+    for (const app of w.apps) lines.push(`      ${appRow(app)}`);
+  }
+  if (!explicit && context.unmanaged.length > 0) {
+    lines.push("unmanaged (made outside jade; listed, never changed):");
+    for (const u of context.unmanaged) {
+      lines.push(`  - ${u.path}  (${u.branch ?? `detached ${u.head.slice(0, 7)}`})`);
+    }
+  }
+  if (context.stage === "solo") {
+    lines.push("", "Start a workspace with 'jade new <name>': it goes beside the clone, at <parent>/<name>/<repo>.");
+  }
+  console.log(lines.join("\n"));
+}
+
+/**
+ * `view: "standalone"`, never "hub": there is no hub path to report, and
+ * readers that look for a hub (the herdr-app mod) must not mistake this for one.
+ */
+function printStandaloneStatusJson(context: PreHubContext, workspaces: StandaloneWorkspaceReport[]): void {
+  console.log(
+    JSON.stringify({
+      view: "standalone",
+      stage: context.stage,
+      version: pkg.version,
+      scope: homesScope(context.homes),
+      homes: context.homes,
+      currentHome: context.currentHome,
+      current: context.current?.name ?? null,
+      workspaces,
+      unmanaged: context.unmanaged,
+    })
   );
 }
 
@@ -136,6 +204,7 @@ function printWorkspaceStatusJson(
   console.log(
     JSON.stringify({
       view: "workspace",
+      stage: "hub",
       version: pkg.version,
       hub,
       root: hub,
@@ -173,13 +242,15 @@ export function makeStatusCommand(
   git: GitBackend = realGitBackend,
   runHerdrTui: HerdrTuiRunner = defaultRunHerdrTui,
   fs: FileSystemBackend = realFileSystemBackend,
-  config: ConfigBackend = realConfigBackend
+  config: ConfigBackend = realConfigBackend,
+  discovery: GitDiscoveryBackend = realGitDiscoveryBackend,
+  cwd?: string
 ) {
   return defineCommand({
     meta: {
       name: "status",
       description:
-        "Show status. Inside a workspace, reports that workspace's apps, branches and gaps; elsewhere in the hub, lists jade version, the hub, org URL and workspaces",
+        "Show status. Inside a workspace, reports that workspace's apps, branches and gaps; elsewhere in the hub, lists jade version, the hub, org URL and workspaces; before a hub, names the stage, the home clones and jade's workspaces",
     },
     args: {
       name: {
@@ -205,12 +276,36 @@ export function makeStatusCommand(
       },
     },
     async run({ args }) {
-      const hub = await resolveHub(args, fs);
+      const location = await resolveLocation(args, { fs, git: discovery, cwd: cwd ?? process.cwd() });
 
-      if (!hub) {
-        console.error("jade status: not in a jade hub (no .bare/). Run `jade init` first.");
+      if (location.stage === "none") {
+        console.error(
+          "jade status: not in a jade hub, a git clone, or a folder of clones.\n" +
+            "  Run it inside a clone to start with 'jade new <name>', or make a hub with 'jade init'."
+        );
         process.exit(1);
       }
+
+      if (location.stage !== "hub") {
+        const all = await describeStandaloneWorkspaces(location, discovery);
+        const name = args.name as string | undefined;
+        if (name && !all.some((w) => w.name === name)) {
+          console.error(
+            `jade status: workspace '${name}' not found.\n` +
+              (all.length > 0
+                ? `  Available: ${all.map((w) => w.name).join(", ")}`
+                : `  No workspaces yet. Create one with 'jade new <name>'.`)
+          );
+          process.exit(1);
+        }
+        rootFlag(args.root);
+        const shown = name ? all.filter((w) => w.name === name) : all;
+        if (args.json) printStandaloneStatusJson(location, shown);
+        else printStandaloneStatus(location, shown, Boolean(name));
+        return;
+      }
+
+      const hub = location.hub;
 
       try {
         const jadeConfig = await config.readConfig(hub);
@@ -263,7 +358,7 @@ export function makeStatusCommand(
             `jade status: workspace '${error.workspaceName}' not found.\n` +
               (error.available.length > 0
                 ? `  Available: ${error.available.join(", ")}`
-                : `  No workspaces yet. Create one with 'jade workspace add <name>'.`)
+                : `  No workspaces yet. Create one with 'jade new <name>'.`)
           );
         } else {
           console.error(`jade status: ${error}`);
