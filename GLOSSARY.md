@@ -54,7 +54,7 @@ branch. `main/` and every `workspace/<name>/` are workspaces, and the
 `workspaceName`, `workspacePath` and `ResolvedWorkspace`.
 
 - **main workspace** (`main/`): each app on its default branch. It can't be removed.
-- **feature workspace** (`workspace/<name>/`): made by `jade workspace add <name>`. Each app is on branch `<name>`.
+- **feature workspace** (`workspace/<name>/`): made by `jade new <name>` or `jade fork <name>`. Each app is on branch `<name>`.
 - **review workspace** (`workspace/<ticket>/`): made by `jade review <ticket>`. It holds only the apps with a matching branch or PR, each on its real branch.
 - **import workspace**: made by `jade import` for a branch whose name can't be a folder name, such as `feature/x`, which becomes workspace `feature-x`.
 
@@ -62,8 +62,8 @@ branch. `main/` and every `workspace/<name>/` are workspaces, and the
 
 **Workspace metadata** (`.jade-group.json`, `WorkspaceMeta`). Stored in a review,
 import or subset workspace to record what it's *supposed* to look like: its `kind`
-(`review`, `import` or `subset`), the `ticket`, and the expected branch for each
-app. Apps it doesn't list are expected absent. `jade workspace add` writes a
+(`review`, `import`, `subset`, or `standalone` before a hub), the `ticket`, and the expected branch for each
+app. Apps it doesn't list are expected absent. `jade new` writes a
 `subset` file when it creates a workspace with only some of the hub's apps.
 Without it, jade assumes the default shape: every app present, each on a branch
 named after the workspace. The file keeps its old name for compatibility.
@@ -73,9 +73,41 @@ named after the workspace. The file keeps its old name for compatibility.
 worktree in the workspace. `jade status` reports it as a problem unless the
 workspace's metadata leaves that app out on purpose, as a review workspace does.
 
-**`.env/`.** Per-app env templates at `.env/<app>/.env`. `jade workspace add`
+**`.env/`.** Per-app env templates at `.env/<app>/.env`. `jade new`
 copies one into each new worktree, and `jade env sync` copies them into every
 worktree of the app.
+
+## Before a hub
+
+jade also works in ordinary clones, with no hub. See
+[`docs/design/journey.md`](docs/design/journey.md).
+
+**Stage** (`Stage`, `resolveContext` in `core/context.ts`). Where jade finds
+itself, worked out from the current directory and never asked: `solo` (one
+clone, no workspaces), `parallel` (one clone with workspaces), `multi`
+(workspaces across several clones), `folder` (not in a repo, but the children
+are clones), `hub`, or `none`. `jade status` and `jade list --json` report it.
+
+**Home** (home clone, `Home`). Before a hub, the clone that owns a repo's git
+data and its worktrees: your own checkout, which jade never switches or edits.
+In a hub, an app's home is `.bare/<app>` (`ResolvedApp.repoPath`). Not the same as
+a **source**, the clone `jade import` brings in.
+
+**Standalone workspace** (`kind: "standalone"`). A workspace made before a hub,
+beside the clones it uses at `<parent>/<name>/<repo>/`. Its `.jade-group.json`
+records the name and each repo's branch; which clone owns each worktree is read
+from git, never stored.
+
+**Unmanaged worktree.** A worktree made with `git worktree add`, not by jade.
+`jade list` shows it and `jade switch <app>@<branch>` goes to it, but jade never
+changes or removes it.
+
+**Default checkout** (`^`). Where `jade switch ^` goes: `main/` in a hub, the home
+clone before one.
+
+**Moved work.** The uncommitted changes `jade fork` takes from the source
+worktree into the new one, as a stash entry, leaving the source clean. Unlike
+`jade import`'s carried work, it doesn't stay behind in the source.
 
 ## Branches
 
