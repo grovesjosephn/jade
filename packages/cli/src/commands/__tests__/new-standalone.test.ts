@@ -11,7 +11,8 @@ import { createMockGitBackend } from "../../test/mock-git-backend.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { readStandaloneMeta } from "../../core/workspace-meta.ts";
 import { chooseHomes, planStandaloneWorkspace } from "../../core/workspace-standalone.ts";
-import type { PreHubContext } from "../../core/context.ts";
+import { resolveContext, type PreHubContext } from "../../core/context.ts";
+import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
 
 const git = (cwd: string) => ({
   out: async (...args: string[]) => (await $`git ${args}`.cwd(cwd).quiet()).stdout.toString().trim(),
@@ -38,6 +39,28 @@ describe("standalone jade new", () => {
     const cmd = makeWorkspaceNewCommand(undefined, opts.selectApps, undefined, { cwd, requestCd: (p) => cds.push(p) });
     return { run: (args: Record<string, unknown>) => cmd.run!({ args: { all: false, ...args } } as any), cds };
   }
+
+  test("a fresh git init (no commits) is refused with the reason and the fix, with or without --from", async () => {
+    tmp = await createTempDir();
+    const jay = join(tmp.path, "code", "jay");
+    await mkdir(jay, { recursive: true });
+    await $`git init -q -b main`.cwd(jay).quiet();
+
+    const context = (await resolveContext(jay)) as PreHubContext;
+    expect(context.homes[0]).toMatchObject({ name: "jay", defaultBranch: null, empty: true });
+    for (const from of [undefined, "main"]) {
+      const plan = await planStandaloneWorkspace("login", context.homes, { from }, realFileSystemBackend);
+      expect(plan.ok).toBe(false);
+      if (plan.ok) continue;
+      expect(plan.reason).toContain("jay has no commits yet");
+      expect(plan.reason).toContain(`git -C ${context.homes[0]!.path} commit --allow-empty`);
+      expect(plan.reason).not.toContain("--from");
+    }
+
+    await expectsExit(() => newCmd(jay).run({ name: "login" }));
+    await expectsExit(() => newCmd(jay).run({ name: "login", from: "main" }));
+    expect(existsSync(join(tmp.path, "code", "login"))).toBe(false);
+  });
 
   test("in a clone: a sibling workspace on a new branch from the default branch, and the clone is untouched", async () => {
     tmp = await createTempDir();

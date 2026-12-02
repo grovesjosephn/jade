@@ -48,6 +48,8 @@ export interface GitDiscoveryBackend {
   listWorktrees(repoPath: string): Promise<ListedWorktree[]>;
   /** A clone's default branch: origin/HEAD, else main, else master (local or on origin); null if none fits */
   defaultBranch(repoRoot: string): Promise<string | null>;
+  /** Whether the repo has any commit at all (a branch, remote branch or tag); false right after `git init` */
+  hasCommits(repoRoot: string): Promise<boolean>;
   /** The path with symlinks resolved, as git reports paths; the path itself when that fails */
   canonical(path: string): Promise<string>;
   /** Whether the work tree at `path` has staged, unstaged or untracked changes; false when git can't tell */
@@ -185,6 +187,11 @@ export function createGitDiscovery(runner: GitProcessRunner = realGitProcessRunn
       return text === null ? [] : parseWorktreeList(text);
     },
     defaultBranch: (repoRoot) => detectDefaultBranch(repoRoot, runner),
+    async hasCommits(repoRoot) {
+      const text = await output(runner, repoRoot, ["for-each-ref", "--count=1", "--format=%(refname)", "refs/heads", "refs/remotes", "refs/tags"]);
+      // When git can't tell, say yes: the start-point checks that follow still catch it.
+      return text === null || text.trim().length > 0;
+    },
     async canonical(path) {
       try {
         return await realpath(path);

@@ -77,6 +77,21 @@ export type StandalonePlan =
   | { ok: false; reason: string };
 
 /**
+ * Why a repo with no commits can't get a worktree, and the way out. A fresh
+ * `git init` has a branch name but no commit, and every worktree starts from
+ * a commit, so neither the default branch nor `--from` can help.
+ */
+export function noCommitsReason(repos: { name: string; path: string }[]): string {
+  const names = repos.map((r) => r.name).join(", ");
+  return (
+    `${names} ${repos.length === 1 ? "has" : "have"} no commits yet, so there's nothing to branch from ` +
+    `(a workspace's worktrees each start from a commit).\n` +
+    `  Make a first commit, then run this again. For example:\n` +
+    repos.map((r) => `    git -C ${r.path} commit --allow-empty -m "Initial commit"`).join("\n")
+  );
+}
+
+/**
  * Everything that can refuse before anything is written: the name and place,
  * what already sits there (refused unless it carries jade's marker), and each
  * home's default branch (unless `--from` names the start point).
@@ -97,6 +112,9 @@ export async function planStandaloneWorkspace(
       reason: `${placement.path} already exists and isn't a jade workspace (it has no jade marker). Pick another name.`,
     };
   }
+
+  const empty = homes.filter((h) => h.empty);
+  if (empty.length > 0) return { ok: false, reason: noCommitsReason(empty) };
 
   const apps: StandaloneAppPlan[] = [];
   const present: string[] = [];

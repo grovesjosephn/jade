@@ -21,8 +21,8 @@ import { type GitProcessRunner, realGitProcessRunner } from "./git-process.ts";
 
 /** Where a checkout stands before a fork */
 export interface CheckoutState {
-  /** The commit HEAD points at */
-  head: string;
+  /** The commit HEAD points at; null when the branch has no commits yet (a fresh `git init`) */
+  head: string | null;
   /** The checked-out branch; null on a detached HEAD */
   branch: string | null;
   /** A merge, rebase, cherry-pick, revert or bisect in progress, by name; null when none */
@@ -70,7 +70,8 @@ function createMoveWorkBackend(runner: GitProcessRunner = realGitProcessRunner):
 
   return {
     async inspect(checkout) {
-      const head = (await run(checkout, ["rev-parse", "HEAD"])).stdout.trim();
+      const rev = await tryRun(checkout, ["rev-parse", "-q", "--verify", "HEAD^{commit}"]);
+      const head = rev.exitCode === 0 ? rev.stdout.trim() : null;
       const sym = await tryRun(checkout, ["symbolic-ref", "-q", "--short", "HEAD"]);
       const branch = sym.exitCode === 0 ? sym.stdout.trim() || null : null;
 
