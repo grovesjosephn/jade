@@ -52,6 +52,7 @@ describe("standalone jade new", () => {
       const plan = await planStandaloneWorkspace("login", context.homes, { from }, realFileSystemBackend);
       expect(plan.ok).toBe(false);
       if (plan.ok) continue;
+      expect(plan.diagnostic?.code).toBe("JADE_E001");
       expect(plan.reason).toContain("jay has no commits yet");
       expect(plan.reason).toContain(`git -C ${context.homes[0]!.path} commit --allow-empty`);
       expect(plan.reason).not.toContain("--from");

@@ -153,6 +153,7 @@ describe("jade fork before the hub", () => {
     const result = await forkWorkspace(planned.plan, realGitBackend, realMoveWorkBackend, realFileSystemBackend);
     expect(result).toMatchObject({ ok: false, undone: true });
     if (result.ok) return;
+    expect(result.diagnostics?.map((d) => d.code)).toEqual(["JADE_E001"]);
     expect(result.reason).toContain("jay has no commits yet");
     expect(result.reason).toContain(`git -C ${jay} commit --allow-empty`);
 

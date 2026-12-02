@@ -5,6 +5,7 @@ import type { GitDiscoveryBackend, ListedWorktree } from "../adapters/git-discov
 import type { Home, PreHubContext, StandaloneWorkspace } from "./context.ts";
 import { isUsableName, placeStandaloneWorkspace, standaloneTargetState } from "./layout.ts";
 import { readStandaloneMeta, writeWorkspaceMeta } from "./workspace-meta.ts";
+import { diagnostics, reasonOf, type JadeDiagnostic } from "./diagnostics.ts";
 
 /**
  * Workspaces before the hub (docs/design/journey.md): `jade new <name>` beside
@@ -74,22 +75,7 @@ export type StandalonePlan =
       /** Selected apps the workspace already has */
       present: string[];
     }
-  | { ok: false; reason: string };
-
-/**
- * Why a repo with no commits can't get a worktree, and the way out. A fresh
- * `git init` has a branch name but no commit, and every worktree starts from
- * a commit, so neither the default branch nor `--from` can help.
- */
-export function noCommitsReason(repos: { name: string; path: string }[]): string {
-  const names = repos.map((r) => r.name).join(", ");
-  return (
-    `${names} ${repos.length === 1 ? "has" : "have"} no commits yet, so there's nothing to branch from ` +
-    `(a workspace's worktrees each start from a commit).\n` +
-    `  Make a first commit, then run this again. For example:\n` +
-    repos.map((r) => `    git -C ${r.path} commit --allow-empty -m "Initial commit"`).join("\n")
-  );
-}
+  | { ok: false; reason: string; diagnostic?: JadeDiagnostic };
 
 /**
  * Everything that can refuse before anything is written: the name and place,
@@ -114,7 +100,10 @@ export async function planStandaloneWorkspace(
   }
 
   const empty = homes.filter((h) => h.empty);
-  if (empty.length > 0) return { ok: false, reason: noCommitsReason(empty) };
+  if (empty.length > 0) {
+    const diagnostic = diagnostics.JADE_E001({ repos: empty });
+    return { ok: false, reason: reasonOf(diagnostic), diagnostic };
+  }
 
   const apps: StandaloneAppPlan[] = [];
   const present: string[] = [];

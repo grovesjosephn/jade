@@ -15,7 +15,8 @@ import {
 } from "./layout.ts";
 import { recordWorkspaceApps } from "./workspace-apps.ts";
 import { writeWorkspaceMeta } from "./workspace-meta.ts";
-import { copyHomeEnv, noCommitsReason } from "./workspace-standalone.ts";
+import { copyHomeEnv } from "./workspace-standalone.ts";
+import { diagnostics, reasonOf, type JadeDiagnostic } from "./diagnostics.ts";
 
 /**
  * `jade fork <name>` (docs/design/journey.md, "The verbs"): a new workspace
@@ -239,7 +240,8 @@ export type ForkResult =
    * The sources are as they were. `undone` is false only when a worktree made
    * before the failure couldn't be removed again.
    */
-  | { ok: false; reason: string; undone: boolean };
+  /** `diagnostics`: the preflight's refusals, when that's where it stopped */
+  | { ok: false; reason: string; undone: boolean; diagnostics?: JadeDiagnostic[] };
 
 /**
  * Carry out a fork plan:
@@ -266,14 +268,14 @@ export async function forkWorkspace(
 ): Promise<ForkResult> {
   // 1. Preflight, all apps before any change.
   const states = new Map<string, CheckoutState>();
-  const problems: string[] = [];
+  const problems: JadeDiagnostic[] = [];
   const empty: { name: string; path: string }[] = [];
   for (const app of plan.apps) {
     let state: CheckoutState;
     try {
       state = await mover.inspect(app.source);
     } catch (error) {
-      problems.push(`${app.name}: can't read ${app.source} (${message(error)})`);
+      problems.push(diagnostics.JADE_E004({ app: app.name, path: app.source, error: message(error) }));
       continue;
     }
     states.set(app.name, state);
@@ -281,13 +283,15 @@ export async function forkWorkspace(
       empty.push({ name: app.name, path: app.source });
       continue;
     }
-    if (state.operation) problems.push(`${app.name}: ${state.operation} is in progress in ${app.source}; finish or abort it first`);
+    if (state.operation) problems.push(diagnostics.JADE_E002({ app: app.name, operation: state.operation, path: app.source }));
     if ((await git.listBranches(app.repo)).includes(plan.name)) {
-      problems.push(`${app.name}: branch '${plan.name}' already exists; pick another name`);
+      problems.push(diagnostics.JADE_E003({ app: app.name, branch: plan.name }));
     }
   }
-  if (empty.length > 0) problems.push(noCommitsReason(empty));
-  if (problems.length > 0) return { ok: false, reason: problems.join("\n"), undone: true };
+  if (empty.length > 0) problems.push(diagnostics.JADE_E001({ repos: empty }));
+  if (problems.length > 0) {
+    return { ok: false, reason: problems.map(reasonOf).join("\n"), undone: true, diagnostics: problems };
+  }
 
   // 2. Worktrees, rolled back together if any fails.
   await fs.mkdirp(plan.path);
