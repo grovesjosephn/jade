@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { resolve } from "path";
 import { multiselect, isCancel } from "@clack/prompts";
-import { intro, outro, cancel, log, spinner, canPrompt } from "../../adapters/ui.ts";
+import { intro, outro, cancel, fail, log, spinner, canPrompt } from "../../adapters/ui.ts";
 import { getBarePath, getWorkspacePath, isSafeGitOperand, isUsableName, listBareRepos } from "../../core/layout.ts";
 import { type GitBackend, realGitBackend } from "../../adapters/git-backend.ts";
 import { copyEnvToWorktree } from "../../core/env.ts";
@@ -77,7 +77,8 @@ async function runStandalone(
 
   const plan = await planStandaloneWorkspace(name, homes, { from: args.from }, fs);
   if (!plan.ok) {
-    cancel(plan.reason);
+    if (plan.diagnostic) fail(plan.diagnostic);
+    else cancel(plan.reason);
     process.exit(1);
   }
 

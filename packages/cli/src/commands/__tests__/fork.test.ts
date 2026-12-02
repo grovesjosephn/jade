@@ -140,6 +140,28 @@ describe("jade fork before the hub", () => {
     expect(await out(api, "status", "--porcelain")).toBe(before);
   });
 
+  test("refuses a fresh git init (no commits) with the reason and the fix, and changes nothing", async () => {
+    tmp = await createTempDir();
+    const jay = join(tmp.path, "code", "jay");
+    await mkdir(jay, { recursive: true });
+    await $`git init -q -b main`.cwd(jay).quiet();
+    await writeFile(join(jay, "notes.txt"), "untracked\n");
+
+    const home: Home = { name: "jay", path: jay, defaultBranch: null, empty: true };
+    const planned = await planStandaloneFork("login", [{ name: "jay", source: jay, home }], realFileSystemBackend);
+    if (!planned.ok) throw new Error(planned.reason);
+    const result = await forkWorkspace(planned.plan, realGitBackend, realMoveWorkBackend, realFileSystemBackend);
+    expect(result).toMatchObject({ ok: false, undone: true });
+    if (result.ok) return;
+    expect(result.diagnostics?.map((d) => d.code)).toEqual(["JADE_E001"]);
+    expect(result.reason).toContain("jay has no commits yet");
+    expect(result.reason).toContain(`git -C ${jay} commit --allow-empty`);
+
+    await expectsExit(() => forkCmd(jay).run({ name: "login" }));
+    expect(existsSync(join(tmp.path, "code", "login"))).toBe(false);
+    expect(readFileSync(join(jay, "notes.txt"), "utf8")).toBe("untracked\n");
+  });
+
   test("refuses a clone in the middle of a merge", async () => {
     tmp = await createTempDir();
     const api = await clone(tmp.path, "api");

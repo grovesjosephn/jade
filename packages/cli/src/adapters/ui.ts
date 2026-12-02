@@ -1,4 +1,5 @@
 import * as clack from "@clack/prompts";
+import type { JadeDiagnostic } from "../core/diagnostics.ts";
 
 /**
  * Command output. In a terminal it's @clack/prompts (boxes, colours, an
@@ -56,6 +57,27 @@ export function cancel(msg: string): void {
   if (jsonMode) console.error(JSON.stringify({ error: { message: msg } }));
   else if (plain()) write((s) => console.error(s), "error", msg);
   else clack.cancel(msg);
+}
+
+/**
+ * A diagnostic (core/diagnostics.ts) as text: the code and why, then the fix
+ * indented beneath. No stack trace: these are refusals, not crashes.
+ */
+function renderDiagnostic(d: JadeDiagnostic): string {
+  const fix = d.fix ? `\n  fix: ${d.fix.replaceAll("\n", "\n       ")}` : "";
+  return `[${d.code}] ${d.message}${fix}`;
+}
+
+/**
+ * Fatal diagnostics, all printed as one message; the caller exits. In JSON
+ * mode stderr gets `{"error":{"message","diagnostics":[{code,why,fix}]}}`.
+ */
+export function fail(diagnostics: JadeDiagnostic | JadeDiagnostic[], footer?: string): void {
+  const list = Array.isArray(diagnostics) ? diagnostics : [diagnostics];
+  const text = list.map(renderDiagnostic).join("\n") + (footer ? `\n${footer}` : "");
+  if (!jsonMode) return cancel(text);
+  const coded = list.map((d) => ({ code: d.code, why: d.message, ...(d.fix ? { fix: d.fix } : {}) }));
+  console.error(JSON.stringify({ error: { message: text, diagnostics: coded } }));
 }
 
 const say = (tag: string, fancy: (msg: string) => void) => (msg: string) => {

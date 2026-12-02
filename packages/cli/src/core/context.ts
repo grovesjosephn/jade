@@ -29,6 +29,8 @@ export interface Home {
   path: string;
   /** origin/HEAD, else main, else master; null when none of them exists */
   defaultBranch: string | null;
+  /** Set when the clone has no commits yet (a fresh `git init`), so nothing can branch from it */
+  empty?: true;
 }
 
 /** One app of a pre-hub workspace, as its marker records it */
@@ -239,7 +241,12 @@ async function explore(
 
   const byPath = <T extends { path: string }>(a: T, b: T) => a.path.localeCompare(b.path);
   const homes = await Promise.all(
-    [...visited].map(async (path) => ({ name: basename(path), path, defaultBranch: await env.git.defaultBranch(path) }))
+    [...visited].map(async (path): Promise<Home> => {
+      const defaultBranch = await env.git.defaultBranch(path);
+      // Only a repo without a default branch can be empty, so most homes skip the extra call.
+      const empty = defaultBranch === null && !(await env.git.hasCommits(path));
+      return { name: basename(path), path, defaultBranch, ...(empty ? { empty: true as const } : {}) };
+    })
   );
   return {
     homes: homes.sort(byPath),
