@@ -17,6 +17,7 @@ export function importBlockers(c: ImportCheck): string[] {
   if (c.nestedRepos.length > 0) out.push(`nested git repositories: ${c.nestedRepos.join(", ")}`);
   if (c.submodules.length > 0) out.push(`submodules with local work: ${c.submodules.join(", ")}`);
   if (c.linkedWorktrees.length > 0) out.push(`other worktrees use this repo: ${c.linkedWorktrees.join(", ")}`);
+  if (c.inconclusive.length > 0) out.push(`couldn't check (a git command failed): ${c.inconclusive.join(", ")}`);
   return out;
 }
 

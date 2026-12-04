@@ -1,11 +1,11 @@
-import { $ } from "bun";
+import { runProcess } from "./process.ts";
 
 /**
  * Runs a tmux CLI invocation and returns its exit code plus captured
  * stdout/stderr. Injected so tests can capture commands and feed canned exit
  * codes without a running tmux server. Unlike herdr-tui, tmux communicates
  * success/failure and "already exists" via exit code rather than JSON, so
- * `.nothrow()` is required — a nonzero `has-session` exit is an expected
+ * a nonzero exit must not throw — a nonzero `has-session` exit is an expected
  * "session not found" signal, not a real error. Prefers `TMUX_BIN_PATH`
  * (mirroring herdr-tui's `HERDR_BIN_PATH`) and falls back to `tmux` on PATH.
  */
@@ -13,12 +13,7 @@ export type TmuxRunner = (args: string[]) => Promise<{ stdout: string; stderr: s
 
 export const defaultRunTmux: TmuxRunner = async (args) => {
   const bin = process.env.TMUX_BIN_PATH || "tmux";
-  const result = await $`${bin} ${args}`.quiet().nothrow();
-  return {
-    stdout: result.stdout.toString(),
-    stderr: result.stderr.toString(),
-    exitCode: result.exitCode,
-  };
+  return await runProcess(bin, args);
 };
 
 /** True when a tmux session named `name` already exists. */

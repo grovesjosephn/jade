@@ -1,6 +1,13 @@
 import { mkdir, rm } from "fs/promises";
 import { join } from "path";
-import type { GitBackend, WorktreeAddOptions, WorktreeInfo, WorktreeStatus } from "../adapters/git-backend.ts";
+import type { BaseComparison } from "../adapters/git.ts";
+import type {
+  GitBackend,
+  WorktreeAddOptions,
+  WorktreeInfo,
+  WorktreeRemoveOptions,
+  WorktreeStatus,
+} from "../adapters/git-backend.ts";
 import type { ImportSource, SourceRemote } from "../adapters/git-import.ts";
 
 /**
@@ -26,6 +33,12 @@ export interface MockBareRepoState {
   unpushed: Set<string>;
   /** URL passed to publish, once published */
   originUrl?: string;
+  /**
+   * Map from worktree path -> how its HEAD compares with the default branch.
+   * `null` means nothing to compare against. Paths absent from this map report
+   * up to date, so tests only seed the worktrees they want behind.
+   */
+  baseComparisons: Map<string, BaseComparison | null>;
 }
 
 const CLEAN: WorktreeStatus = { staged: 0, unstaged: 0, untracked: 0 };
@@ -42,6 +55,7 @@ export function makeMockBareRepoState(overrides: Partial<MockBareRepoState> = {}
     statuses: new Map(overrides.statuses),
     hasOrigin: true,
     unpushed: new Set(overrides.unpushed),
+    baseComparisons: new Map(overrides.baseComparisons),
     ...overrides,
   };
 }
@@ -114,7 +128,8 @@ export function createMockGitBackend(): MockGitBackend {
      * Simulate worktree add:
      * - Creates the worktree directory on disk
      * - Tracks the branch->path mapping in memory
-     * - Resolves branch conflicts by appending "-mock" suffix (deterministic)
+     * - Resolves branch conflicts by appending "-mock" suffix (deterministic),
+     *   or throws under onConflict "refuse"
      */
     async worktreeAdd(
       bareRepoPath: string,
@@ -139,8 +154,11 @@ export function createMockGitBackend(): MockGitBackend {
 
       if (state.branches.has(requestedBranch)) {
         // Branch already exists — check if it's currently checked out elsewhere
-        const alreadyCheckedOut = [...state.worktrees.values()].includes(requestedBranch);
-        if (alreadyCheckedOut) {
+        const holder = [...state.worktrees.entries()].find(([, b]) => b === requestedBranch)?.[0];
+        if (holder !== undefined && options?.onConflict === "refuse") {
+          throw new Error(`Branch '${requestedBranch}' is already checked out at ${holder}`);
+        }
+        if (holder !== undefined) {
           // Conflict: produce a unique name deterministically
           actualBranch = `${requestedBranch}-mock`;
           state.branches.add(actualBranch);
@@ -173,14 +191,21 @@ export function createMockGitBackend(): MockGitBackend {
     },
 
     /**
-     * Simulate worktree remove: delete the in-memory record (caller removes the dir).
+     * Simulate worktree remove like git: refuse a worktree seeded dirty unless
+     * forced, otherwise delete the in-memory record and the directory on disk.
      */
-    async worktreeRemove(bareRepoPath: string, worktreePath: string): Promise<void> {
-      record("worktreeRemove", bareRepoPath, worktreePath);
+    async worktreeRemove(bareRepoPath: string, worktreePath: string, options?: WorktreeRemoveOptions): Promise<void> {
+      record("worktreeRemove", bareRepoPath, worktreePath, options);
       const state = states.get(bareRepoPath);
+      const st = state?.statuses.get(worktreePath);
+      if (st && st.staged + st.unstaged + st.untracked > 0 && !options?.force) {
+        throw new Error(`'${worktreePath}' contains modified or untracked files, use --force to delete it`);
+      }
       if (state) {
         state.worktrees.delete(worktreePath);
+        state.statuses.delete(worktreePath);
       }
+      await rm(worktreePath, { recursive: true, force: true });
     },
 
     /**
@@ -298,6 +323,19 @@ export function createMockGitBackend(): MockGitBackend {
       return ensureState(bareRepoPath).hasOrigin;
     },
 
+    async originUrl(bareRepoPath: string): Promise<string | null> {
+      record("originUrl", bareRepoPath);
+      return ensureState(bareRepoPath).originUrl ?? null;
+    },
+
+    async compareToBase(cwd: string, baseBranch: string): Promise<BaseComparison | null> {
+      record("compareToBase", cwd, baseBranch);
+      for (const state of states.values()) {
+        if (state.baseComparisons.has(cwd)) return state.baseComparisons.get(cwd)!;
+      }
+      return { ref: `origin/${baseBranch}`, behind: 0, ahead: 0, related: true };
+    },
+
     async unpushedBranches(bareRepoPath: string): Promise<string[]> {
       record("unpushedBranches", bareRepoPath);
       return [...ensureState(bareRepoPath).unpushed].sort();
@@ -362,6 +400,7 @@ export function createMockGitBackend(): MockGitBackend {
         ignored: [],
         hooks: [],
         config: [],
+        inconclusive: [],
       };
     },
   };

@@ -4,6 +4,7 @@ import { intro, outro, cancel, spinner } from "../adapters/ui.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { hubArgs, resolveHub } from "../core/hub.ts";
+import { isSafeGitOperand } from "../core/layout.ts";
 
 export function makeCheckoutCommand(
   git: GitBackend = realGitBackend,
@@ -43,6 +44,10 @@ export function makeCheckoutCommand(
       }
 
       const branch = args.branch as string;
+      if (!isSafeGitOperand(branch)) {
+        cancel(`'${branch}' isn't a usable branch name`);
+        process.exit(1);
+      }
       const create = args.create as boolean;
       const app = args.app as string | undefined;
 

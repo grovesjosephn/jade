@@ -244,7 +244,7 @@ export function makeImportCommand(
       }
 
       // A workspace whose name isn't its branch needs metadata saying so, or
-      // status and doctor report the app as drifted (and doctor would move it).
+      // doctor would re-create or re-attach the app on the wrong branch.
       const workspacePath = plan.workspace ? getWorkspacePath(hub, plan.workspace) : null;
       const workspaceExisted = workspacePath ? await fs.pathExists(workspacePath) : false;
       const workspaceMeta = workspacePath && workspaceExisted ? await readWorkspaceMeta(workspacePath, fs) : null;

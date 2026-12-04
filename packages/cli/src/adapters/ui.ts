@@ -84,3 +84,19 @@ export function spinner(): { start(msg: string): void; message(msg: string): voi
     stop: (msg) => line("-", msg),
   };
 }
+
+/**
+ * Output for a core function that reports its own progress (it can't import
+ * this module): intro, one spinner's start/stop, and the log lines.
+ */
+export function progressReporter(): {
+  intro(msg: string): void;
+  start(msg: string): void;
+  stop(msg: string): void;
+  success(msg: string): void;
+  warn(msg: string): void;
+  info(msg: string): void;
+} {
+  const s = spinner();
+  return { intro, start: (m) => s.start(m), stop: (m) => s.stop(m), success: log.success, warn: log.warn, info: log.info };
+}

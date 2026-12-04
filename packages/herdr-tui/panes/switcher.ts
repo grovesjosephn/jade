@@ -48,7 +48,17 @@ async function main() {
   // `--root` (not 0.4's `--summary`) so an older jade on PATH answers too. The hub
   // view is just a directory scan, which keeps this quick-switch overlay snappy.
   const statusResult = jadeCaptured(["status", "--json", "--root"], cwd);
-  if (statusResult.status !== 0) {
+  // Outside a hub, a newer jade answers too (view "standalone", for a plain clone or a
+  // folder of clones) rather than failing; this pane only knows hubs ("hub", or "root"
+  // before 0.4), so anything else counts as not being in one.
+  const view = (() => {
+    try {
+      return (JSON.parse(statusResult.stdout) as { view?: unknown })?.view;
+    } catch {
+      return undefined;
+    }
+  })();
+  if (statusResult.status !== 0 || (view !== undefined && view !== "hub" && view !== "root")) {
     await waitToClose(
       `Not in a jade hub here (${cwd}).\nRun 'jade init', or summon this from inside a jade hub.` +
         (statusResult.stderr.trim() ? `\n\n${statusResult.stderr.trim()}` : "")
@@ -65,7 +75,7 @@ async function main() {
   }
 
   if (workspaces.length === 0) {
-    await waitToClose(`No workspaces yet in ${cwd}.\nCreate one with 'jade workspace add <name>'.`);
+    await waitToClose(`No workspaces yet in ${cwd}.\nCreate one with 'jade new <name>'.`);
     process.exit(1);
   }
 

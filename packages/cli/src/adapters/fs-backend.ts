@@ -12,9 +12,23 @@ export interface FileSystemBackend {
   /** Text contents of a file, or null if it doesn't exist */
   readFile(path: string): Promise<string | null>;
   listDirectories(path: string): Promise<string[]>;
+  /** Every entry name in a directory, files and dotfiles included; [] if it doesn't exist */
+  listEntries(path: string): Promise<string[]>;
+  /** Remove a directory that is empty; throws if anything is in it */
+  removeEmptyDir(path: string): Promise<void>;
 }
 
-import { fsExists, fsMkdirp, fsRemove, fsCopyFile, fsWriteFile, fsReadFile, fsListDirectories } from "./fs.ts";
+import {
+  fsExists,
+  fsMkdirp,
+  fsRemove,
+  fsCopyFile,
+  fsWriteFile,
+  fsReadFile,
+  fsListDirectories,
+  fsListEntries,
+  fsRemoveEmptyDir,
+} from "./fs.ts";
 
 /**
  * Real filesystem backend — delegates to the actual fs utilities.
@@ -28,4 +42,6 @@ export const realFileSystemBackend: FileSystemBackend = {
   writeFile: fsWriteFile,
   readFile: fsReadFile,
   listDirectories: fsListDirectories,
+  listEntries: fsListEntries,
+  removeEmptyDir: fsRemoveEmptyDir,
 };
