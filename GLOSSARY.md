@@ -54,7 +54,7 @@ branch. `main/` and every `workspace/<name>/` are workspaces, and the
 `workspaceName`, `workspacePath` and `ResolvedWorkspace`.
 
 - **main workspace** (`main/`): each app on its default branch. It can't be removed.
-- **feature workspace** (`workspace/<name>/`): made by `jade workspace add <name>`. Each app is on branch `<name>`.
+- **feature workspace** (`workspace/<name>/`): made by `jade new <name>` or `jade fork <name>`. Each app is on branch `<name>`.
 - **review workspace** (`workspace/<ticket>/`): made by `jade review <ticket>`. It holds only the apps with a matching branch or PR, each on its real branch.
 - **import workspace**: made by `jade import` for a branch whose name can't be a folder name, such as `feature/x`, which becomes workspace `feature-x`.
 
@@ -62,8 +62,8 @@ branch. `main/` and every `workspace/<name>/` are workspaces, and the
 
 **Workspace metadata** (`.jade-group.json`, `WorkspaceMeta`). Stored in a review,
 import or subset workspace to record what it's *supposed* to look like: its `kind`
-(`review`, `import` or `subset`), the `ticket`, and the expected branch for each
-app. Apps it doesn't list are expected absent. `jade workspace add` writes a
+(`review`, `import`, `subset`, or `standalone` before a hub), the `ticket`, and the expected branch for each
+app. Apps it doesn't list are expected absent. `jade new` writes a
 `subset` file when it creates a workspace with only some of the hub's apps.
 Without it, jade assumes the default shape: every app present, each on a branch
 named after the workspace. The file keeps its old name for compatibility.
@@ -73,9 +73,41 @@ named after the workspace. The file keeps its old name for compatibility.
 worktree in the workspace. `jade status` reports it as a problem unless the
 workspace's metadata leaves that app out on purpose, as a review workspace does.
 
-**`.env/`.** Per-app env templates at `.env/<app>/.env`. `jade workspace add`
+**`.env/`.** Per-app env templates at `.env/<app>/.env`. `jade new`
 copies one into each new worktree, and `jade env sync` copies them into every
 worktree of the app.
+
+## Before a hub
+
+jade also works in ordinary clones, with no hub. See
+[`docs/design/journey.md`](docs/design/journey.md).
+
+**Stage** (`Stage`, `resolveContext` in `core/context.ts`). Where jade finds
+itself, worked out from the current directory and never asked: `solo` (one
+clone, no workspaces), `parallel` (one clone with workspaces), `multi`
+(workspaces across several clones), `folder` (not in a repo, but the children
+are clones), `hub`, or `none`. `jade status` and `jade list --json` report it.
+
+**Home** (home clone, `Home`). Before a hub, the clone that owns a repo's git
+data and its worktrees: your own checkout, which jade never switches or edits.
+In a hub, an app's home is `.bare/<app>` (`ResolvedApp.repoPath`). Not the same as
+a **source**, the clone `jade import` brings in.
+
+**Standalone workspace** (`kind: "standalone"`). A workspace made before a hub,
+beside the clones it uses at `<parent>/<name>/<repo>/`. Its `.jade-group.json`
+records the name and each repo's branch; which clone owns each worktree is read
+from git, never stored.
+
+**Unmanaged worktree.** A worktree made with `git worktree add`, not by jade.
+`jade list` shows it and `jade switch <app>@<branch>` goes to it, but jade never
+changes or removes it.
+
+**Default checkout** (`^`). Where `jade switch ^` goes: `main/` in a hub, the home
+clone before one.
+
+**Moved work.** The uncommitted changes `jade fork` takes from the source
+worktree into the new one, as a stash entry, leaving the source clean. Unlike
+`jade import`'s carried work, it doesn't stay behind in the source.
 
 ## Branches
 
@@ -92,12 +124,13 @@ HEAD. `jade workspace add --from <branch|tag|commit>` sets another.
 
 **Suffixed branch.** When git won't check out the expected branch, because
 another worktree has it or a name like `test/x` clashes with `test`, jade
-creates `<branch>-<short sha>` instead. That app is then in drift.
+creates `<branch>-<short sha>` instead.
 
 ## Health
 
-**Drift** (`branch-drift`). An app that's on a different branch from the one
-expected.
+**Drift** (`branch-drift`). An app in `main/` that's on a different branch from
+its default branch. Other workspaces aren't checked: their apps start on the
+expected branch, but can switch or rename branches afterwards.
 
 **Detached HEAD** (`detached-head`). An app worktree that isn't on any branch.
 
@@ -107,8 +140,16 @@ expected.
 **Attention.** The list of problems `jade status --json` reports (`Attention`,
 `buildAttention`). Each item has a `kind` and the command that fixes it. The kinds
 are `missing-worktree`, `git-error`, `detached-head`, `branch-drift`,
-`unpublished` and `missing-env`. `jade doctor` applies the fixes, except for
-`unpublished`, which is a fact rather than a problem.
+`unpublished`, `missing-env`, `behind-default` and `origin-mismatch`. `jade doctor`
+applies the fixes, except for `unpublished` and `behind-default`, which are facts
+rather than problems, and `origin-mismatch`, which it reports but leaves to you.
+
+**Behind** (`behind-default`, `[behind N]`). A worktree's branch lacks N commits that
+the app's default branch has on `origin`. It uses the refs from the last fetch.
+
+**Origin mismatch** (`origin-mismatch`, `[origin?]`). `origin` looks like the wrong
+repository: it has no branch for the app's default branch, or that branch shares no
+history with the worktree's.
 
 ## Remotes and publishing
 
@@ -165,7 +206,7 @@ workspaces, workspace metadata, health, `.env`, import checks and publishing. Th
 no `process.exit` in it.
 
 **Adapter.** `adapters/` holds wrappers around outside programs and the
-filesystem: git, gh, fs, herdr-tui, herdr-core, tmux and the UI.
+filesystem: git, gh, fs, herdr-tui, herdr-core, Rex, tmux and the UI.
 
 **Backend.** An injectable interface that commands get their side effects
 through: `GitBackend`, `FileSystemBackend`, `ConfigBackend`. Tests pass in the
@@ -195,5 +236,9 @@ Open/Go button opens a workspace as a space, with a root tab plus one tab per ap
 own directory. Every app is a subfolder there, so an agent started in it sees
 all of them.
 
-**tmux session.** What `jade open` makes outside herdr-tui, or with `--tmux`. It's
+**Rex session.** What `jade open` makes in a Rex terminal (`REX_BLOCK` set): a
+session labeled with the workspace name, with a root window plus one window per
+app. Rex calls tabs windows and panes blocks.
+
+**tmux session.** What `jade open` makes outside herdr-tui and Rex, or with `--tmux`. It's
 named after the workspace, with a root window plus one window per app.

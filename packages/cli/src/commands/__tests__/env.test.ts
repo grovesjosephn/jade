@@ -1,7 +1,7 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { makeEnvSyncCommand } from "../env/sync.ts";
-import { makeWorkspaceAddCommand, type SelectAppsFn } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand, type SelectAppsFn } from "../workspace/new.ts";
 import { makeAddCommand } from "../add.ts";
 import { makeInitCommand } from "../init.ts";
 import {
@@ -74,7 +74,7 @@ describe("env sync command", () => {
       { name: "api", envContent: "DB=postgres\n" },
     ]);
 
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
     await workspaceAddCmd.run!({ args: { name: "feat-x", hub: ws } } as any);
 
     const syncCmd = makeEnvSyncCommand(fs);
@@ -109,6 +109,33 @@ describe("env sync command", () => {
     expect(logs.some((l) => l.includes("No source .env for"))).toBe(true);
   });
 
+  test("syncs nested-only templates and copies them when creating a workspace", async () => {
+    tempDir = await createTempDir();
+    const hub = join(tempDir.path, "ws");
+    const { fs, getFileContent } = createMockFileSystemBackend();
+    const { config } = createMockConfigBackend();
+    const { git } = await setupWorkspaceWithEnv(hub, fs, config, [
+      { name: "mono", envContent: "ROOT=1\n" },
+    ]);
+    await fs.remove(join(hub, ".env", "mono", ".env"));
+    await fs.writeFile(join(hub, ".env", "mono", "packages", "api", ".env"), "API=1\n");
+    await makeWorkspaceNewCommand(git, selectAll, fs).run!({
+      args: { name: "feat-env", hub },
+    } as any);
+    const nested = join("mono", "packages", "api", ".env");
+    expect(getFileContent(join(hub, "workspace", "feat-env", nested))).toBe("API=1\n");
+
+    await fs.writeFile(join(hub, ".env", nested), "API=2\n");
+    const logs = await withCapturedConsole(() =>
+      makeEnvSyncCommand(fs).run!({ args: { hub } } as any)
+    );
+    expect(getFileContent(join(hub, "main", nested))).toBe("API=2\n");
+    expect(getFileContent(join(hub, "workspace", "feat-env", nested))).toBe("API=2\n");
+    expect(await fs.pathExists(join(hub, "main", "mono", ".env"))).toBe(false);
+    expect(logs.some((line) => line.includes("main/mono/packages/api/.env"))).toBe(true);
+    expect(logs.some((line) => line.includes("No source .env for"))).toBe(false);
+  });
+
   test("exits when no .env directory exists", async () => {
     tempDir = await createTempDir();
     const ws = join(tempDir.path, "ws");
@@ -123,7 +150,7 @@ describe("env sync command", () => {
     );
   });
 
-  test("workspace add auto-copies env files", async () => {
+  test("workspace new auto-copies env files", async () => {
     tempDir = await createTempDir();
     const ws = join(tempDir.path, "ws");
     const { fs, getFileContent } = createMockFileSystemBackend();
@@ -132,13 +159,13 @@ describe("env sync command", () => {
       { name: "api", envContent: "SECRET=xyz\n" },
     ]);
 
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
     await workspaceAddCmd.run!({ args: { name: "feat-env", hub: ws } } as any);
 
     expect(getFileContent(join(ws, "workspace", "feat-env", "api", ".env"))).toBe("SECRET=xyz\n");
   });
 
-  test("workspace add works when no .env directory exists", async () => {
+  test("workspace new works when no .env directory exists", async () => {
     tempDir = await createTempDir();
     const ws = join(tempDir.path, "ws");
     const { fs } = createMockFileSystemBackend();
@@ -152,7 +179,7 @@ describe("env sync command", () => {
       args: { repoNameOrUrl: "https://github.com/org/api", name: "api", hub: ws },
     } as any);
 
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
     await workspaceAddCmd.run!({ args: { name: "feat-no-env", hub: ws } } as any);
 
     expect(await fs.pathExists(join(ws, "workspace", "feat-no-env", "api", ".env"))).toBe(false);

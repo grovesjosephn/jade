@@ -1,7 +1,16 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { readFile } from "fs/promises";
-import { fsExists, fsMkdirp, fsRemove, fsCopyFile, fsWriteFile, fsListDirectories } from "../fs.ts";
+import {
+  fsExists,
+  fsMkdirp,
+  fsRemove,
+  fsCopyFile,
+  fsWriteFile,
+  fsListDirectories,
+  fsListEntries,
+  fsRemoveEmptyDir,
+} from "../fs.ts";
 import { createTempDir } from "../../test/helpers.ts";
 
 describe("fs", () => {
@@ -121,6 +130,39 @@ describe("fs", () => {
       await fsMkdirp(join(tempDir.path, ".hidden"));
       const dirs = await fsListDirectories(tempDir.path);
       expect(dirs).toEqual(["visible"]);
+    });
+  });
+
+  describe("fsListEntries", () => {
+    test("lists files, directories and dotfiles, sorted", async () => {
+      tempDir = await createTempDir();
+      await fsMkdirp(join(tempDir.path, "dir"));
+      await fsWriteFile(join(tempDir.path, "b.txt"), "b");
+      await fsWriteFile(join(tempDir.path, ".hidden"), "h");
+      expect(await fsListEntries(tempDir.path)).toEqual([".hidden", "b.txt", "dir"]);
+    });
+
+    test("returns [] for a path that doesn't exist", async () => {
+      tempDir = await createTempDir();
+      expect(await fsListEntries(join(tempDir.path, "nope"))).toEqual([]);
+    });
+  });
+
+  describe("fsRemoveEmptyDir", () => {
+    test("removes an empty directory", async () => {
+      tempDir = await createTempDir();
+      const dir = join(tempDir.path, "empty");
+      await fsMkdirp(dir);
+      await fsRemoveEmptyDir(dir);
+      expect(await fsExists(dir)).toBe(false);
+    });
+
+    test("throws on a directory with anything in it, and leaves it alone", async () => {
+      tempDir = await createTempDir();
+      const dir = join(tempDir.path, "full");
+      await fsWriteFile(join(dir, ".DS_Store"), "x");
+      await expect(fsRemoveEmptyDir(dir)).rejects.toThrow();
+      expect(await fsExists(join(dir, ".DS_Store"))).toBe(true);
     });
   });
 });

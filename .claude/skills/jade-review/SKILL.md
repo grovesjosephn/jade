@@ -31,9 +31,9 @@ It exits non-zero when nothing could be created or only ambiguous matches were f
 
 ## While reviewing
 
-The workspace records each app's expected branch in `workspace/<ticket-id>/.jade-group.json`. `jade status` and `jade doctor` use it, so the PR branches don't show as `[drift]` and left-out apps aren't reported missing. Don't edit or delete that file by hand.
+The workspace records each app's expected branch in `workspace/<ticket-id>/.jade-group.json`. `jade status` and `jade doctor` use it, so left-out apps aren't reported missing. Don't edit or delete that file by hand.
 
-Useful alongside: `jade exec -- git log --oneline origin/main..HEAD` (or any command) runs in every app of the workspace; `jade open JADE-01` opens it in herdr-tui/tmux.
+Useful alongside: `jade exec -- git log --oneline origin/main..HEAD` (or any command) runs in every app of the workspace; `jade open JADE-01` opens it in herdr-tui, Rex or tmux.
 
 If an app's branch was already checked out in another workspace, git can't check it out twice, so the review uses a suffixed branch on the same commit (`<branch>-<hash>`) and says so.
 
@@ -42,5 +42,7 @@ If an app's branch was already checked out in another workspace, git can't check
 ```bash
 jade workspace remove JADE-01
 ```
+
+`remove` refuses, touching nothing, while any worktree has uncommitted changes, and keeps the directory if other files are left in it. Show the user what it listed and let them commit, stash or discard; don't pass `-f` for them.
 
 Don't add `-d`: it deletes a branch named after the workspace (`JADE-01`), which a review doesn't create. The local tracking branches the review created stay in each bare repo; delete one with `git -C .bare/<app> branch -d <branch>` if it's no longer wanted.

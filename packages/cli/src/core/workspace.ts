@@ -1,5 +1,5 @@
 import { resolve } from "path";
-import { getWorkspacePath, listBareRepos } from "./layout.ts";
+import { getBarePath, getWorkspacePath, listBareRepos } from "./layout.ts";
 import { getAppNames, readConfig } from "./config.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 
@@ -15,6 +15,11 @@ export interface ResolvedApp {
   path: string;
   /** Whether a worktree for this app actually exists in this workspace */
   present: boolean;
+  /**
+   * The app's home: the repo that owns its worktrees. In a hub that's
+   * `.bare/<app>`; before the hub it's the user's own clone.
+   */
+  repoPath: string;
 }
 
 export interface ResolvedWorkspace {
@@ -51,10 +56,11 @@ export async function resolveWorkspace(
     if (!ordered.includes(name)) ordered.push(name);
   }
 
+  const barePath = getBarePath(hub);
   const apps = await Promise.all(
     ordered.map(async (name) => {
       const appPath = resolve(workspacePath, name);
-      return { name, path: appPath, present: await fs.pathExists(appPath) };
+      return { name, path: appPath, present: await fs.pathExists(appPath), repoPath: resolve(barePath, name) };
     })
   );
 

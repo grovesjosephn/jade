@@ -10,18 +10,72 @@ export function getAppEnvSourcePath(hub: string, appName: string): string {
   return resolve(hub, ".env", appName, ".env");
 }
 
+/** Find stored .env files, relative to the app, preserving monorepo paths. */
+async function listEnvPaths(dir: string, fs: FileSystemBackend): Promise<string[]> {
+  const paths: string[] = [];
+  if (await fs.pathExists(resolve(dir, ".env"))) paths.push(".env");
+  for (const child of (await fs.listDirectories(dir)).sort()) {
+    for (const path of await listEnvPaths(resolve(dir, child), fs)) {
+      paths.push(`${child}/${path}`);
+    }
+  }
+  return paths;
+}
+
+async function copyEnvFiles(
+  hub: string,
+  appName: string,
+  worktreePath: string,
+  fs: FileSystemBackend
+): Promise<string[]> {
+  const sourceDir = resolve(hub, ".env", appName);
+  const paths = await listEnvPaths(sourceDir, fs);
+  for (const path of paths) {
+    const destPath = resolve(worktreePath, path);
+    await fs.mkdirp(dirname(destPath));
+    await fs.copyFile(resolve(sourceDir, path), destPath);
+  }
+  return paths;
+}
+
+/**
+ * `jade fork` in a hub: give a new worktree the .env files of the worktree it
+ * was forked from. Each path the hub stores for the app (and the root `.env`)
+ * is taken from the source worktree when it has it, else from the store. A
+ * file the new worktree already has (one moved across as untracked work, say)
+ * is left alone. Returns the paths copied.
+ */
+export async function copyEnvFromWorktree(
+  hub: string,
+  appName: string,
+  sourceWorktree: string,
+  worktreePath: string,
+  fs: FileSystemBackend = realFileSystemBackend
+): Promise<string[]> {
+  const storeDir = resolve(hub, ".env", appName);
+  const paths = [...new Set([".env", ...(await listEnvPaths(storeDir, fs))])];
+  const copied: string[] = [];
+  for (const path of paths) {
+    const dest = resolve(worktreePath, path);
+    if (await fs.pathExists(dest)) continue;
+    const fromSource = resolve(sourceWorktree, path);
+    const fromStore = resolve(storeDir, path);
+    const source = (await fs.pathExists(fromSource)) ? fromSource : (await fs.pathExists(fromStore)) ? fromStore : null;
+    if (!source) continue;
+    await fs.mkdirp(dirname(dest));
+    await fs.copyFile(source, dest);
+    copied.push(path);
+  }
+  return copied;
+}
+
 export async function copyEnvToWorktree(
   hub: string,
   appName: string,
   worktreePath: string,
   fs: FileSystemBackend = realFileSystemBackend
 ): Promise<boolean> {
-  const sourcePath = getAppEnvSourcePath(hub, appName);
-  if (!await fs.pathExists(sourcePath)) return false;
-
-  const destPath = resolve(worktreePath, ".env");
-  await fs.copyFile(sourcePath, destPath);
-  return true;
+  return (await copyEnvFiles(hub, appName, worktreePath, fs)).length > 0;
 }
 
 /**
@@ -61,9 +115,9 @@ export async function syncEnvToWorkspace(
     const worktreePath = resolve(workspacePath, appName);
     if (!await fs.pathExists(worktreePath)) continue;
 
-    const didCopy = await copyEnvToWorktree(hub, appName, worktreePath, fs);
-    if (didCopy) {
-      copied.push(`${workspaceName}/${appName}`);
+    const paths = await copyEnvFiles(hub, appName, worktreePath, fs);
+    if (paths.length > 0) {
+      copied.push(...paths.map((path) => `${workspaceName}/${appName}/${path}`));
     } else {
       skipped.push(appName);
     }

@@ -9,7 +9,7 @@ export function makeEnvSyncCommand(fs: FileSystemBackend = realFileSystemBackend
   return defineCommand({
     meta: {
       name: "sync",
-      description: "Copy .env files from .env/<app>/.env to all worktrees",
+      description: "Copy .env files from .env/<app>/ to all worktrees, preserving nested paths",
     },
     args: {
       ...hubArgs,
@@ -55,7 +55,7 @@ export function makeEnvSyncCommand(fs: FileSystemBackend = realFileSystemBackend
       s.stop(`Sync complete`);
 
       if (allCopied.length > 0) {
-        log.success(`Copied:\n${allCopied.map((c) => `  ${c}/.env`).join("\n")}`);
+        log.success(`Copied:\n${allCopied.map((c) => `  ${c}`).join("\n")}`);
       }
       if (allSkipped.size > 0) {
         log.info(`No source .env for: ${[...allSkipped].join(", ")}`);

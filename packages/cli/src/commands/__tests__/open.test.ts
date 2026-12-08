@@ -1,6 +1,6 @@
-import { describe, test, expect, afterEach } from "bun:test";
+import { describe, test, expect, afterEach, beforeEach } from "bun:test";
 import { join } from "path";
-import { makeOpenCommand, type HerdrTuiRunner, type TmuxRunner, type TmuxAttacher } from "../open.ts";
+import { makeOpenCommand, type HerdrTuiRunner, type TmuxRunner, type TmuxAttacher, type RexRunner } from "../open.ts";
 import { makeAddCommand } from "../add.ts";
 import { createTempDir, withCapturedConsole, expectsExit } from "../../test/helpers.ts";
 import { createMockGitBackend } from "../../test/mock-git-backend.ts";
@@ -79,10 +79,61 @@ const unusedAttach: TmuxAttacher = async () => {
   throw new Error("attachTmux should not be called when a tmux client is already attached");
 };
 
+/**
+ * Fake Rex runner. Records every invocation and returns canned JSON for the
+ * read commands open.ts parses. `existingLabels` seeds `rex ls` (session ids
+ * s0, s1, …); `selectFails` makes `session.select` fail the way Rex.app does
+ * with Remote Control off.
+ */
+function captureRex(
+  existingLabels: string[] = [],
+  opts: { selectFails?: boolean; appClients?: string[] } = {}
+): { runRex: RexRunner; calls: string[][] } {
+  const calls: string[][] = [];
+  const appClients = opts.appClients ?? ["client:app"];
+  const runRex: RexRunner = async (args) => {
+    calls.push(args);
+    if (args[0] === "ls") {
+      return JSON.stringify({ sessions: existingLabels.map((label, i) => ({ session_id: `s${i}`, label })) });
+    }
+    if (args[0] === "new") {
+      return JSON.stringify({ session_id: "sNEW", label: null, initial_windows: [{ window_id: "wROOT", block_ids: ["b1"] }] });
+    }
+    if (args[0] === "window" && args[1] === "new") {
+      return JSON.stringify({ window_id: `w-${args[4]}`, block_ids: ["b"] });
+    }
+    if (args[0] === "client" && args[1] === "ls") {
+      return JSON.stringify({
+        clients: [
+          { client_id: "client:cli", principal: {} },
+          ...appClients.map((client_id) => ({ client_id, info: { kind: "app", name: "Rex" } })),
+        ],
+      });
+    }
+    if (args.includes("session.select") && opts.selectFails) {
+      throw new Error("Rex.app is not accepting actions. Turn on Remote Control in its Settings under General.");
+    }
+    return "";
+  };
+  return { runRex, calls };
+}
+
+/** Rex runner that fails the test if invoked — used by the herdr-tui and tmux paths. */
+const unusedRex: RexRunner = async () => {
+  throw new Error("rex should not be called on this path");
+};
+
 describe("open command", () => {
   let tempDir: Awaited<ReturnType<typeof createTempDir>>;
   const origHerdrEnv = process.env.HERDR_ENV;
   const origTmuxEnv = process.env.TMUX;
+  const origRexBlock = process.env.REX_BLOCK;
+
+  // Tests below run inside whatever terminal runs `bun test`, so start each
+  // one outside Rex; the Rex tests set REX_BLOCK themselves.
+  beforeEach(() => {
+    delete process.env.REX_BLOCK;
+  });
 
   afterEach(async () => {
     if (tempDir) await tempDir.cleanup();
@@ -90,6 +141,8 @@ describe("open command", () => {
     else process.env.HERDR_ENV = origHerdrEnv;
     if (origTmuxEnv === undefined) delete process.env.TMUX;
     else process.env.TMUX = origTmuxEnv;
+    if (origRexBlock === undefined) delete process.env.REX_BLOCK;
+    else process.env.REX_BLOCK = origRexBlock;
   });
 
   async function setupWorkspaceWithApps(): Promise<{
@@ -122,7 +175,7 @@ describe("open command", () => {
     delete process.env.TMUX;
 
     const { runHerdrTui, calls } = captureHerdrTui();
-    const openCmd = makeOpenCommand(runHerdrTui, fs, config, unusedTmux, unusedAttach);
+    const openCmd = makeOpenCommand(runHerdrTui, fs, config, unusedTmux, unusedAttach, unusedRex);
 
     await withCapturedConsole(() =>
       openCmd.run!({ args: { hub: hubPath } } as any)
@@ -153,7 +206,7 @@ describe("open command", () => {
 
     // A herdr-tui workspace labeled "main" already exists (id w0 from captureHerdrTui).
     const { runHerdrTui, calls } = captureHerdrTui(["main"]);
-    const openCmd = makeOpenCommand(runHerdrTui, fs, config, unusedTmux, unusedAttach);
+    const openCmd = makeOpenCommand(runHerdrTui, fs, config, unusedTmux, unusedAttach, unusedRex);
 
     await withCapturedConsole(() =>
       openCmd.run!({ args: { hub: hubPath } } as any)
@@ -176,7 +229,7 @@ describe("open command", () => {
     delete process.env.TMUX;
 
     const { runHerdrTui, calls } = captureHerdrTui();
-    const openCmd = makeOpenCommand(runHerdrTui, fs, config, unusedTmux, unusedAttach);
+    const openCmd = makeOpenCommand(runHerdrTui, fs, config, unusedTmux, unusedAttach, unusedRex);
 
     await expectsExit(() =>
       openCmd.run!({ args: { group: "does-not-exist", hub: hubPath } } as any)
@@ -190,7 +243,7 @@ describe("open command", () => {
     process.env.TMUX = "/tmp/tmux-1000/default,12345,0";
 
     const { runTmux, calls } = captureTmux(false);
-    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach, unusedRex);
 
     await withCapturedConsole(() =>
       openCmd.run!({ args: { hub: hubPath } } as any)
@@ -213,7 +266,7 @@ describe("open command", () => {
     process.env.TMUX = "/tmp/tmux-1000/default,12345,0";
 
     const { runTmux, calls } = captureTmux(true);
-    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach, unusedRex);
 
     await withCapturedConsole(() =>
       openCmd.run!({ args: { hub: hubPath } } as any)
@@ -232,7 +285,7 @@ describe("open command", () => {
 
     const { runTmux, calls } = captureTmux(false);
     const { attachTmux, calls: attachCalls } = captureAttach(0);
-    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, attachTmux);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, attachTmux, unusedRex);
 
     await expectsExit(() => openCmd.run!({ args: { hub: hubPath } } as any), 0);
 
@@ -255,7 +308,7 @@ describe("open command", () => {
 
     const { runTmux, calls } = captureTmux(true);
     const { attachTmux, calls: attachCalls } = captureAttach(0);
-    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, attachTmux);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, attachTmux, unusedRex);
 
     await expectsExit(() => openCmd.run!({ args: { hub: hubPath } } as any), 0);
 
@@ -269,7 +322,7 @@ describe("open command", () => {
     delete process.env.TMUX;
 
     const { runTmux, calls } = captureTmux(false);
-    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach, unusedRex);
 
     await withCapturedConsole(() =>
       openCmd.run!({ args: { hub: hubPath, tmux: true } } as any)
@@ -292,7 +345,7 @@ describe("open command", () => {
     delete process.env.TMUX;
 
     const { runTmux, calls } = captureTmux(true);
-    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach, unusedRex);
 
     await withCapturedConsole(() =>
       openCmd.run!({ args: { hub: hubPath, tmux: true } } as any)
@@ -307,7 +360,7 @@ describe("open command", () => {
     process.env.TMUX = "/tmp/tmux-1000/default,12345,0";
 
     const { runTmux, calls } = captureTmux(true);
-    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach, unusedRex);
 
     await withCapturedConsole(() =>
       openCmd.run!({ args: { hub: hubPath, tmux: true } } as any)
@@ -316,6 +369,126 @@ describe("open command", () => {
     expect(calls).toEqual([
       ["has-session", "-t", "main"],
       ["switch-client", "-t", "main"],
+    ]);
+  });
+  test("inside Rex, creates a labeled session with a root window plus one window per app and switches the app to it", async () => {
+    const { hubPath, fs, config } = await setupWorkspaceWithApps();
+    delete process.env.HERDR_ENV;
+    delete process.env.TMUX;
+    process.env.REX_BLOCK = "block:mine";
+
+    const { runRex, calls } = captureRex();
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, unusedTmux, unusedAttach, runRex);
+
+    await withCapturedConsole(() => openCmd.run!({ args: { hub: hubPath } } as any));
+
+    const mainPath = join(hubPath, "main");
+    expect(calls).toEqual([
+      ["ls", "--json"],
+      ["new", "main", "-c", mainPath, "--window", "main", "--json"],
+      ["window", "new", "-s", "sNEW", "app1", "-c", join(mainPath, "app1"), "--focus=false", "--json"],
+      ["window", "new", "-s", "sNEW", "app2", "-c", join(mainPath, "app2"), "--focus=false", "--json"],
+      ["client", "ls", "--json", "-s", "block:mine"],
+      ["-C", "client:app", "do", "session.select", "session_id=sNEW", "window_id=wROOT"],
+    ]);
+  });
+
+  test("inside Rex, switches to an existing session with the workspace's label instead of recreating it", async () => {
+    const { hubPath, fs, config } = await setupWorkspaceWithApps();
+    delete process.env.HERDR_ENV;
+    delete process.env.TMUX;
+    process.env.REX_BLOCK = "block:mine";
+
+    const { runRex, calls } = captureRex(["other", "main"]);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, unusedTmux, unusedAttach, runRex);
+
+    await withCapturedConsole(() => openCmd.run!({ args: { hub: hubPath } } as any));
+
+    expect(calls).toEqual([
+      ["ls", "--json"],
+      ["client", "ls", "--json", "-s", "block:mine"],
+      ["-C", "client:app", "do", "session.select", "session_id=s1"],
+    ]);
+  });
+
+  test("inside Rex with no Rex app showing the terminal, keeps the session and warns", async () => {
+    const { hubPath, fs, config } = await setupWorkspaceWithApps();
+    delete process.env.HERDR_ENV;
+    delete process.env.TMUX;
+    process.env.REX_BLOCK = "block:mine";
+
+    const { runRex, calls } = captureRex(["main"], { appClients: [] });
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, unusedTmux, unusedAttach, runRex);
+
+    const output = await withCapturedConsole(() => openCmd.run!({ args: { hub: hubPath } } as any));
+
+    expect(calls.some((c) => c.includes("session.select"))).toBe(false);
+    expect(JSON.stringify(output)).toContain("No Rex app");
+  });
+
+  test("--tmux forces tmux inside a Rex terminal", async () => {
+    const { hubPath, fs, config } = await setupWorkspaceWithApps();
+    delete process.env.HERDR_ENV;
+    delete process.env.TMUX;
+    process.env.REX_BLOCK = "block:mine";
+
+    const { runTmux, calls } = captureTmux(true);
+    const { attachTmux, calls: attachCalls } = captureAttach(0);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, attachTmux, unusedRex);
+
+    await expectsExit(() => openCmd.run!({ args: { hub: hubPath, tmux: true } } as any), 0);
+
+    expect(calls).toEqual([["has-session", "-t", "main"]]);
+    expect(attachCalls).toEqual(["main"]);
+  });
+
+  test("inside Rex, keeps the session and warns when the app won't switch (Remote Control off)", async () => {
+    const { hubPath, fs, config } = await setupWorkspaceWithApps();
+    delete process.env.HERDR_ENV;
+    delete process.env.TMUX;
+    process.env.REX_BLOCK = "block:mine";
+
+    const { runRex, calls } = captureRex([], { selectFails: true });
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, unusedTmux, unusedAttach, runRex);
+
+    const output = await withCapturedConsole(() => openCmd.run!({ args: { hub: hubPath } } as any));
+
+    expect(calls.some((c) => c[0] === "new")).toBe(true);
+    expect(calls.at(-1)).toContain("session.select");
+    expect(JSON.stringify(output)).toContain("Remote Control");
+  });
+
+  test("tmux running inside a Rex pane ($TMUX set) uses tmux, not Rex", async () => {
+    const { hubPath, fs, config } = await setupWorkspaceWithApps();
+    delete process.env.HERDR_ENV;
+    process.env.TMUX = "/tmp/tmux-1000/default,12345,0";
+    process.env.REX_BLOCK = "block:mine";
+
+    const { runTmux, calls } = captureTmux(true);
+    const openCmd = makeOpenCommand(unusedHerdrTui, fs, config, runTmux, unusedAttach, unusedRex);
+
+    await withCapturedConsole(() => openCmd.run!({ args: { hub: hubPath } } as any));
+
+    expect(calls).toEqual([
+      ["has-session", "-t", "main"],
+      ["switch-client", "-t", "main"],
+    ]);
+  });
+
+  test("herdr-tui running inside Rex (HERDR_ENV=1) uses herdr-tui, not Rex", async () => {
+    const { hubPath, fs, config } = await setupWorkspaceWithApps();
+    process.env.HERDR_ENV = "1";
+    delete process.env.TMUX;
+    process.env.REX_BLOCK = "block:mine";
+
+    const { runHerdrTui, calls } = captureHerdrTui(["main"]);
+    const openCmd = makeOpenCommand(runHerdrTui, fs, config, unusedTmux, unusedAttach, unusedRex);
+
+    await withCapturedConsole(() => openCmd.run!({ args: { hub: hubPath } } as any));
+
+    expect(calls).toEqual([
+      ["workspace", "list"],
+      ["workspace", "focus", "w0"],
     ]);
   });
 });

@@ -1,4 +1,4 @@
-import { $ } from "bun";
+import { runProcess } from "./process.ts";
 
 /**
  * Runs a herdr-tui CLI invocation and returns its stdout (herdr-tui prints a JSON
@@ -11,8 +11,12 @@ export type HerdrTuiRunner = (args: string[]) => Promise<string>;
 
 export const defaultRunHerdrTui: HerdrTuiRunner = async (args) => {
   const bin = process.env.HERDR_BIN_PATH || "herdr";
-  const result = await $`${bin} ${args}`.quiet();
-  return result.stdout.toString();
+  const result = await runProcess(bin, args);
+  // A failed herdr-tui call throws, as it did under the Bun shell, so callers can degrade.
+  if (result.exitCode !== 0) {
+    throw new Error(`${bin} ${args.join(" ")} failed (${result.exitCode}): ${result.stderr.trim()}`);
+  }
+  return result.stdout;
 };
 
 export interface HerdrTuiWorkspace {

@@ -1,5 +1,6 @@
-import { resolve, dirname, relative, sep } from "path";
+import { resolve, dirname, relative, sep, basename } from "path";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
+import { readStandaloneMeta } from "./workspace-meta.ts";
 
 /**
  * Find the hub by walking up from cwd looking for .bare directory
@@ -37,6 +38,15 @@ const APP_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export function isUsableName(name: string): boolean {
   return APP_NAME.test(name);
+}
+
+/**
+ * Is a user-supplied value safe to hand git as a positional operand (a branch,
+ * start point or URL)? Git reads a leading `-` as an option, and control
+ * characters have no place in a ref or a URL.
+ */
+export function isSafeGitOperand(value: string): boolean {
+  return value.length > 0 && !value.startsWith("-") && !/[\x00-\x1f\x7f]/.test(value);
 }
 
 /**
@@ -135,4 +145,61 @@ export async function listWorktreeDirs(
   directories.push(...(await fs.listDirectories(containerPath)));
 
   return directories;
+}
+
+/** Where a new pre-hub workspace goes, or why it can't be made */
+export type StandalonePlacement =
+  | {
+      ok: true;
+      /** `<homes' parent>/<name>` */
+      path: string;
+      /** One worktree per home, at `<path>/<repo>`, named after the home's directory */
+      apps: { name: string; home: string; path: string }[];
+    }
+  | { ok: false; reason: string };
+
+/**
+ * Place a pre-hub workspace: it always goes beside the home clones it uses,
+ * at `<homes' parent>/<name>/<repo>/`, even for one repo, so adding a second
+ * repo later moves nothing. A folder of clones counts as those clones' parent.
+ * Pure: whether something already sits there is standaloneTargetState's job.
+ */
+export function placeStandaloneWorkspace(name: string, homes: string[]): StandalonePlacement {
+  if (!isUsableName(name)) {
+    return { ok: false, reason: `"${name}" can't be a workspace name: use letters, digits, ".", "_" and "-", starting with a letter or digit` };
+  }
+  const unique = [...new Set(homes.map((h) => resolve(h)))];
+  if (unique.length === 0) return { ok: false, reason: "a workspace needs at least one repo" };
+
+  const parents = [...new Set(unique.map((h) => dirname(h)))];
+  if (parents.length > 1) {
+    return {
+      ok: false,
+      reason: `the repos live in different directories (${parents.join(", ")}); a workspace goes beside the clones it uses, so they must share one`,
+    };
+  }
+  const clash = unique.find((h) => basename(h) === name);
+  if (clash) return { ok: false, reason: `"${name}" is the name of the clone at ${clash}; pick another name` };
+
+  const path = resolve(parents[0]!, name);
+  return {
+    ok: true,
+    path,
+    apps: unique.map((home) => ({ name: basename(home), home, path: resolve(path, basename(home)) })),
+  };
+}
+
+/**
+ * What already sits where a pre-hub workspace would go:
+ *
+ * - "free": nothing; the workspace can be made.
+ * - "workspace": a jade workspace (it carries a standalone marker), which can be added to.
+ * - "taken": anything else, which jade must refuse to use.
+ */
+export async function standaloneTargetState(
+  path: string,
+  fs: FileSystemBackend = realFileSystemBackend
+): Promise<"free" | "workspace" | "taken"> {
+  if (!(await fs.pathExists(path))) return "free";
+  return (await readStandaloneMeta(path, fs)) ? "workspace" : "taken";
 }

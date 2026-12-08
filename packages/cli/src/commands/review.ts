@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { resolve } from "path";
 import { intro, outro, cancel, log, spinner } from "../adapters/ui.ts";
-import { getBarePath, getWorkspacePath } from "../core/layout.ts";
+import { getBarePath, getWorkspacePath, isUsableName } from "../core/layout.ts";
 import { resolveWorkspace } from "../core/workspace.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
@@ -127,7 +127,8 @@ export function makeReviewCommand(
       }
 
       const ticket = (args.ticket as string).trim();
-      if (!ticket || ticket === "main" || /[/\\]/.test(ticket)) {
+      // The ticket becomes a workspace and branch name and goes into a `gh` search, so it has to be a plain id.
+      if (!ticket || ticket === "main" || !isUsableName(ticket)) {
         cancel(`Invalid ticket id '${ticket}'`);
         process.exit(1);
       }

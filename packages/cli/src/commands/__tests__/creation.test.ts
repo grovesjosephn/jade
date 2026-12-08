@@ -14,7 +14,7 @@ import { createMockFileSystemBackend, type MockFileSystemBackend } from "../../t
 import { createMockConfigBackend, type MockConfigBackend } from "../../test/mock-config-backend.ts";
 import { createTempDir, expectsExit } from "../../test/helpers.ts";
 import { makeAddCommand } from "../add.ts";
-import { makeWorkspaceAddCommand, type SelectAppsFn } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand, type SelectAppsFn } from "../workspace/new.ts";
 import { makeInitCommand } from "../init.ts";
 
 const selectAll: SelectAppsFn = async (apps) => apps;
@@ -210,9 +210,9 @@ describe("add command — app creation with mock git", () => {
   });
 });
 
-// ─── Workspace creation (workspace add) with mock git ─────────────────────────
+// ─── Workspace creation (workspace new) with mock git ─────────────────────────
 
-describe("workspace add command — creation with mock git", () => {
+describe("workspace new command — creation with mock git", () => {
   let tempDir: TempDir;
   let fsFake: MockFileSystemBackend;
   let configFake: MockConfigBackend;
@@ -244,7 +244,7 @@ describe("workspace add command — creation with mock git", () => {
   }
 
   async function makeWorkspaceAdd(git: ReturnType<typeof createMockGitBackend>["git"]) {
-    return makeWorkspaceAddCommand(git, selectAll, fsFake.fs);
+    return makeWorkspaceNewCommand(git, selectAll, fsFake.fs);
   }
 
   test("creates empty workspace when no apps exist", async () => {
@@ -340,9 +340,9 @@ describe("workspace add command — creation with mock git", () => {
   });
 });
 
-// ─── Cross-flow: init -> add -> workspace add ─────────────────────────────────
+// ─── Cross-flow: init -> add -> workspace new ─────────────────────────────────
 
-describe("creation cross-flow: init -> add app -> workspace add", () => {
+describe("creation cross-flow: init -> add app -> workspace new", () => {
   let tempDir: TempDir;
 
   afterEach(async () => {
@@ -360,7 +360,7 @@ describe("creation cross-flow: init -> add app -> workspace add", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/frontend", name: "frontend", hub: hubPath },
@@ -396,7 +396,7 @@ describe("creation cross-flow: init -> add app -> workspace add", () => {
     const addCmd = makeAddCommand(git, fs, config);
     // Use a stub that would exit if called — proves -a bypasses the prompt
     const neverPrompt: SelectAppsFn = async () => Symbol("should-not-be-called");
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, neverPrompt, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, neverPrompt, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/api", name: "api", hub: hubPath },
@@ -424,7 +424,7 @@ describe("creation cross-flow: init -> add app -> workspace add", () => {
 
     const { git, calls } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/svc", name: "svc", hub: hubPath },

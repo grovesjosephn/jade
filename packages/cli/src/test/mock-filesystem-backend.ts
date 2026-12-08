@@ -1,7 +1,7 @@
 import { dirname, resolve, basename, sep } from "path";
-import { readFile } from "fs/promises";
+import { readFile, rmdir } from "fs/promises";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
-import { fsExists, fsListDirectories, fsRemove } from "../adapters/fs.ts";
+import { fsExists, fsListDirectories, fsListEntries, fsRemove } from "../adapters/fs.ts";
 
 type VirtualEntry = { type: "dir" } | { type: "file"; content: string };
 
@@ -186,7 +186,48 @@ export function createMockFileSystemBackend(): MockFileSystemBackend {
 
       return Array.from(names).sort();
     },
+
+    /**
+     * Union of virtual children (files and directories, dotfiles included)
+     * and real ones, minus anything tombstoned.
+     */
+    async listEntries(path: string): Promise<string[]> {
+      record("listEntries", path);
+      return listEntriesOf(path);
+    },
+
+    /**
+     * Throws if the directory has any virtual or real entry; otherwise
+     * tombstones it and removes the real directory, if there is one.
+     */
+    async removeEmptyDir(path: string): Promise<void> {
+      record("removeEmptyDir", path);
+      const normalized = resolve(path);
+      if (removed.has(normalized) || (!entries.has(normalized) && !(await fsExists(path)))) {
+        throw new Error(`ENOENT: no such file or directory, rmdir '${path}'`);
+      }
+      if ((await listEntriesOf(path)).length > 0) {
+        throw new Error(`ENOTEMPTY: directory not empty, rmdir '${path}'`);
+      }
+      removed.add(normalized);
+      entries.delete(normalized);
+      if (await fsExists(path)) await rmdir(path);
+    },
   };
+
+  async function listEntriesOf(path: string): Promise<string[]> {
+    const normalized = resolve(path);
+    if (removed.has(normalized)) return [];
+    const names = new Set<string>();
+    for (const entryPath of entries.keys()) {
+      if (entryPath === normalized || removed.has(entryPath)) continue;
+      if (dirname(entryPath) === normalized) names.add(basename(entryPath));
+    }
+    for (const name of await fsListEntries(path)) {
+      if (!removed.has(resolve(path, name))) names.add(name);
+    }
+    return Array.from(names).sort();
+  }
 
   return {
     fs,

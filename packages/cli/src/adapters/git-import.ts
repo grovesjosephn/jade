@@ -1,7 +1,9 @@
 import { existsSync } from "fs";
 import { cp, lstat, mkdir, readdir } from "fs/promises";
 import { dirname, isAbsolute, resolve } from "path";
+import { redactUrls } from "../core/redact.ts";
 import { fsExists, fsRemove } from "./fs.ts";
+import { classifyRepo, detectDefaultBranch } from "./git-discovery.ts";
 import { realGitProcessRunner } from "./git-process.ts";
 
 /**
@@ -88,7 +90,9 @@ async function listRemotes(root: string): Promise<SourceRemote[]> {
   return remotes;
 }
 
-const run = (cwd: string, args: string[]) => realGitProcessRunner.run(args, { cwd, nothrow: true });
+// Everything here reads a repo jade didn't create (the import source), so every call runs untrusted:
+// the repo's own config can't name a program for git to run, and git won't write to it.
+const run = (cwd: string, args: string[]) => realGitProcessRunner.run(args, { cwd, nothrow: true, untrusted: true });
 const out = async (cwd: string, args: string[]) => {
   const r = await run(cwd, args);
   return r.exitCode === 0 ? r.stdout.trim() : null;
@@ -103,24 +107,21 @@ async function refExists(repo: string, ref: string): Promise<boolean> {
  * `path` isn't inside a git work tree at all.
  */
 export async function gitInspectImportSource(path: string): Promise<ImportSource | null> {
-  if (!(await fsExists(path))) return null;
-  if ((await out(path, ["rev-parse", "--is-bare-repository"])) === "true") {
+  const location = await classifyRepo(path);
+  if (location.kind === "bare") {
     return blankSource(path, "it's a bare repository; point jade import at a working copy");
   }
-  const root = await out(path, ["rev-parse", "--show-toplevel"]);
-  if (!root) return null;
+  if (location.kind === "none") return null;
+  const { root, gitDir } = location;
 
-  const gitDir = await out(root, ["rev-parse", "--absolute-git-dir"]);
-  const commonDir = await out(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-  const superproject = await out(root, ["rev-parse", "--show-superproject-working-tree"]);
   const head = await out(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
 
   let problem: string | null = null;
-  if (superproject) problem = `it's a submodule of ${superproject}`;
-  else if (gitDir && commonDir && resolve(gitDir) !== resolve(commonDir)) {
-    problem = `it's a linked worktree of ${dirname(commonDir)}; import the main checkout instead`;
+  if (location.kind === "submodule") problem = `it's a submodule of ${location.superproject}`;
+  else if (location.kind === "worktree") {
+    problem = `it's a linked worktree of ${dirname(location.commonDir)}; import the main checkout instead`;
   } else if (!head) problem = "it has no commits yet";
-  else if (gitDir) {
+  else {
     for (const [file, what] of [
       ["MERGE_HEAD", "a merge"],
       ["rebase-merge", "a rebase"],
@@ -140,20 +141,7 @@ export async function gitInspectImportSource(path: string): Promise<ImportSource
   const remotes = await listRemotes(root);
   const status = (await out(root, ["status", "--porcelain"])) ?? "";
 
-  let defaultBranch: string | null = null;
-  const originHead = remotes.find((r) => r.name === "origin")?.head;
-  if (originHead) defaultBranch = originHead;
-  else {
-    for (const candidate of ["main", "master"]) {
-      if (
-        (await refExists(root, `refs/heads/${candidate}`)) ||
-        (await refExists(root, `refs/remotes/origin/${candidate}`))
-      ) {
-        defaultBranch = candidate;
-        break;
-      }
-    }
-  }
+  const defaultBranch = await detectDefaultBranch(root);
 
   const stashList = (await out(root, ["stash", "list"])) ?? "";
   const worktreeList = (await out(root, ["worktree", "list", "--porcelain"])) ?? "";
@@ -279,12 +267,16 @@ export async function gitCarryWork(
 ): Promise<CarriedWork> {
   const result: CarriedWork = { tracked: false, untracked: [], skipped: [] };
 
-  const { stdout: stashOut } = await realGitProcessRunner.run(["stash", "create"], { cwd: sourceRoot });
+  const { stdout: stashOut } = await realGitProcessRunner.run(["stash", "create"], {
+    cwd: sourceRoot,
+    untrusted: true,
+  });
   const stash = stashOut.trim();
   if (stash) {
     const tempRef = "refs/jade-import/stash";
     await realGitProcessRunner.run(["push", "--quiet", "--no-verify", bareRepoPath, `${stash}:${tempRef}`], {
       cwd: sourceRoot,
+      untrusted: true,
     });
     try {
       await realGitProcessRunner.run(["stash", "apply", "--quiet", "--index", stash], { cwd: worktreePath });
@@ -296,7 +288,7 @@ export async function gitCarryWork(
 
   const { stdout: others } = await realGitProcessRunner.run(
     ["ls-files", "--others", "--exclude-standard", "-z"],
-    { cwd: sourceRoot }
+    { cwd: sourceRoot, untrusted: true }
   );
   for (const rel of others.split("\0").filter(Boolean)) {
     if (isAbsolute(rel) || rel.split("/").includes("..")) continue;
@@ -346,6 +338,11 @@ export interface ImportCheck {
   hooks: string[];
   /** Per-repo config keys beyond what git and jade manage (user.*, lfs.*, aliases, ...) */
   config: string[];
+  /**
+   * Checks that couldn't be completed because a git command failed. The check
+   * can't say the source is safe to delete, so each one blocks removal.
+   */
+  inconclusive: string[];
 }
 
 /** Config sections git or jade set up themselves, so not worth reporting */
@@ -402,11 +399,22 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
     ignored: [],
     hooks: [],
     config: [],
+    inconclusive: [],
+  };
+
+  // Ask git for something the verdict depends on. A failed command must not read as "nothing
+  // found" (that would let a broken source be deleted), so it is recorded and blocks removal.
+  // Output is returned untrimmed: NUL-delimited names can start with whitespace.
+  const ask = async (cwd: string, args: string[], what: string): Promise<string> => {
+    const r = await run(cwd, args);
+    if (r.exitCode === 0) return r.stdout;
+    if (!check.inconclusive.includes(what)) check.inconclusive.push(what);
+    return "";
   };
 
   // Refs: every branch, tag and remote-tracking ref, by object (an annotated
   // tag is its own object), plus a detached HEAD's commit.
-  const refs = ((await out(sourceRoot, ["for-each-ref", "--format=%(objectname) %(refname)"])) ?? "")
+  const refs = (await ask(sourceRoot, ["for-each-ref", "--format=%(objectname) %(refname)"], "the source's refs"))
     .split("\n")
     .filter(Boolean);
   for (const line of refs) {
@@ -418,10 +426,10 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
   const head = await out(sourceRoot, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
   if (detached && head && !(await isReachable(bareRepoPath, head))) check.missingRefs.push(`HEAD (detached at ${head.slice(0, 7)})`);
 
-  const stash = (await out(sourceRoot, ["stash", "list"])) ?? "";
+  const stash = (await ask(sourceRoot, ["stash", "list"], "the source's stash list")).trim();
   check.stashCount = stash ? stash.split("\n").length : 0;
 
-  check.linkedWorktrees = ((await out(sourceRoot, ["worktree", "list", "--porcelain"])) ?? "")
+  check.linkedWorktrees = (await ask(sourceRoot, ["worktree", "list", "--porcelain"], "the source's worktree list"))
     .split("\n")
     .filter((l) => l.startsWith("worktree "))
     .map((l) => l.slice("worktree ".length))
@@ -430,20 +438,25 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
   // Uncommitted content: staged blobs, working-tree files that differ from
   // HEAD, and untracked files. Each must exist in the bare repo (carried work
   // or a later commit) or match the same path in one of its worktrees.
-  const worktrees = ((await out(bareRepoPath, ["worktree", "list", "--porcelain"])) ?? "")
+  const worktrees = (await ask(bareRepoPath, ["worktree", "list", "--porcelain"], "the import's worktree list"))
     .split("\n")
     .filter((l) => l.startsWith("worktree "))
     .map((l) => l.slice("worktree ".length))
     .filter((p) => resolve(p) !== resolve(bareRepoPath));
   // Without --directory, git still lists a nested repo as `dir/`.
-  const untracked = zsplit(await out(sourceRoot, ["ls-files", "--others", "--exclude-standard", "-z"]));
+  const untracked = zsplit(
+    await ask(sourceRoot, ["ls-files", "--others", "--exclude-standard", "-z"], "the source's untracked files")
+  );
   check.nestedRepos = untracked.filter((p) => p.endsWith("/"));
-  const changed = zsplit(await out(sourceRoot, ["diff", "--name-only", "-z", "HEAD"]));
-  const staged = zsplit(await out(sourceRoot, ["diff", "--cached", "--name-only", "-z"]));
+  // No HEAD (an unborn branch) has nothing to diff against.
+  const changed = head ? zsplit(await ask(sourceRoot, ["diff", "--name-only", "-z", "HEAD"], "the source's changed files")) : [];
+  const staged = zsplit(await ask(sourceRoot, ["diff", "--cached", "--name-only", "-z"], "the source's staged files"));
   const candidates = new Set([...changed, ...untracked.filter((p) => !p.endsWith("/"))]);
   for (const rel of candidates) {
     if (!(await fsExists(resolve(sourceRoot, rel)))) continue; // a deletion loses nothing
-    const sha = await out(sourceRoot, ["hash-object", "--", rel]);
+    // A changed submodule shows up as a directory; its own work is checked below.
+    if ((await lstat(resolve(sourceRoot, rel))).isDirectory()) continue;
+    const sha = (await ask(sourceRoot, ["hash-object", "--", rel], `a hash of ${rel}`)).trim();
     if (!sha || (await hasObject(bareRepoPath, sha))) continue;
     let found = false;
     for (const wt of worktrees) {
@@ -455,7 +468,7 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
     if (!found) check.unsavedFiles.push(rel);
   }
   for (const rel of staged) {
-    const blob = (await out(sourceRoot, ["ls-files", "-s", "--", rel]))?.split(/\s+/)[1];
+    const blob = (await ask(sourceRoot, ["ls-files", "-s", "--", rel], `the index entry for ${rel}`)).split(/\s+/)[1];
     if (blob && !(await hasObject(bareRepoPath, blob)) && !check.unsavedFiles.includes(rel)) {
       check.unsavedFiles.push(`${rel} (staged)`);
     }
@@ -470,9 +483,9 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
     const dir = resolve(sourceRoot, path);
     if (!(await fsExists(resolve(dir, ".git")))) continue;
     const problems: string[] = [];
-    if ((await out(dir, ["status", "--porcelain"])) !== "") problems.push("uncommitted changes");
-    const unpushed = await out(dir, ["rev-list", "-n", "1", "HEAD", "--branches", "--not", "--remotes"]);
-    if (unpushed) problems.push("commits on no remote");
+    if ((await ask(dir, ["status", "--porcelain"], `submodule ${path}`)).trim() !== "") problems.push("uncommitted changes");
+    const unpushed = await ask(dir, ["rev-list", "-n", "1", "HEAD", "--branches", "--not", "--remotes"], `submodule ${path}`);
+    if (unpushed.trim()) problems.push("commits on no remote");
     if (problems.length > 0) check.submodules.push(`${path} (${problems.join(", ")})`);
   }
 
@@ -482,8 +495,8 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
   }
   for (const r of await listRemotes(sourceRoot)) {
     const url = bareRemotes.get(r.name);
-    if (url === undefined) check.remotes.push(`${r.name} (${r.url}) is missing`);
-    else if (url !== r.url) check.remotes.push(`${r.name} points at ${url}, the source at ${r.url}`);
+    if (url === undefined) check.remotes.push(redactUrls(`${r.name} (${r.url}) is missing`));
+    else if (url !== r.url) check.remotes.push(redactUrls(`${r.name} points at ${url}, the source at ${r.url}`));
   }
 
   for (const path of zsplit(
@@ -493,9 +506,16 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
     check.ignored.push({ path, kib: bytes === null ? null : Math.ceil(bytes / 1024) });
   }
 
-  const hooksDir = await out(sourceRoot, ["rev-parse", "--path-format=absolute", "--git-path", "hooks"]);
-  if (hooksDir && (await fsExists(hooksDir))) {
-    check.hooks = (await readdir(hooksDir)).filter((f) => !f.endsWith(".sample")).sort();
+  // Where the source keeps its hooks. Read the config file directly: asking git (`--git-path hooks`)
+  // would report our own core.hooksPath override, not the source's.
+  // Hooks and config live in the common dir, which differs from the git dir for a linked worktree.
+  const gitDir = await out(sourceRoot, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  if (gitDir) {
+    const configured = await out(sourceRoot, ["config", "--file", resolve(gitDir, "config"), "--get", "core.hooksPath"]);
+    const hooksDir = configured ? resolve(sourceRoot, configured) : resolve(gitDir, "hooks");
+    if (await fsExists(hooksDir)) {
+      check.hooks = (await readdir(hooksDir)).filter((f) => !f.endsWith(".sample")).sort();
+    }
   }
 
   const keys = ((await out(sourceRoot, ["config", "--local", "--list", "--name-only"])) ?? "").split("\n");

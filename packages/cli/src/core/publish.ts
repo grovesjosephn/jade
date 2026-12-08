@@ -1,6 +1,7 @@
 import { resolve } from "path";
 import { getBarePath } from "./layout.ts";
 import { getAppDefaultBranch, type JadeConfig } from "./config.ts";
+import { redactUrls } from "./redact.ts";
 import { buildOrgRepoUrl, normalizeOrgUrl } from "./repo-url.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
 import { ghRepoPrefix, type GhRunner } from "../adapters/gh.ts";
@@ -59,7 +60,7 @@ export async function publishApp(
     await git.publish(bareRepoPath, url, pushed);
   } catch (error) {
     const hint = opts.url ? "" : `\n  The remote repo was created; retry with: jade publish ${appName} --url ${url}`;
-    throw new Error(`push to ${url} failed: ${error}${hint}`);
+    throw new Error(redactUrls(`push to ${url} failed: ${error}${hint}`));
   }
 
   return { url, pushed, unpushed: local.filter((b) => !pushed.includes(b)) };

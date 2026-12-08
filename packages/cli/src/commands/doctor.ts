@@ -37,7 +37,8 @@ interface FixContext {
 }
 
 /**
- * Put a drifted or detached app back on the branch its workspace expects.
+ * Put a detached app, or a drifted app in `main`, back on the branch its
+ * workspace expects.
  *
  * Refuses when the worktree is dirty (checkout could carry or clash with the
  * changes) and when the target branch is checked out in another worktree —
@@ -74,7 +75,7 @@ async function fixBranch(ctx: FixContext, app: AppReport): Promise<FixOutcome> {
 async function fixMissingWorktree(ctx: FixContext, app: AppReport): Promise<FixOutcome> {
   const branch = app.expectedBranch ?? ctx.workspace.name;
   if (!ctx.addMissing) {
-    return { status: "skipped", detail: `pass --add-missing, or: jade workspace add ${ctx.workspace.name} --apps ${app.name}` };
+    return { status: "skipped", detail: `pass --add-missing, or: jade new ${ctx.workspace.name} --apps ${app.name}` };
   }
   if (ctx.dryRun) return { status: "would-fix", detail: `add worktree on ${branch}` };
   try {
@@ -116,8 +117,9 @@ export async function doctorWorkspace(
 
   const entries: DoctorEntry[] = [];
   for (const item of attention) {
-    // Not publishing yet is a choice, not a fault doctor should keep failing on.
-    if (item.kind === "unpublished") continue;
+    // Not publishing yet, or a branch that's behind the default one, is a
+    // choice or a fact, not a fault doctor should keep failing on.
+    if (item.kind === "unpublished" || item.kind === "behind-default") continue;
     const app = apps.find((a) => a.name === item.app)!;
     let outcome: FixOutcome;
     switch (item.kind) {
@@ -133,6 +135,10 @@ export async function doctorWorkspace(
         break;
       case "git-error":
         outcome = { status: "skipped", detail: "inspect the worktree by hand" };
+        break;
+      case "origin-mismatch":
+        // Which remote is right is the user's call; doctor only points at it.
+        outcome = { status: "skipped", detail: `check the remote by hand: git remote -v in .bare/${item.app}` };
         break;
     }
     entries.push({ workspace: workspaceName, group: workspaceName, app: item.app, kind: item.kind, message: item.message, outcome });
