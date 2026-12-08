@@ -7,6 +7,8 @@ export interface FakeRepo {
   path: string;
   bare?: boolean;
   defaultBranch?: string | null;
+  /** A repo with no commits yet (fresh `git init`) */
+  empty?: boolean;
   /** Branch the main checkout is on (default "main"); ignored for bare repos */
   branch?: string | null;
   /** Linked worktrees; `branch: null` is a detached HEAD */
@@ -101,6 +103,10 @@ export function createMockGitDiscovery(
       calls.push({ method: "defaultBranch", path: repoRoot });
       const repo = repos.find((r) => resolve(r.path) === resolve(repoRoot));
       return repo?.defaultBranch === undefined ? "main" : repo.defaultBranch;
+    },
+    async hasCommits(repoRoot) {
+      calls.push({ method: "hasCommits", path: repoRoot });
+      return !repos.find((r) => resolve(r.path) === resolve(repoRoot))?.empty;
     },
     async canonical(path) {
       calls.push({ method: "canonical", path });

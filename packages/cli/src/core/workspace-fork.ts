@@ -16,6 +16,7 @@ import {
 import { recordWorkspaceApps } from "./workspace-apps.ts";
 import { writeWorkspaceMeta } from "./workspace-meta.ts";
 import { copyHomeEnv } from "./workspace-standalone.ts";
+import { diagnostics, reasonOf, type JadeDiagnostic } from "./diagnostics.ts";
 
 /**
  * `jade fork <name>` (docs/design/journey.md, "The verbs"): a new workspace
@@ -239,7 +240,8 @@ export type ForkResult =
    * The sources are as they were. `undone` is false only when a worktree made
    * before the failure couldn't be removed again.
    */
-  | { ok: false; reason: string; undone: boolean };
+  /** `diagnostics`: the preflight's refusals, when that's where it stopped */
+  | { ok: false; reason: string; undone: boolean; diagnostics?: JadeDiagnostic[] };
 
 /**
  * Carry out a fork plan:
@@ -266,33 +268,42 @@ export async function forkWorkspace(
 ): Promise<ForkResult> {
   // 1. Preflight, all apps before any change.
   const states = new Map<string, CheckoutState>();
-  const problems: string[] = [];
+  const problems: JadeDiagnostic[] = [];
+  const empty: { name: string; path: string }[] = [];
   for (const app of plan.apps) {
     let state: CheckoutState;
     try {
       state = await mover.inspect(app.source);
     } catch (error) {
-      problems.push(`${app.name}: can't read ${app.source} (${message(error)})`);
+      problems.push(diagnostics.JADE_E004({ app: app.name, path: app.source, error: message(error) }));
       continue;
     }
     states.set(app.name, state);
-    if (state.operation) problems.push(`${app.name}: ${state.operation} is in progress in ${app.source}; finish or abort it first`);
+    if (state.head === null) {
+      empty.push({ name: app.name, path: app.source });
+      continue;
+    }
+    if (state.operation) problems.push(diagnostics.JADE_E002({ app: app.name, operation: state.operation, path: app.source }));
     if ((await git.listBranches(app.repo)).includes(plan.name)) {
-      problems.push(`${app.name}: branch '${plan.name}' already exists; pick another name`);
+      problems.push(diagnostics.JADE_E003({ app: app.name, branch: plan.name }));
     }
   }
-  if (problems.length > 0) return { ok: false, reason: problems.join("\n"), undone: true };
+  if (empty.length > 0) problems.push(diagnostics.JADE_E001({ repos: empty }));
+  if (problems.length > 0) {
+    return { ok: false, reason: problems.map(reasonOf).join("\n"), undone: true, diagnostics: problems };
+  }
 
   // 2. Worktrees, rolled back together if any fails.
   await fs.mkdirp(plan.path);
   const made: ForkApp[] = [];
   for (const app of plan.apps) {
     const state = states.get(app.name)!;
+    const from = state.head!; // preflight refused every app without a commit
     try {
-      await git.worktreeAdd(app.repo, app.dest, plan.name, { from: state.head, onConflict: "refuse" });
+      await git.worktreeAdd(app.repo, app.dest, plan.name, { from, onConflict: "refuse" });
       made.push(app);
       const head = (await mover.inspect(app.dest)).head;
-      if (head !== state.head) throw new Error(`the new worktree is at ${head.slice(0, 7)}, not ${state.head.slice(0, 7)}`);
+      if (head !== from) throw new Error(`the new worktree is at ${head?.slice(0, 7) ?? "no commit"}, not ${from.slice(0, 7)}`);
     } catch (error) {
       const undone = await rollBack(plan, made, git, fs);
       return { ok: false, reason: `${app.name}: couldn't make the worktree (${message(error)})`, undone };
@@ -328,7 +339,7 @@ export async function forkWorkspace(
       dest: app.dest,
       branch: plan.name,
       fromBranch: state.branch,
-      head: state.head,
+      head: state.head!,
       work,
       envCopied,
     };

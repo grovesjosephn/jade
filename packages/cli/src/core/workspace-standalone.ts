@@ -5,6 +5,7 @@ import type { GitDiscoveryBackend, ListedWorktree } from "../adapters/git-discov
 import type { Home, PreHubContext, StandaloneWorkspace } from "./context.ts";
 import { isUsableName, placeStandaloneWorkspace, standaloneTargetState } from "./layout.ts";
 import { readStandaloneMeta, writeWorkspaceMeta } from "./workspace-meta.ts";
+import { diagnostics, reasonOf, type JadeDiagnostic } from "./diagnostics.ts";
 
 /**
  * Workspaces before the hub (docs/design/journey.md): `jade new <name>` beside
@@ -74,7 +75,7 @@ export type StandalonePlan =
       /** Selected apps the workspace already has */
       present: string[];
     }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string; diagnostic?: JadeDiagnostic };
 
 /**
  * Everything that can refuse before anything is written: the name and place,
@@ -96,6 +97,12 @@ export async function planStandaloneWorkspace(
       ok: false,
       reason: `${placement.path} already exists and isn't a jade workspace (it has no jade marker). Pick another name.`,
     };
+  }
+
+  const empty = homes.filter((h) => h.empty);
+  if (empty.length > 0) {
+    const diagnostic = diagnostics.JADE_E001({ repos: empty });
+    return { ok: false, reason: reasonOf(diagnostic), diagnostic };
   }
 
   const apps: StandaloneAppPlan[] = [];

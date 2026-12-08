@@ -1,6 +1,6 @@
 import { defineCommand } from "citty";
 import { multiselect, isCancel } from "@clack/prompts";
-import { intro, outro, cancel, log, spinner, canPrompt } from "../adapters/ui.ts";
+import { intro, outro, cancel, fail, log, spinner, canPrompt } from "../adapters/ui.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
@@ -153,6 +153,10 @@ export function makeForkCommand(deps: ForkDeps = {}) {
       const result = await forkWorkspace(plan, git, mover, fs, (app) => s.message(`Forked ${app.name}`));
       if (!result.ok) {
         s.stop(`Nothing forked`);
+        if (result.diagnostics) {
+          fail(result.diagnostics, `Nothing was changed.`);
+          process.exit(1);
+        }
         cancel(
           `${result.reason}\n  ` +
             (result.undone
