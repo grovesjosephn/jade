@@ -8,7 +8,7 @@ Clone each repo once. Work on many branches across many repos at the same time.
 
 ![Bun](https://img.shields.io/badge/runtime-bun-f9f1e1?logo=bun&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/lang-typescript-3178c6?logo=typescript&logoColor=white)
-![Git](https://img.shields.io/badge/git-%E2%89%A52.5-f05032?logo=git&logoColor=white)
+![Git](https://img.shields.io/badge/git-%E2%89%A52.31-f05032?logo=git&logoColor=white)
 ![Version](https://img.shields.io/badge/version-0.4.0-2e8b57)
 
 [Why jade?](#-why-jade) ·
