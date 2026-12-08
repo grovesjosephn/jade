@@ -18,7 +18,7 @@ and command reference once a hub already exists, see [[jade-workspace]].
 ## 1. Prerequisites
 
 - **Bun v1.0+** — https://bun.sh
-- **Git v2.5+** (needed for worktree support)
+- **Git v2.31+** (worktrees, and `git rev-parse --path-format=absolute`)
 
 Check both:
 
@@ -60,8 +60,11 @@ You don't need one to start. Inside any normal clone, `jade new <name>` makes a
 workspace beside it (`~/code/api` gets `~/code/<name>/api`) on a new branch
 from the default branch, and leaves the clone and its uncommitted work alone. In
 a folder of clones, `jade new <name> --apps api,web` makes one workspace with
-both. `jade status`, `jade list`, `jade switch` and `jade workspace remove` work
-there too. Come back to the steps below when you want a hub.
+both. `jade fork <name>` does the same from the branch you're on and moves your
+uncommitted work into the new workspace. `jade status`, `jade list`,
+`jade switch` and `jade workspace remove` work there too; the rest (`add`,
+`exec`, `doctor`, `review`, `open`, …) need a hub. Come back to the steps below
+when you want one.
 
 ## 3. Initialize the hub
 
@@ -149,11 +152,11 @@ cd ~/work/my-hub
 jade workspace remove feat-navigation -d   # -d also deletes the branches
 ```
 
-## 6. Optional: herdr-tui integration
+## 6. Optional: herdr-tui, Rex or tmux
 
-If you use the [herdr-tui](https://herdr.dev) terminal multiplexer, `jade open`
-turns a workspace into its own herdr-tui workspace with one tab per app
-plus a root tab. See the README's "herdr-tui, Rex & tmux" section for the plugin
+`jade open` turns a workspace into its own session with a root tab plus one tab
+per app: a herdr-tui workspace inside [herdr-tui](https://herdr.dev), a Rex
+session inside a Rex terminal, otherwise tmux (`--tmux` forces it). See the README's "herdr-tui, Rex & tmux" section for the plugin
 install steps and keybinding setup — not needed to use jade on its own.
 
 ## 7. Optional: install the agent skill into other projects
@@ -178,6 +181,9 @@ jade skills install --scope user        # install to ~/.claude/skills (and/or ~/
   collided with an existing one, git may have uniquified it. Verify with
   `jade workspace list` rather than assuming the workspace name equals the
   branch name.
+- **Clone or fetch fails on an HTTPS remote** — jade runs git with
+  `GIT_TERMINAL_PROMPT=0`, so it never asks for a password. Set up a
+  credential helper (or `gh auth setup-git`), or use SSH URLs.
 - **Running jade commands from the wrong directory** — jade finds the
   hub by walking up from cwd looking for `.bare/`. If you're
   outside the tree, pass `--hub <path>` explicitly.

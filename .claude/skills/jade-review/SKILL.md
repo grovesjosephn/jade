@@ -43,4 +43,6 @@ If an app's branch was already checked out in another workspace, git can't check
 jade workspace remove JADE-01
 ```
 
+`remove` refuses, touching nothing, while any worktree has uncommitted changes, and keeps the directory if other files are left in it. Show the user what it listed and let them commit, stash or discard; don't pass `-f` for them.
+
 Don't add `-d`: it deletes a branch named after the workspace (`JADE-01`), which a review doesn't create. The local tracking branches the review created stay in each bare repo; delete one with `git -C .bare/<app> branch -d <branch>` if it's no longer wanted.
