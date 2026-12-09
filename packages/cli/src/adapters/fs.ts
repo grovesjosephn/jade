@@ -3,7 +3,9 @@ import {
   copyFile as nodeCopyFile,
   mkdir,
   readFile as nodeReadFile,
+  readdir,
   rm as nodeRm,
+  rmdir,
   writeFile as nodeWriteFile,
 } from "fs/promises";
 import { dirname, resolve } from "path";
@@ -89,4 +91,24 @@ export async function fsListDirectories(path: string): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+/**
+ * Every entry name in a directory (files, directories, dotfiles), sorted.
+ * Returns [] if the path doesn't exist.
+ */
+export async function fsListEntries(path: string): Promise<string[]> {
+  try {
+    return (await readdir(path)).sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+/**
+ * Remove a directory only if it is empty (rmdir). Throws if it holds anything.
+ */
+export async function fsRemoveEmptyDir(path: string): Promise<void> {
+  await rmdir(path);
 }

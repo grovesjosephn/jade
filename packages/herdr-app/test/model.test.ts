@@ -3,15 +3,22 @@ import {
   agentsIn,
   appState,
   arrangeCards,
+  behindCount,
   changes,
   currentWorkspace,
   hasBody,
   inside,
   isExpanded,
+  isUnknownCommand,
+  legacyNewWorkspaceArgs,
   mostUrgent,
+  newWorkspaceArgs,
   orderWorkspaces,
+  originNote,
   problems,
   readHubView,
+  removalWarnings,
+  removeWorkspaceArgs,
   shownApps,
   spaceForWorkspace,
   summary,
@@ -57,6 +64,42 @@ describe("jade herdr-app model", () => {
     expect(appState(app({ present: false })).kind).toBe("missing");
     expect(appState(app({ error: "boom" }))).toEqual({ kind: "error", label: "boom" });
     expect(changes({ staged: 0, unstaged: 3, untracked: 0 })).toBe("~3");
+  });
+
+  test("origin note: behind and ahead, a wrong-looking origin, or nothing", () => {
+    const base = (over) => ({ ref: "origin/main", behind: 0, ahead: 0, related: true, ...over });
+    expect(originNote(app({ base: base({}) }))).toBeNull();
+    expect(originNote(app({ base: base({ ahead: 4 }) }))).toEqual({
+      kind: "base",
+      text: "↑4",
+      label: "4 commits ahead of origin/main, as of the last fetch",
+    });
+    expect(originNote(app({ base: base({ behind: 3, ahead: 1 }) }))).toEqual({
+      kind: "base",
+      text: "↓3 ↑1",
+      label: "3 commits behind and 1 ahead of origin/main, as of the last fetch",
+    });
+    expect(originNote(app({ base: base({ behind: 1 }) }))?.label).toBe("1 commit behind origin/main, as of the last fetch");
+    expect(originNote(app({ base: base({ behind: 9, related: false }) }))).toMatchObject({ kind: "origin", text: "origin?" });
+    // A published app whose origin lacks the default branch has no base to compare.
+    expect(originNote(app({ base: null, published: true, defaultBranch: "main" }))).toMatchObject({ kind: "origin" });
+    expect(originNote(app({ base: null, published: false, defaultBranch: "main" }))).toBeNull();
+    // Output from a jade without these fields, a missing app and a broken one say nothing.
+    expect(originNote(app())).toBeNull();
+    expect(originNote(app({ present: false, base: base({ behind: 2 }) }))).toBeNull();
+    expect(originNote(app({ error: "boom", base: base({ behind: 2 }) }))).toBeNull();
+  });
+
+  test("behind count: apps behind their default branch, not origin problems", () => {
+    const report = {
+      apps: [
+        app({ base: { ref: "origin/main", behind: 2, ahead: 0, related: true } }),
+        app({ name: "cms", base: { ref: "origin/main", behind: 0, ahead: 3, related: true } }),
+        app({ name: "web", base: { ref: "origin/main", behind: 5, ahead: 0, related: false } }),
+        app({ name: "ui" }),
+      ],
+    };
+    expect(behindCount(report)).toBe(1);
   });
 
   test("agent status: the most urgent wins", () => {
@@ -105,7 +148,33 @@ describe("jade herdr-app model", () => {
     expect(summary([main, feat])).toEqual({ apps: 2, workspaces: 2, dirty: 1, needs: 1 });
   });
 
-  test("workspace names jade workspace add accepts", () => {
+  test("a branch behind the default branch isn't a problem, a mismatched origin is", () => {
+    const report = {
+      apps: [app()],
+      attention: [
+        { app: "api", kind: "behind-default" },
+        { app: "web", kind: "origin-mismatch" },
+      ],
+    };
+    expect(problems(report).map((a) => a.kind)).toEqual(["origin-mismatch"]);
+  });
+
+  test("removal warnings: uncommitted changes, running agents, an open space", () => {
+    const report = {
+      apps: [
+        app({ tree: { staged: 1, unstaged: 0, untracked: 0, clean: false } }),
+        app({ name: "web", tree: { staged: 0, unstaged: 0, untracked: 2, clean: false } }),
+        app({ name: "ui" }),
+        app({ name: "gone", present: false, tree: { staged: 1, unstaged: 0, untracked: 0, clean: false } }),
+      ],
+    };
+    expect(removalWarnings(report, 2)).toEqual(["Uncommitted changes in api, web will be lost.", "2 agents are running in it."]);
+    expect(removalWarnings(report, 1)[1]).toBe("1 agent is running in it.");
+    expect(removalWarnings({ apps: [app({ name: "ui" })] })).toEqual([]);
+    expect(removalWarnings({ apps: [app({ name: "ui" })] }, 0, true)).toEqual(["Its open space closes too, ending its terminals."]);
+  });
+
+  test("workspace names jade new accepts", () => {
     for (const ok of ["feat-auth", "JADE-42", "v1.2_fix"]) expect(validWorkspaceName(ok)).toBe(true);
     for (const bad of ["main", "-x", "a/b", "a..b", "", "with space"]) expect(validWorkspaceName(bad)).toBe(false);
   });
@@ -186,5 +255,27 @@ describe("jade herdr-app model", () => {
       expect(hasBody(report("main", { attention: [{ app: "api", kind: "branch-drift", message: "x", fix: "y" }] }))).toBe(true);
       expect(hasBody(report("auth"))).toBe(true);
     });
+  });
+});
+
+describe("deleting a workspace", () => {
+  test("passes --force, since the panel has already confirmed losing uncommitted changes", () => {
+    expect(removeWorkspaceArgs("feat")).toEqual(["workspace", "remove", "feat", "--force"]);
+  });
+});
+
+describe("creating a workspace with an older jade", () => {
+  test("jade new first, workspace add as the spelling for a jade without it", () => {
+    expect(newWorkspaceArgs("feat")).toEqual(["new", "feat", "--all"]);
+    expect(legacyNewWorkspaceArgs("feat")).toEqual(["workspace", "add", "feat", "--all"]);
+  });
+
+  test("an unknown command is the cue to fall back; other failures are not", () => {
+    const unknown = { ok: false, out: "USAGE jade init", err: "Unknown command \u001b[36mnew\u001b[39m" };
+    expect(isUnknownCommand(unknown)).toBe(true);
+    expect(isUnknownCommand({ ok: false, out: "", err: "Unknown command `new`" })).toBe(true);
+    expect(isUnknownCommand({ ok: false, out: "", err: "error No apps selected" })).toBe(false);
+    expect(isUnknownCommand({ ok: true, out: "Unknown command in a log line", err: "" })).toBe(false);
+    expect(isUnknownCommand(null)).toBe(false);
   });
 });

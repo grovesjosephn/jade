@@ -46,16 +46,23 @@ const defaultExecRunner: ExecRunner = async (argv, { cwd, env, capture }) => {
 };
 
 /**
- * Split argv at the first `--`. Everything after it is the command; a single
- * argument containing whitespace is treated as a shell string (`"a && b"`).
+ * Split argv at the first `--`: everything after it is the command. With
+ * `shell`, the command must be one string and runs as `sh -c <string>`; that
+ * is the only way jade ever starts a shell, and only when asked.
+ * Returns null when there is no command, or `shell` has not exactly one string.
  */
-export function parseExecCommand(rawArgs: string[]): string[] | null {
+export function parseExecCommand(rawArgs: string[], shell = false): string[] | null {
   const sep = rawArgs.indexOf("--");
   if (sep === -1) return null;
   const command = rawArgs.slice(sep + 1);
   if (command.length === 0) return null;
-  if (command.length === 1 && /\s/.test(command[0]!)) return ["sh", "-c", command[0]!];
+  if (shell) return command.length === 1 ? ["sh", "-c", command[0]!] : null;
   return command;
+}
+
+/** One argument with whitespace is almost certainly a shell string, which now needs --shell. */
+function looksLikeShellString(command: string[]): boolean {
+  return command.length === 1 && /\s/.test(command[0]!);
 }
 
 export function makeExecCommand(
@@ -66,7 +73,7 @@ export function makeExecCommand(
     meta: {
       name: "exec",
       description:
-        "Run a command in every app of a workspace: jade exec [-g workspace] [--apps a,b] [--parallel] -- <command...>",
+        "Run a command in every app of a workspace: jade exec [-g workspace] [--apps a,b] [--parallel] [--shell] -- <command...>",
     },
     args: {
       group: {
@@ -84,12 +91,29 @@ export function makeExecCommand(
         description: "Run in all apps at once; each app's output is printed when it finishes",
         default: false,
       },
+      shell: {
+        type: "boolean",
+        description: "Run the command through sh -c; it must be one quoted string ('a && b'). Without this, the command is run directly, with no shell.",
+        default: false,
+      },
       ...hubArgs,
     },
     async run({ args, rawArgs }) {
-      const command = parseExecCommand(rawArgs ?? []);
+      const useShell = Boolean(args.shell);
+      const command = parseExecCommand(rawArgs ?? [], useShell);
       if (!command) {
-        cancel(`Usage: jade exec [-g workspace] [--apps a,b] [--parallel] -- <command...>`);
+        cancel(
+          useShell
+            ? `--shell takes one quoted command: jade exec --shell -- 'a && b'`
+            : `Usage: jade exec [-g workspace] [--apps a,b] [--parallel] [--shell] -- <command...>`
+        );
+        process.exit(1);
+      }
+      if (!useShell && looksLikeShellString(rawArgs!.slice(rawArgs!.indexOf("--") + 1))) {
+        cancel(
+          `'${command[0]}' is one argument with spaces, so it would be run as a program name. ` +
+            `Pass the words separately (jade exec -- git status) or use --shell for a shell command (jade exec --shell -- '${command[0]}').`
+        );
         process.exit(1);
       }
 

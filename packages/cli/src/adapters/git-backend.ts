@@ -18,13 +18,26 @@ export interface WorktreeStatus {
 export interface WorktreeAddOptions {
   /** Start point for a branch that doesn't exist yet locally or on origin */
   from?: string;
+  /**
+   * When the branch can't be used as-is (checked out in another worktree, or a
+   * name clash like test vs test/x): "suffix" (the default) creates
+   * `<branch>-<hash>` instead and returns that name; "refuse" throws.
+   */
+  onConflict?: "suffix" | "refuse";
 }
 
+export interface WorktreeRemoveOptions {
+  /** Remove the worktree even if it has uncommitted changes (`git worktree remove --force`) */
+  force?: boolean;
+}
+
+import type { BaseComparison } from "./git.ts";
 import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git-import.ts";
 
 export interface GitBackend {
   cloneBare(url: string, destPath: string): Promise<void>;
-  getDefaultBranch(bareRepoPath: string): Promise<string>;
+  /** The default branch: HEAD in a bare repo; origin/HEAD, main or master in an ordinary clone */
+  getDefaultBranch(repoPath: string): Promise<string>;
   worktreeAdd(
     bareRepoPath: string,
     worktreePath: string,
@@ -36,7 +49,8 @@ export interface GitBackend {
   /** Fast-forward the worktree's branch to origin/<branch> if it's strictly behind */
   fastForwardToOrigin(cwd: string, branch: string): Promise<"updated" | "up-to-date" | "diverged" | "no-upstream">;
   worktreeList(bareRepoPath: string): Promise<WorktreeInfo[]>;
-  worktreeRemove(bareRepoPath: string, worktreePath: string): Promise<void>;
+  /** Remove a worktree; refuses one with uncommitted changes unless `force` */
+  worktreeRemove(bareRepoPath: string, worktreePath: string, options?: WorktreeRemoveOptions): Promise<void>;
   checkout(cwd: string, branch: string, create?: boolean): Promise<void>;
   currentBranch(cwd: string): Promise<string>;
   status(cwd: string): Promise<WorktreeStatus>;
@@ -51,6 +65,10 @@ export interface GitBackend {
   initRepo(bareRepoPath: string, worktreePath: string, branch: string): Promise<void>;
   /** Whether the repo has an `origin` remote (false for apps never published) */
   hasOrigin(bareRepoPath: string): Promise<boolean>;
+  /** The URL `origin` points at; null when there's no origin remote */
+  originUrl(bareRepoPath: string): Promise<string | null>;
+  /** HEAD of the worktree at `cwd` against `baseBranch`, from the last fetch; null when there's nothing to compare */
+  compareToBase(cwd: string, baseBranch: string): Promise<BaseComparison | null>;
   /** Local branches with commits no remote-tracking branch contains */
   unpushedBranches(bareRepoPath: string): Promise<string[]>;
   /** Add `origin` at `url`, push `branches` with upstream, fetch */
@@ -86,6 +104,8 @@ import {
   gitFastForwardToOrigin,
   gitInitRepo,
   gitHasOrigin,
+  gitCompareToBase,
+  gitOriginUrl,
   gitUnpushedBranches,
   gitPublish,
 } from "./git.ts";
@@ -114,6 +134,8 @@ export const realGitBackend: GitBackend = {
   fastForwardToOrigin: gitFastForwardToOrigin,
   initRepo: gitInitRepo,
   hasOrigin: gitHasOrigin,
+  compareToBase: gitCompareToBase,
+  originUrl: gitOriginUrl,
   unpushedBranches: gitUnpushedBranches,
   publish: gitPublish,
   inspectImportSource: gitInspectImportSource,

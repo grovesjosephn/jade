@@ -1,12 +1,16 @@
 import { defineCommand } from "citty";
 import { resolve } from "path";
 import { intro, outro, cancel, log, spinner } from "../adapters/ui.ts";
-import { getBarePath, listWorktreeDirs, listBareRepos } from "../core/layout.ts";
+import { getBarePath, getCurrentWorkspace, listWorktreeDirs, listBareRepos } from "../core/layout.ts";
 import { removeAppFromConfig } from "../core/config.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
 import { hubArgs, resolveHub } from "../core/hub.ts";
+
+export const REMOVE_APP_CHANGING =
+  "warn jade remove <app> removes the app from the whole hub today. At 1.0, run inside a workspace, " +
+  "it will remove the app from that workspace only; removing it from the hub will need --hub or the hub root.\n";
 
 /**
  * What would be lost by deleting an app's bare repo and worktrees: no remote
@@ -66,6 +70,11 @@ export function makeRemoveCommand(
         process.exit(1);
       }
 
+      // Phase 1 of the verb rename: behaviour is unchanged, but say what changes. Stderr, so stdout stays clean.
+      // Naming the hub explicitly already means what it will mean at 1.0.
+      const current = getCurrentWorkspace(hub, process.cwd());
+      if (current && current !== "main" && !args.hub && !args.workspace) process.stderr.write(REMOVE_APP_CHANGING);
+
       const appName = args.name as string;
       const barePath = getBarePath(hub);
       const bareRepoPath = resolve(barePath, appName);
@@ -100,7 +109,8 @@ export function makeRemoveCommand(
         const worktrees = await git.worktreeList(bareRepoPath);
         for (const wt of worktrees) {
           try {
-            await git.worktreeRemove(bareRepoPath, wt.path);
+            // Already checked above (or overridden with --force): remove it whatever its state.
+            await git.worktreeRemove(bareRepoPath, wt.path, { force: true });
             s.message(`Cleaned up ${wt.path}`);
           } catch (error) {
             log.warn(`Could not clean up ${wt.path}: ${error}`);

@@ -1,6 +1,7 @@
 import { defineCommand } from "citty";
 import { intro, outro, cancel, log, spinner } from "../adapters/ui.ts";
-import { listBareRepos } from "../core/layout.ts";
+import { isSafeGitOperand, listBareRepos } from "../core/layout.ts";
+import { redactUrls } from "../core/redact.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
@@ -49,6 +50,12 @@ export function makePublishCommand(
         process.exit(1);
       }
 
+      const publishUrl = args.url as string | undefined;
+      if (publishUrl !== undefined && !isSafeGitOperand(publishUrl)) {
+        cancel(`'${publishUrl}' isn't a usable --url`);
+        process.exit(1);
+      }
+
       const appName = args.name as string;
       if (!(await listBareRepos(hub, fs)).includes(appName)) {
         cancel(`App '${appName}' not found in .bare/`);
@@ -64,7 +71,7 @@ export function makePublishCommand(
           visibility: args.public ? "public" : "private",
           allBranches: args.allBranches as boolean,
         });
-        s.stop(`Pushed ${result.pushed.join(", ")} to ${result.url}`);
+        s.stop(`Pushed ${result.pushed.join(", ")} to ${redactUrls(result.url)}`);
         if (result.unpushed.length > 0) {
           log.info(
             `Not pushed: ${result.unpushed.join(", ")}. Push each when ready with ` +

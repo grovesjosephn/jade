@@ -139,4 +139,45 @@ describe("createMockFileSystemBackend", () => {
       { method: "pathExists", args: ["/a"] },
     ]);
   });
+
+  describe("listEntries and removeEmptyDir", () => {
+    let tempDir: Awaited<ReturnType<typeof createTempDir>> | undefined;
+    afterEach(async () => {
+      if (tempDir) await tempDir.cleanup();
+      tempDir = undefined;
+    });
+
+    test("listEntries unions virtual and real entries, dotfiles included, minus removed ones", async () => {
+      tempDir = await createTempDir();
+      const { fs } = createMockFileSystemBackend();
+      await fs.writeFile(join(tempDir.path, ".meta.json"), "{}");
+      await mkdir(join(tempDir.path, "real"));
+      await nodeWriteFile(join(tempDir.path, "gone.txt"), "x");
+      await fs.remove(join(tempDir.path, "gone.txt"));
+      expect(await fs.listEntries(tempDir.path)).toEqual([".meta.json", "real"]);
+    });
+
+    test("removeEmptyDir refuses a directory with a virtual or real entry", async () => {
+      tempDir = await createTempDir();
+      const { fs } = createMockFileSystemBackend();
+      const dir = join(tempDir.path, "ws");
+      await fs.writeFile(join(dir, ".meta.json"), "{}");
+      await expect(fs.removeEmptyDir(dir)).rejects.toThrow(/ENOTEMPTY/);
+
+      await fs.remove(join(dir, ".meta.json"));
+      await mkdir(join(dir, "app"), { recursive: true });
+      await expect(fs.removeEmptyDir(dir)).rejects.toThrow(/ENOTEMPTY/);
+      expect(await fs.pathExists(dir)).toBe(true);
+    });
+
+    test("removeEmptyDir removes an empty directory, virtual or real", async () => {
+      tempDir = await createTempDir();
+      const { fs } = createMockFileSystemBackend();
+      const dir = join(tempDir.path, "ws");
+      await mkdir(dir);
+      await fs.mkdirp(dir);
+      await fs.removeEmptyDir(dir);
+      expect(await fs.pathExists(dir)).toBe(false);
+    });
+  });
 });

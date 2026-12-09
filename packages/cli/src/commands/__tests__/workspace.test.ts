@@ -1,6 +1,7 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
-import { makeWorkspaceAddCommand, resolveAppsList, type SelectAppsFn } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand, type SelectAppsFn } from "../workspace/new.ts";
+import { resolveAppsList } from "../../core/workspace-apps.ts";
 import { makeWorkspaceListCommand } from "../workspace/list.ts";
 import { makeWorkspaceRemoveCommand } from "../workspace/remove.ts";
 import { makeWorkspaceUpdateCommand } from "../workspace/update.ts";
@@ -27,7 +28,7 @@ const selectOnly = (appName: string): SelectAppsFn => async (_apps) => [appName]
 /** Stub that simulates the user cancelling the prompt. */
 const selectNone: SelectAppsFn = async (_apps) => Symbol("cancel");
 
-describe("workspace add command", () => {
+describe("workspace new command", () => {
   let tempDir: Awaited<ReturnType<typeof createTempDir>>;
 
   afterEach(async () => {
@@ -44,7 +45,7 @@ describe("workspace add command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/app", name: "app", hub: hubPath },
@@ -68,7 +69,7 @@ describe("workspace add command", () => {
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
     // selectNone would exit if called — proves -a never invokes the prompt
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectNone, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectNone, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/app", name: "app", hub: hubPath },
@@ -91,7 +92,7 @@ describe("workspace add command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectOnly("alpha"), fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectOnly("alpha"), fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/alpha", name: "alpha", hub: hubPath },
@@ -128,7 +129,7 @@ describe("workspace add command", () => {
     } as any);
 
     // First run: create the workspace with only alpha
-    const workspaceAddFirst = makeWorkspaceAddCommand(git, selectOnly("alpha"), fs);
+    const workspaceAddFirst = makeWorkspaceNewCommand(git, selectOnly("alpha"), fs);
     await workspaceAddFirst.run!({
       args: { name: "feat-inc", hub: hubPath },
     } as any);
@@ -138,11 +139,11 @@ describe("workspace add command", () => {
 
     // Second run: directory exists — should offer only beta and add it.
     // This is the case that most directly depends on the filesystem fake's
-    // real-disk fallback: workspace/add.ts's own `fs.pathExists` check on the
+    // real-disk fallback: workspace/new.ts's own `fs.pathExists` check on the
     // workspace directory (created virtually, above) must agree with what the
     // *git* fake (a separate mock, doing real mkdir under the hood) did to
     // the alpha worktree in the first run.
-    const workspaceAddSecond = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddSecond = makeWorkspaceNewCommand(git, selectAll, fs);
     await workspaceAddSecond.run!({
       args: { name: "feat-inc", hub: hubPath },
     } as any);
@@ -160,7 +161,7 @@ describe("workspace add command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/app", name: "app", hub: hubPath },
@@ -188,7 +189,7 @@ describe("workspace add command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectNone, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectNone, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/app", name: "app", hub: hubPath },
@@ -215,7 +216,7 @@ describe("workspace add command", () => {
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
     // selectNone would exit if called — proves --apps never invokes the prompt
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectNone, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectNone, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/alpha", name: "alpha", hub: hubPath },
@@ -242,7 +243,7 @@ describe("workspace add command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectNone, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectNone, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/alpha", name: "alpha", hub: hubPath },
@@ -267,7 +268,7 @@ describe("workspace add command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/alpha", name: "alpha", hub: hubPath },
@@ -377,7 +378,7 @@ describe("workspace remove command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
     const workspaceRemoveCmd = makeWorkspaceRemoveCommand(git, fs);
 
     await addCmd.run!({
@@ -409,7 +410,7 @@ describe("workspace remove command", () => {
           args: { repoNameOrUrl: `https://github.com/org/${app}`, name: app, hub: hubPath },
         } as any);
       }
-      await makeWorkspaceAddCommand(git, selectAll, fs).run!({
+      await makeWorkspaceNewCommand(git, selectAll, fs).run!({
         args: { name: "feat-x", apps: inWorkspace.join(","), hub: hubPath },
       } as any);
       return { hubPath, git, fs, calls };
@@ -451,6 +452,171 @@ describe("workspace remove command", () => {
     });
   });
 
+  describe("safety", () => {
+    /** Hub with apps a, b and c, and workspace feat-x holding the given apps (all by default) */
+    const setup = async (inWorkspace = ["a", "b", "c"]) => {
+      tempDir = await createTempDir();
+      const hubPath = join(tempDir.path, "ws");
+      const { fs } = createMockFileSystemBackend();
+      const { config } = createMockConfigBackend();
+      await makeInitCommand(fs, config).run!({ args: { path: hubPath } } as any);
+      const mock = createMockGitBackend();
+      for (const app of ["a", "b", "c"]) {
+        await makeAddCommand(mock.git, fs, config).run!({
+          args: { repoNameOrUrl: `https://github.com/org/${app}`, name: app, hub: hubPath },
+        } as any);
+      }
+      await makeWorkspaceNewCommand(mock.git, selectAll, fs).run!({
+        args: { name: "feat-x", apps: inWorkspace.join(","), hub: hubPath },
+      } as any);
+      const workspacePath = join(hubPath, "workspace", "feat-x");
+      const appPath = (app: string) => join(workspacePath, app);
+      const bare = (app: string) => join(hubPath, ".bare", app);
+      return { hubPath, fs, mock, workspacePath, appPath, bare };
+    };
+
+    /**
+     * Run `workspace remove feat-x`, returning stdout and stderr (where the
+     * refusal goes). `exits`: expect it to exit 1.
+     */
+    const run = async (git: any, fs: any, args: Record<string, unknown>, exits = false) => {
+      const errors: string[] = [];
+      const origError = console.error;
+      console.error = (...a: unknown[]) => errors.push(a.map(String).join(" "));
+      let out: string[] = [];
+      try {
+        const go = async () => {
+          out = await withCapturedConsole(() =>
+            makeWorkspaceRemoveCommand(git, fs).run!({ args: { name: "feat-x", ...args } } as any)
+          );
+        };
+        if (exits) await expectsExit(go);
+        else await go();
+      } finally {
+        console.error = origError;
+      }
+      return { out: out.join("\n"), err: errors.join("\n") };
+    };
+
+    const removeCalls = (calls: { method: string; args: unknown[] }[]) =>
+      calls.filter((c) => c.method === "worktreeRemove");
+
+    test("refuses when any worktree has uncommitted changes, lists them, and removes nothing", async () => {
+      const { hubPath, fs, mock, workspacePath, appPath, bare } = await setup();
+      mock.getState(bare("b"))!.statuses.set(appPath("b"), { staged: 1, unstaged: 0, untracked: 2 });
+      mock.getState(bare("c"))!.statuses.set(appPath("c"), { staged: 0, unstaged: 3, untracked: 0 });
+
+      const { err } = await run(mock.git, fs, { hub: hubPath }, true);
+
+      expect(err).toContain("uncommitted changes would be lost");
+      expect(err).toContain("b: 1 staged, 2 untracked");
+      expect(err).toContain("c: 3 unstaged");
+      expect(err).not.toContain("a:");
+      expect(err).toContain("--force");
+      expect(removeCalls(mock.calls)).toHaveLength(0);
+      for (const app of ["a", "b", "c"]) expect(await fs.pathExists(appPath(app))).toBe(true);
+      expect(await fs.pathExists(workspacePath)).toBe(true);
+    });
+
+    test("--force removes dirty worktrees, passing force to git", async () => {
+      const { hubPath, fs, mock, workspacePath, appPath, bare } = await setup();
+      mock.getState(bare("b"))!.statuses.set(appPath("b"), { staged: 0, unstaged: 1, untracked: 0 });
+
+      await run(mock.git, fs, { hub: hubPath, force: true });
+
+      const calls = removeCalls(mock.calls);
+      expect(calls).toHaveLength(3);
+      expect(calls.every((c) => (c.args[2] as { force?: boolean }).force === true)).toBe(true);
+      expect(await fs.pathExists(workspacePath)).toBe(false);
+    });
+
+    test("without --force, git is asked to remove each worktree unforced", async () => {
+      const { hubPath, fs, mock } = await setup();
+      await run(mock.git, fs, { hub: hubPath });
+
+      const calls = removeCalls(mock.calls);
+      expect(calls).toHaveLength(3);
+      expect(calls.every((c) => (c.args[2] as { force?: boolean }).force === false)).toBe(true);
+    });
+
+    test("stops at the first worktree git won't remove, keeping the rest, the directory and the branches", async () => {
+      const { hubPath, fs, mock, workspacePath, appPath } = await setup();
+      const failing = {
+        ...mock.git,
+        worktreeRemove: async (barePath: string, worktreePath: string, options?: { force?: boolean }) => {
+          if (worktreePath === appPath("b")) throw new Error("worktree is locked");
+          return mock.git.worktreeRemove(barePath, worktreePath, options);
+        },
+      };
+
+      const { err } = await run(failing, fs, { hub: hubPath, deleteBranches: true }, true);
+
+      expect(err).toContain("Could not remove the b worktree: worktree is locked");
+      expect(err).toContain("Already removed: a");
+      expect(await fs.pathExists(appPath("a"))).toBe(false);
+      expect(await fs.pathExists(appPath("b"))).toBe(true);
+      expect(await fs.pathExists(appPath("c"))).toBe(true);
+      expect(await fs.pathExists(workspacePath)).toBe(true);
+      // c was never attempted, and no branch was touched
+      expect(removeCalls(mock.calls).map((c) => c.args[1])).toEqual([appPath("a")]);
+      expect(mock.calls.filter((c) => c.method === "deleteBranch")).toHaveLength(0);
+    });
+
+    test("deletes jade's metadata file, then the directory once it's empty", async () => {
+      const { hubPath, fs, mock, workspacePath } = await setup(["a"]);
+      // A subset workspace records which apps it holds
+      expect(await readWorkspaceMeta(workspacePath, fs)).not.toBeNull();
+
+      await run(mock.git, fs, { hub: hubPath });
+
+      expect(await readWorkspaceMeta(workspacePath, fs)).toBeNull();
+      expect(await fs.pathExists(workspacePath)).toBe(false);
+    });
+
+    test("keeps the directory, and says what's in it, when other files remain", async () => {
+      const { hubPath, fs, mock, workspacePath } = await setup(["a"]);
+      await Bun.write(join(workspacePath, "notes.txt"), "mine\n");
+
+      const { out } = await run(mock.git, fs, { hub: hubPath });
+
+      expect(out).toContain("Kept workspace/feat-x/: it still holds notes.txt");
+      expect(await fs.pathExists(join(workspacePath, "notes.txt"))).toBe(true);
+      expect(await fs.pathExists(join(workspacePath, "a"))).toBe(false);
+      expect(await readWorkspaceMeta(workspacePath, fs)).toBeNull();
+    });
+
+    test("a dotfile left at the workspace root also keeps the directory", async () => {
+      const { hubPath, fs, mock, workspacePath } = await setup(["a"]);
+      await Bun.write(join(workspacePath, ".notes"), "x");
+
+      const { out } = await run(mock.git, fs, { hub: hubPath });
+
+      expect(out).toContain("it still holds .notes");
+      expect(await fs.pathExists(join(workspacePath, ".notes"))).toBe(true);
+    });
+
+    test("Finder's .DS_Store is junk: deleted like jade's own file, so the directory goes", async () => {
+      const { hubPath, fs, mock, workspacePath } = await setup(["a"]);
+      await Bun.write(join(workspacePath, ".DS_Store"), "x");
+
+      await run(mock.git, fs, { hub: hubPath });
+
+      expect(await fs.pathExists(workspacePath)).toBe(false);
+    });
+
+    test(".DS_Store beside a file of the user's goes, and only the user's file is reported", async () => {
+      const { hubPath, fs, mock, workspacePath } = await setup(["a"]);
+      await Bun.write(join(workspacePath, ".DS_Store"), "x");
+      await Bun.write(join(workspacePath, "notes.txt"), "mine\n");
+
+      const { out } = await run(mock.git, fs, { hub: hubPath });
+
+      expect(out).toContain("it still holds notes.txt");
+      expect(out).not.toContain(".DS_Store");
+      expect(await fs.pathExists(join(workspacePath, ".DS_Store"))).toBe(false);
+    });
+  });
+
   test("prevents removal of main", async () => {
     tempDir = await createTempDir();
     const hubPath = join(tempDir.path, "ws");
@@ -485,7 +651,7 @@ describe("workspace update command", () => {
 
     const { git, calls } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/app", name: "app", hub: hubPath },
@@ -542,7 +708,7 @@ describe("workspace update command", () => {
 
     const { git } = createMockGitBackend();
     const addCmd = makeAddCommand(git, fs, config);
-    const workspaceAddCmd = makeWorkspaceAddCommand(git, selectAll, fs);
+    const workspaceAddCmd = makeWorkspaceNewCommand(git, selectAll, fs);
 
     await addCmd.run!({
       args: { repoNameOrUrl: "https://github.com/org/alpha", name: "alpha", hub: hubPath },
@@ -592,7 +758,7 @@ describe("workspace update command", () => {
   });
 });
 
-describe("workspace add --from", () => {
+describe("workspace new --from", () => {
   let fx: Awaited<ReturnType<typeof createHubFixture>>;
 
   afterEach(async () => {
@@ -604,7 +770,7 @@ describe("workspace add --from", () => {
     fx.mock.getState(fx.barePath("api"))!.branches.add("develop");
     fx.mock.getState(fx.barePath("web"))!.remoteBranches.add("develop");
 
-    await makeWorkspaceAddCommand(fx.mock.git).run!({
+    await makeWorkspaceNewCommand(fx.mock.git).run!({
       args: { name: "feat", all: true, from: "develop", hub: fx.root },
     } as any);
 
@@ -616,7 +782,7 @@ describe("workspace add --from", () => {
     fx = await createHubFixture(["api"]);
 
     await expectsExit(() =>
-      makeWorkspaceAddCommand(fx.mock.git).run!({
+      makeWorkspaceNewCommand(fx.mock.git).run!({
         args: { name: "feat", all: true, from: "nope", hub: fx.root },
       } as any)
     );
@@ -624,7 +790,7 @@ describe("workspace add --from", () => {
   });
 });
 
-describe("workspace add records which apps belong in the workspace", () => {
+describe("workspace new records which apps belong in the workspace", () => {
   let fx: Awaited<ReturnType<typeof createHubFixture>>;
 
   afterEach(async () => {
@@ -633,7 +799,7 @@ describe("workspace add records which apps belong in the workspace", () => {
 
   const workspacePath = (name: string) => join(fx.root, "workspace", name);
   const add = (args: Record<string, unknown>, select: SelectAppsFn = selectNone) =>
-    makeWorkspaceAddCommand(fx.mock.git, select).run!({ args: { hub: fx.root, ...args } } as any);
+    makeWorkspaceNewCommand(fx.mock.git, select).run!({ args: { hub: fx.root, ...args } } as any);
 
   test("--apps with some of the apps writes subset metadata listing them", async () => {
     fx = await createHubFixture(["api", "web", "docs"]);
@@ -695,7 +861,7 @@ describe("workspace remove --apps", () => {
 
   const workspacePath = (name: string) => join(fx.root, "workspace", name);
   const add = (args: Record<string, unknown>) =>
-    makeWorkspaceAddCommand(fx.mock.git, selectNone).run!({ args: { hub: fx.root, ...args } } as any);
+    makeWorkspaceNewCommand(fx.mock.git, selectNone).run!({ args: { hub: fx.root, ...args } } as any);
   const remove = (args: Record<string, unknown>) =>
     makeWorkspaceRemoveCommand(fx.mock.git).run!({ args: { hub: fx.root, name: "feat", ...args } } as any);
   const exists = (path: string) => realFileSystemBackend.pathExists(path);

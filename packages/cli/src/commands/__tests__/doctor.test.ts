@@ -2,7 +2,7 @@ import { describe, test, expect, afterEach } from "bun:test";
 import { writeFile, mkdir, rm } from "fs/promises";
 import { join } from "path";
 import { doctorWorkspace, makeDoctorCommand } from "../doctor.ts";
-import { makeWorkspaceAddCommand } from "../workspace/add.ts";
+import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import { expectsExit, withCapturedConsole } from "../../test/helpers.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
@@ -22,7 +22,7 @@ describe("doctor", () => {
    * `--apps` alone would record a subset that expects the others absent.
    */
   async function addWorkspace(name: string, apps: string) {
-    await makeWorkspaceAddCommand(fx.mock.git).run!({ args: { name, apps, hub: fx.root } } as any);
+    await makeWorkspaceNewCommand(fx.mock.git).run!({ args: { name, apps, hub: fx.root } } as any);
     await rm(join(fx.root, "workspace", name, ".jade-group.json"), { force: true });
   }
 
@@ -33,7 +33,17 @@ describe("doctor", () => {
       ...opts,
     });
 
-  test("puts a drifted main app back on its default branch", async () => {
+  test("leaves a workspace's apps on whatever branch they've moved to", async () => {
+    fx = await createHubFixture(["api"]);
+    await addWorkspace("feat", "api");
+    const state = fx.mock.getState(fx.barePath("api"))!;
+    state.worktrees.set(fx.appPath("feat", "api"), "feat-renamed");
+
+    expect(await run("feat")).toEqual([]);
+    expect(state.worktrees.get(fx.appPath("feat", "api"))).toBe("feat-renamed");
+  });
+
+  test("puts a drifted app in main back on its default branch", async () => {
     fx = await createHubFixture(["api"]);
     const state = fx.mock.getState(fx.barePath("api"))!;
     state.worktrees.set(fx.appPath("main", "api"), "side");
@@ -44,6 +54,37 @@ describe("doctor", () => {
       expect.objectContaining({ app: "api", kind: "branch-drift", outcome: { status: "fixed", detail: "checked out main" } }),
     ]);
     expect(state.worktrees.get(fx.appPath("main", "api"))).toBe("main");
+  });
+
+  test("a branch behind the default branch isn't something doctor reports", async () => {
+    fx = await createHubFixture(["api"]);
+    await addWorkspace("feat", "api");
+    fx.mock.getState(fx.barePath("api"))!.baseComparisons.set(fx.appPath("feat", "api"), {
+      ref: "origin/main",
+      behind: 7,
+      ahead: 0,
+      related: true,
+    });
+    expect(await run("feat")).toEqual([]);
+  });
+
+  test("reports an origin that doesn't match the branch's history, without touching it", async () => {
+    fx = await createHubFixture(["api"]);
+    await addWorkspace("feat", "api");
+    fx.mock.getState(fx.barePath("api"))!.baseComparisons.set(fx.appPath("feat", "api"), {
+      ref: "origin/main",
+      behind: 12,
+      ahead: 3,
+      related: false,
+    });
+    const entries = await run("feat");
+    expect(entries).toEqual([
+      expect.objectContaining({
+        app: "api",
+        kind: "origin-mismatch",
+        outcome: { status: "skipped", detail: expect.stringContaining("git remote -v in .bare/api") },
+      }),
+    ]);
   });
 
   test("dry run reports without checking out", async () => {
@@ -84,12 +125,17 @@ describe("doctor", () => {
     );
   });
 
-  test("leaves a feature workspace app on a branch cut from its workspace alone", async () => {
+  test("puts a detached app back on the workspace branch", async () => {
     fx = await createHubFixture(["api"]);
     await addWorkspace("feat", "api");
-    fx.mock.getState(fx.barePath("api"))!.worktrees.set(fx.appPath("feat", "api"), "feat-follow-up");
+    const state = fx.mock.getState(fx.barePath("api"))!;
+    state.worktrees.set(fx.appPath("feat", "api"), "HEAD");
 
-    expect(await run("feat")).toEqual([]);
+    const entries = await run("feat");
+
+    expect(entries).toEqual([
+      expect.objectContaining({ app: "api", kind: "detached-head", outcome: { status: "fixed", detail: "checked out feat" } }),
+    ]);
   });
 
   test("copies a missing .env", async () => {

@@ -3,32 +3,47 @@ import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-ba
 
 /**
  * Optional metadata a workspace carries about what it is *supposed* to
- * look like, stored inside the workspace directory so `jade workspace remove`
- * deletes it along with the workspace.
+ * look like, stored inside the workspace directory; `jade workspace remove`
+ * deletes it along with the workspace (clearWorkspaceDirectory).
  *
  * Without it, every check assumes the default shape: each app on a branch named
  * after the workspace, every app present. A review workspace breaks both on purpose (its
  * apps sit on their real PR branches, and unmatched apps are left out), so it
  * records the expected branch per app instead.
  */
-const WORKSPACE_KINDS = ["review", "import", "subset"] as const;
+const WORKSPACE_KINDS = ["review", "import", "subset", "standalone"] as const;
 type WorkspaceKind = (typeof WORKSPACE_KINDS)[number];
 
 export interface WorkspaceMeta {
   /**
    * review: built by `jade review` from a ticket. import: made by `jade
    * import` for a branch whose name can't be a workspace name (e.g. `feature/x`).
-   * subset: made by `jade workspace add` with only some of the hub's apps
+   * subset: made by `jade new` with only some of the hub's apps
    * (`--apps`, or a partial pick at the prompt), or left with only some by
    * `jade workspace remove --apps`, so the rest are expected absent.
+   * standalone: a workspace made before the hub, beside the home clones it
+   * uses (`<parent>/<name>/<repo>/`). The marker is what makes it jade's: it
+   * lists each app and its branch, and never the home's path, which jade reads
+   * from git (`git rev-parse --git-common-dir`) so a moved clone can't leave a
+   * stale path behind.
+   *
+   * Older jade reads a kind it doesn't know as no metadata (the default shape),
+   * so adding a kind is safe; readWorkspaceMeta must keep doing that.
    */
   kind: WorkspaceKind;
+  /** The workspace's name. Standalone workspaces record it; hub workspaces are named by their directory. */
+  name?: string;
   /** For review workspaces, the id the workspace was built from, e.g. JADE-01 */
   ticket?: string;
   /** app name -> the branch it should be on; apps not listed are expected absent */
   branches: Record<string, string>;
 }
 
+/**
+ * The marker file. Whether pre-hub workspaces keep this old name (with kind
+ * "standalone") or get a new one is still open, so it is named here only:
+ * everything else goes through getWorkspaceMetaPath and the helpers below.
+ */
 const WORKSPACE_META_FILE = ".jade-group.json";
 
 function getWorkspaceMetaPath(workspacePath: string): string {
@@ -43,7 +58,8 @@ export async function readWorkspaceMeta(
   workspacePath: string,
   fs: FileSystemBackend = realFileSystemBackend
 ): Promise<WorkspaceMeta | null> {
-  const raw = await fs.readFile(getWorkspaceMetaPath(workspacePath));
+  // Unreadable includes a path that isn't a directory, or one jade may not read.
+  const raw = await fs.readFile(getWorkspaceMetaPath(workspacePath)).catch(() => null);
   if (raw === null) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -54,6 +70,31 @@ export async function readWorkspaceMeta(
     // fall through
   }
   return null;
+}
+
+/**
+ * Whether the directory carries a marker file at all, readable or not. The
+ * scan for clones skips any such directory: it belongs to jade.
+ */
+export async function hasWorkspaceMarker(
+  dirPath: string,
+  fs: FileSystemBackend = realFileSystemBackend
+): Promise<boolean> {
+  return fs.pathExists(getWorkspaceMetaPath(dirPath));
+}
+
+/**
+ * The directory's standalone (pre-hub) marker, or null when it has none, it
+ * can't be read, or it's of another kind. This is what makes a directory one
+ * of jade's pre-hub workspaces: jade only manages and reuses directories that
+ * pass this.
+ */
+export async function readStandaloneMeta(
+  dirPath: string,
+  fs: FileSystemBackend = realFileSystemBackend
+): Promise<WorkspaceMeta | null> {
+  const meta = await readWorkspaceMeta(dirPath, fs);
+  return meta?.kind === "standalone" ? meta : null;
 }
 
 export async function writeWorkspaceMeta(
@@ -86,6 +127,29 @@ export function withoutApps(
 }
 
 /**
+ * Files that never keep a workspace directory alive: Finder drops `.DS_Store`
+ * into any folder it shows, so it goes along with jade's own marker.
+ */
+const JUNK_FILES = [".DS_Store"];
+
+/**
+ * Tidy a workspace directory once its worktrees are gone: delete jade's
+ * marker and junk files (JUNK_FILES), then the directory itself if nothing
+ * else is in it. Anything else left behind is the user's, so the directory is
+ * kept and its remaining entries are returned ([] when it was removed).
+ */
+export async function clearWorkspaceDirectory(
+  workspacePath: string,
+  fs: FileSystemBackend = realFileSystemBackend
+): Promise<string[]> {
+  await fs.remove(getWorkspaceMetaPath(workspacePath));
+  for (const junk of JUNK_FILES) await fs.remove(resolve(workspacePath, junk));
+  const leftover = await fs.listEntries(workspacePath);
+  if (leftover.length === 0) await fs.removeEmptyDir(workspacePath);
+  return leftover;
+}
+
+/**
  * The branch an app is expected to be on in this workspace, or null when the workspace
  * doesn't expect the app at all.
  */
@@ -102,8 +166,8 @@ export function expectedBranch(workspaceName: string, appName: string, meta: Wor
  * - "default": no metadata, and `branch` is the workspace's name, which is what a
  *   workspace without metadata expects anyway. Nothing written.
  * - "mismatch": no metadata, and `branch` differs from the workspace's name.
- *   Nothing written; the caller writes metadata for the workspace itself if
- *   doctor should know the app's branch.
+ *   Nothing written; doctor will treat the workspace name as the app's branch
+ *   (when re-adding or re-attaching it) unless the caller writes metadata.
  */
 export async function recordAppBranch(
   workspacePath: string,

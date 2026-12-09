@@ -94,6 +94,47 @@ export function appState(app) {
   return { kind: "clean", label: "" };
 }
 
+/**
+ * What an app's origin comparison adds to its row, from `jade status --json`:
+ * how far a branch is behind and ahead of the default branch (as of jade's
+ * last fetch), or an origin that looks like the wrong repository. null when
+ * there's nothing to say, which includes output from a jade that predates
+ * these fields.
+ */
+export function originNote(app) {
+  if (!app.present || app.error) return null;
+  const b = app.base;
+  if (b && !b.related) {
+    return { kind: "origin", text: "origin?", label: `shares no history with ${b.ref}; origin may be the wrong repository` };
+  }
+  if (!b && app.published && app.defaultBranch) {
+    return {
+      kind: "origin",
+      text: "origin?",
+      label: `origin has no '${app.defaultBranch}' branch as of the last fetch; it may be the wrong repository`,
+    };
+  }
+  if (b && (b.behind > 0 || b.ahead > 0)) {
+    const commits = (n) => `${n} commit${n === 1 ? "" : "s"}`;
+    const where =
+      b.behind > 0 && b.ahead > 0
+        ? `${commits(b.behind)} behind and ${b.ahead} ahead of ${b.ref}`
+        : b.behind > 0
+          ? `${commits(b.behind)} behind ${b.ref}`
+          : `${commits(b.ahead)} ahead of ${b.ref}`;
+    return {
+      kind: "base",
+      text: [b.behind > 0 ? `↓${b.behind}` : "", b.ahead > 0 ? `↑${b.ahead}` : ""].filter(Boolean).join(" "),
+      label: `${where}, as of the last fetch`,
+    };
+  }
+  return null;
+}
+
+/** How many of a workspace's apps are behind their default branch. */
+export const behindCount = (report) =>
+  (report.apps ?? []).filter((a) => originNote(a)?.kind === "base" && a.base.behind > 0).length;
+
 /** "+1 ~2 ?3": staged, unstaged, untracked; zeros left out. */
 export function changes(tree) {
   return [
@@ -107,9 +148,11 @@ export function changes(tree) {
 
 /**
  * Problems `jade doctor` can act on. `unpublished` isn't one: it's a fact about
- * an app made with `jade create`, shown as a "local" pill instead.
+ * an app made with `jade create`, shown as a "local" pill instead. Neither is
+ * `behind-default`: a branch that's behind is where work stands, not a fault.
  */
-export const problems = (report) => (report?.attention ?? []).filter((a) => a.kind !== "unpublished");
+const FACTS = new Set(["unpublished", "behind-default"]);
+export const problems = (report) => (report?.attention ?? []).filter((a) => !FACTS.has(a.kind));
 
 /**
  * The app rows a workspace's card lists. main lists none: its card is just a way
@@ -123,6 +166,21 @@ export const shownApps = (report) => (report.workspace === "main" ? [] : (report
  * unless its status failed or it has something to fix.
  */
 export const hasBody = (report) => report.workspace !== "main" || Boolean(report.failed) || problems(report).length > 0;
+
+/**
+ * What deleting a workspace with `jade workspace remove` costs, for its
+ * confirmation: the worktrees go with their uncommitted changes (it removes them
+ * with -f), while branches and their commits stay. The mod closes the
+ * workspace's open space afterwards, which ends its terminals.
+ */
+export function removalWarnings(report, agentCount = 0, spaceOpen = false) {
+  const dirty = (report.apps ?? []).filter((a) => a.present && a.tree && !a.tree.clean).map((a) => a.name);
+  return [
+    dirty.length ? `Uncommitted changes in ${dirty.join(", ")} will be lost.` : "",
+    agentCount ? `${agentCount} agent${agentCount === 1 ? " is" : "s are"} running in it.` : "",
+    spaceOpen ? "Its open space closes too, ending its terminals." : "",
+  ].filter(Boolean);
+}
 
 /**
  * The hub summary from `jade status --root --json`, from jade 0.4 (view "hub",
@@ -150,5 +208,24 @@ export function summary(reports) {
   return { apps: apps.size, workspaces: reports.length, dirty, needs };
 }
 
-/** A workspace name `jade workspace add` will take (the same rule as branch-safe folder names). */
+/** A workspace name `jade new` will take (the same rule as branch-safe folder names). */
 export const validWorkspaceName = (name) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && !name.includes("..") && name !== "main";
+
+/** `jade new <name> --all` makes a worktree of every app on branch <name>. */
+export const newWorkspaceArgs = (name) => ["new", name, "--all"];
+
+/** The same, spelled for an older jade, which has no `new`. */
+export const legacyNewWorkspaceArgs = (name) => ["workspace", "add", name, "--all"];
+
+/**
+ * Deleting a workspace, after the panel's own confirmation, which names the apps whose
+ * uncommitted changes would be lost. jade refuses dirty worktrees without `--force`;
+ * every jade that has `workspace remove` accepts `-f/--force`.
+ */
+export const removeWorkspaceArgs = (name) => ["workspace", "remove", name, "--force"];
+
+/**
+ * Whether a finished jade call failed because the installed jade doesn't know the command
+ * (citty's "Unknown command `new`", on stderr, exit 1). That's the cue to retry with the older spelling.
+ */
+export const isUnknownCommand = (result) => !result?.ok && /unknown command/i.test(`${result?.err ?? ""}\n${result?.out ?? ""}`);
