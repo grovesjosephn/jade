@@ -12,18 +12,94 @@ import { hubArgs, resolveHub } from "../core/hub.ts";
 import { addAppToWorkspace } from "../core/workspace-apps.ts";
 import { createLocalApp } from "../core/create-app.ts";
 import { runGh as defaultRunGh, type GhRunner } from "../adapters/gh.ts";
+import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import { resolveContext } from "../core/context.ts";
+import { addToStandaloneWorkspace, planStandaloneAdd } from "../core/standalone-add.ts";
+
+export interface AddDeps {
+  /** Where the command runs; process.cwd() at run time by default */
+  cwd?: string;
+  /** Read-only git for working out the stage when there's no hub */
+  discovery?: GitDiscoveryBackend;
+}
+
+/**
+ * `jade add` with no hub: put a repo (a clone beside the workspace's clones,
+ * or a URL to clone there) into the current jade workspace.
+ */
+async function addBeforeHub(
+  args: { repoNameOrUrl: string; name?: string; branch?: string; new?: boolean; remote?: boolean; public?: boolean },
+  cwd: string,
+  git: GitBackend,
+  fs: FileSystemBackend,
+  discovery: GitDiscoveryBackend
+): Promise<void> {
+  if (args.new) {
+    cancel(`'jade add --new' needs a hub for now. Run 'jade init' to make one.`);
+    process.exit(1);
+  }
+  const hubOnly = [args.branch && "-b/--branch", args.remote && "--remote", args.public && "--public"].filter(Boolean);
+  if (hubOnly.length > 0) {
+    cancel(`${hubOnly.join(", ")} only appl${hubOnly.length > 1 ? "y" : "ies"} in a hub.`);
+    process.exit(1);
+  }
+
+  const context = await resolveContext(cwd, { fs, git: discovery });
+  if (context.stage === "none" || context.stage === "hub") {
+    cancel(
+      `Not in a jade hub, a git clone, or a folder of clones.
+` +
+        `  Run 'jade add <repo>' inside a jade workspace (make one with 'jade new <name>'), or make a hub with 'jade init'.`
+    );
+    process.exit(1);
+  }
+  const plan = await planStandaloneAdd(
+    context,
+    { input: args.repoNameOrUrl, name: args.name, cwd, accept: "any" },
+    { fs, discovery }
+  );
+  if (!plan.ok) {
+    cancel(plan.reason);
+    process.exit(1);
+  }
+
+  intro(`Adding ${plan.name} to workspace '${plan.workspace.name}'`);
+  const s = spinner();
+  s.start(plan.url ? `Cloning ${redactUrls(plan.url)} to ${plan.home}` : `Adding ${plan.name}`);
+  const result = await addToStandaloneWorkspace(plan, { git, fs, discovery }, () => s.message(`Cloned; adding ${plan.name}`));
+  if (!result.ok) {
+    s.stop(`Not added`);
+    cancel(
+      redactUrls(result.reason) +
+        (result.cloned ? `
+  The clone at ${plan.home} is kept; once that's fixed, run 'jade add ${plan.name}'.` : "")
+    );
+    process.exit(1);
+  }
+  s.stop(result.cloned ? `Cloned to ${plan.home}` : `Added`);
+
+  const { app } = result;
+  log.success(
+    `Added ${app.path}: ` +
+      (app.existingBranch ? `existing branch '${app.branch}'` : `new branch '${app.branch}' from ${app.startPoint}`)
+  );
+  if (app.envCopied) log.success(`Copied .env for: ${plan.name}`);
+  const repos = [...plan.workspace.apps.map((a) => a.name), plan.name].sort();
+  outro(`Workspace '${plan.workspace.name}' now has ${repos.join(", ")}`);
+}
 
 export function makeAddCommand(
   git: GitBackend = realGitBackend,
   fs: FileSystemBackend = realFileSystemBackend,
   config: ConfigBackend = realConfigBackend,
-  runGh: GhRunner = defaultRunGh
+  runGh: GhRunner = defaultRunGh,
+  deps: AddDeps = {}
 ) {
   return defineCommand({
     meta: {
       name: "add",
       description:
-        "Add a repository: register it in the hub (if new) and, inside a workspace, put it in that workspace too",
+        "Add a repository: register it in the hub (if new) and, inside a workspace, put it in that workspace too (before a hub: bring a clone, or a URL to clone, into the current workspace)",
     },
     args: {
       repoNameOrUrl: {
@@ -58,6 +134,11 @@ export function makeAddCommand(
       ...hubArgs,
     },
     async run({ args }) {
+      const cwd = deps.cwd ?? process.cwd();
+      if (!(await resolveHub(args, fs, cwd))) {
+        const discovery = deps.discovery ?? realGitDiscoveryBackend;
+        return addBeforeHub(args as never, await discovery.canonical(cwd), git, fs, discovery);
+      }
       if (args.new) {
         if (args.name) {
           cancel(`--name doesn't apply with --new: the name is the positional argument.`);

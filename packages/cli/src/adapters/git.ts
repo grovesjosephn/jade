@@ -65,6 +65,14 @@ export async function gitCloneBare(url: string, destPath: string): Promise<void>
 }
 
 /**
+ * Clone `url` as an ordinary (non-bare) repo at `destPath`, for a home clone
+ * before a hub. A normal clone already has its fetch refspec and origin/HEAD.
+ */
+export async function gitCloneRepo(url: string, destPath: string): Promise<void> {
+  await realGitProcessRunner.run(["clone", "--quiet", "--", url, destPath]);
+}
+
+/**
  * Remove a bare repository directory
  */
 export async function gitRemoveBareRepo(barePath: string): Promise<void> {

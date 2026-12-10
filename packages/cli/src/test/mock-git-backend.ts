@@ -116,6 +116,12 @@ export function createMockGitBackend(): MockGitBackend {
       states.set(destPath, makeMockBareRepoState());
     },
 
+    async cloneRepo(url: string, destPath: string): Promise<void> {
+      record("cloneRepo", url, destPath);
+      await mkdir(join(destPath, ".git"), { recursive: true });
+      states.set(destPath, makeMockBareRepoState());
+    },
+
     /**
      * Return the configured default branch for this repo (defaults to "main").
      */

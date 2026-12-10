@@ -117,8 +117,10 @@ asks which repos to use (or pass `--apps a,b`, or `-a` for all of them).
 Worktrees you made yourself with `git worktree add` are listed as *unmanaged*:
 you can switch to them, but jade never changes or removes them.
 
-Commands that need a hub (`open`, `exec`, `doctor`, `update`, `env sync`,
-`review`, adding repos with `jade add`) say so for now. See
+Inside a jade workspace, `jade add web` brings the clone `~/code/web` into it
+(on the workspace's branch), and `jade add <url>` clones the repo beside the
+others first. Commands that need a hub (`open`, `exec`, `doctor`, `update`,
+`env sync`, `review`) say so for now. See
 [`docs/design/journey.md`](docs/design/journey.md) for how the stages fit together.
 
 ## 🧱 How it works
@@ -192,7 +194,7 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | Command | Description |
 |---|---|
 | `jade init <path> [--orgUrl <url>]` | Create a hub with `.bare/`, `main/`, `workspace/`, and `jade.json`. |
-| `jade add <name\|url> [--name <app>] [-b <branch>]` | Bare-clone a repo into `.bare/`, check it out in `main/`, and register it in `jade.json`. Run it from inside a workspace and the app also gets a worktree there, on the branch that workspace expects (with its `.env` copied in). An app that's already in the hub, added from inside a workspace, just gets its worktree there. |
+| `jade add <name\|url> [--name <app>] [-b <branch>]` | Bare-clone a repo into `.bare/`, check it out in `main/`, and register it in `jade.json`. Outside a hub, run it inside a jade workspace to bring a clone beside it (by name or `../path`), or a URL cloned there first, into that workspace. In a hub, run it from inside a workspace and the app also gets a worktree there, on the branch that workspace expects (with its `.env` copied in). An app that's already in the hub, added from inside a workspace, just gets its worktree there. |
 | `jade add --new <name> [-b <branch>] [--remote [--public]]` | The same as `jade create <name>`. |
 | `jade import <path> [--name <app>] [-b <branch>] [-g <workspace>]` | Move an existing local clone into the hub. Its branches, tags and origin are copied into `.bare/<app>`, `main/<app>` is checked out on the default branch, and the branch you were on (with its staged, unstaged and untracked changes, and its `.env`) lands in `workspace/<workspace>/<app>`. The workspace is named after the branch unless you pass `-g`. Uncommitted work on the default branch needs `-g <name>` and goes on a new branch of that name. The original directory isn't touched. `--check` lists what deleting it would lose (exiting 1 if anything would be), `--remove-source` deletes it only when nothing would, and `--json` prints one JSON object for scripts. |
 | `jade create <name> [-b <branch>] [--groups a,b\|all\|none] [--remote [--public]]` | Start a brand-new repo locally: an empty bare repo in `.bare/`, `main/<name>` with one empty first commit, and a `jade.json` entry. Run it from inside a workspace and the app is added there too (or choose with `--groups`). No remote is created unless you pass `--remote`. The first commit needs a git identity (`user.name` / `user.email`). |

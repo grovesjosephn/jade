@@ -191,12 +191,23 @@ async function scanForClones(folder: string, env: Env): Promise<string[]> {
   const clones: string[] = [];
   for (const name of await env.fs.listDirectories(folder)) {
     const child = resolve(folder, name);
-    if (await hasWorkspaceMarker(child, env.fs)) continue;
-    if (!(await env.fs.pathExists(resolve(child, ".git")))) continue;
-    const location = await env.git.classify(child);
-    if (location.kind === "clone" && location.root === child) clones.push(child);
+    if (await isHomeClone(child, env)) clones.push(child);
   }
   return clones;
+}
+
+/**
+ * Whether `path` can be a home: the root of an ordinary clone's main checkout,
+ * and not one of jade's workspace folders. Bare repos, submodules and linked
+ * worktrees don't count. `path` must be canonical (as git reports paths).
+ */
+export async function isHomeClone(path: string, deps: ContextDeps = {}): Promise<boolean> {
+  const fs = deps.fs ?? realFileSystemBackend;
+  const git = deps.git ?? realGitDiscoveryBackend;
+  if (await hasWorkspaceMarker(path, fs)) return false;
+  if (!(await fs.pathExists(resolve(path, ".git")))) return false;
+  const location = await git.classify(path);
+  return location.kind === "clone" && location.root === path;
 }
 
 /**
