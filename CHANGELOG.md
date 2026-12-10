@@ -2,7 +2,9 @@
 
 Notable changes to `jade`, a CLI for managing multi-repo development hubs built on git bare repos + worktrees. Releases are tagged from `v0.3.0` on, and each heading is `packages/cli`'s `package.json` version; earlier entries are untagged and grouped by rough date.
 
-## Unreleased
+## 0.5.0 — 2026-12
+
+Packages: CLI 0.5.0, herdr-app mod 0.4.0, herdr-tui plugin 0.2.1.
 
 - jade works without a hub. In an ordinary clone or a folder of clones, it works out the stage (solo, parallel, multi or folder) from the current directory, and `jade status` names it (`stage` in `--json`; outside a hub, `view: "standalone"` with no `hub` key). See `docs/design/journey.md`.
 - `jade new <name>` (also `jade workspace new`) creates a workspace. Outside a hub it goes beside the clones it uses, at `<parent>/<name>/<repo>/`, each repo on a new branch from its default branch (`origin/HEAD`, else `main`, else `master`), with a `.jade-group.json` marker (`kind: "standalone"`). Your clones are never switched or touched. In a hub it now also prints the workspace's path on stdout.
