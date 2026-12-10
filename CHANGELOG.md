@@ -2,11 +2,14 @@
 
 Notable changes to `jade`, a CLI for managing multi-repo development hubs built on git bare repos + worktrees. Releases are tagged from `v0.3.0` on, and each heading is `packages/cli`'s `package.json` version; earlier entries are untagged and grouped by rough date.
 
-## Unreleased
+## 0.5.0 — 2026-12
+
+Packages: CLI 0.5.0, herdr-app mod 0.4.0, herdr-tui plugin 0.2.1.
 
 - jade works without a hub. In an ordinary clone or a folder of clones, it works out the stage (solo, parallel, multi or folder) from the current directory, and `jade status` names it (`stage` in `--json`; outside a hub, `view: "standalone"` with no `hub` key). See `docs/design/journey.md`.
 - `jade new <name>` (also `jade workspace new`) creates a workspace. Outside a hub it goes beside the clones it uses, at `<parent>/<name>/<repo>/`, each repo on a new branch from its default branch (`origin/HEAD`, else `main`, else `master`), with a `.jade-group.json` marker (`kind: "standalone"`). Your clones are never switched or touched. In a hub it now also prints the workspace's path on stdout.
 - `jade fork <name>` creates a workspace from the current branches and moves your uncommitted work into it: staged, unstaged and untracked changes, leaving the source clean on its branch. It works in a hub (from `main/` it asks which apps) and outside one.
+- When `jade new` or `jade fork` refuses, it prints a code and the reason (`[JADE_E001]` through `[JADE_E004]`), and a fix where there is one, the first of jade's errors to use [nostics](https://nostics.dev) diagnostics. Fixed: in a repo with no commits yet, they suggested `--from`, which can't help; they now say to make a first commit.
 - `jade add <repo>` works without a hub: inside a jade workspace it brings another repo into it, as a clone beside the workspace's clones (`web`, `../web`) or a URL cloned there first (`--name` picks the folder). The repo gets a worktree on the workspace's branch, and the workspace grows from one repo to several. `jade workspace add --repo <name>` does the same for an existing clone.
 - `jade list` shows every worktree in view (jade's workspaces and ones made by hand, listed as unmanaged), and `jade switch [target]` moves the shell into one (`<name>`, `<name>/<app>`, `^`, `-`, `<app>@<branch>`, or a picker). `jade shell install` adds the wrapper that lets `switch`, `new` and `fork` change directory; without it they print the path.
 - `jade workspace add <name>` is deprecated (a warning on stderr): use `jade new <name>`. At 1.0 it will add a repo to the current workspace; `jade workspace add --repo <app>` does that now. `jade add --new <name>` is the same as `jade create <name>`. `jade remove <app>` warns, inside a workspace, that at 1.0 it will only take the app out of that workspace.
