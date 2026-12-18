@@ -1,6 +1,11 @@
 <div align="center">
 
-# 💎 jade
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/jade-color-dark.svg">
+    <img src="docs/brand/jade-color.svg" alt="jade" width="342">
+  </picture>
+</h1>
 
 **Multi-repo workspaces built on git bare repos and worktrees.**
 
