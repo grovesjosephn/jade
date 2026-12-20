@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { welcomeLogo } from "./src/adapters/welcome.ts";
 import { defineCommand, runMain } from "citty";
 import init from "./src/commands/init.ts";
 import add from "./src/commands/add.ts";
@@ -57,4 +58,7 @@ const main = defineCommand({
   },
 });
 
-runMain(main);
+const args = process.argv.slice(2);
+const logo = welcomeLogo(args, Boolean(process.stdout.isTTY), process.stdout.columns || 80, process.env);
+if (logo) console.log(logo);
+runMain(main, { rawArgs: args.length ? args : ["--help"] });
