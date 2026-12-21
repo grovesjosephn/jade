@@ -45,7 +45,7 @@ export interface WorkspaceMeta {
  */
 const WORKSPACE_META_FILE = ".jade-group.json";
 
-function getWorkspaceMetaPath(workspacePath: string): string {
+export function getWorkspaceMetaPath(workspacePath: string): string {
   return resolve(workspacePath, WORKSPACE_META_FILE);
 }
 
@@ -99,9 +99,10 @@ export async function readStandaloneMeta(
 export async function writeWorkspaceMeta(
   workspacePath: string,
   meta: WorkspaceMeta,
-  fs: FileSystemBackend = realFileSystemBackend
+  fs: FileSystemBackend = realFileSystemBackend,
+  flag?: "wx"
 ): Promise<void> {
-  await fs.writeFile(getWorkspaceMetaPath(workspacePath), JSON.stringify(meta, null, 2) + "\n");
+  await fs.writeFile(getWorkspaceMetaPath(workspacePath), JSON.stringify(meta, null, 2) + "\n", flag);
 }
 
 /**

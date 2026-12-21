@@ -1,5 +1,5 @@
 import { defineCommand } from "citty";
-import { getCurrentWorkspace, listWorktreeDirs } from "../core/layout.ts";
+import { currentHubWorkspace, getCurrentWorkspace, listWorktreeDirs } from "../core/layout.ts";
 import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
 import { readWorkspaceMeta } from "../core/workspace-meta.ts";
 import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
@@ -27,11 +27,12 @@ export function resolveStatusTarget(opts: {
   explicitName?: string;
   summary: boolean;
   cwd: string;
+  current?: string | null;
 }): StatusTarget {
   if (opts.explicitName) return { view: "workspace", name: opts.explicitName };
   if (opts.summary) return { view: "hub" };
 
-  const current = getCurrentWorkspace(opts.hub, opts.cwd);
+  const current = opts.current === undefined ? getCurrentWorkspace(opts.hub, opts.cwd) : opts.current;
   if (current) return { view: "workspace", name: current };
 
   return { view: "hub" };
@@ -314,6 +315,7 @@ export function makeStatusCommand(
           explicitName: args.name as string | undefined,
           summary: Boolean(args.summary) || rootFlag(args.root),
           cwd: process.cwd(),
+          current: await currentHubWorkspace(hub, process.cwd(), fs),
         });
 
         if (target.view === "hub") {

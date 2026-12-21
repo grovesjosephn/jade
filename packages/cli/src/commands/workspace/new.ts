@@ -2,7 +2,7 @@ import { defineCommand } from "citty";
 import { resolve } from "path";
 import { multiselect, isCancel } from "@clack/prompts";
 import { intro, outro, cancel, fail, log, spinner, canPrompt } from "../../adapters/ui.ts";
-import { getBarePath, getWorkspacePath, isSafeGitOperand, isUsableName, listBareRepos } from "../../core/layout.ts";
+import { getBarePath, getWorkspacePath, isDirectCheckout, isSafeGitOperand, isUsableName, listBareRepos } from "../../core/layout.ts";
 import { type GitBackend, realGitBackend } from "../../adapters/git-backend.ts";
 import { copyEnvToWorktree } from "../../core/env.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../../adapters/fs-backend.ts";
@@ -173,6 +173,10 @@ export function makeWorkspaceNewCommand(
       }
       const hub = location.hub;
       const worktreeDirPath = getWorkspacePath(hub, name);
+      if (await isDirectCheckout(worktreeDirPath, fs)) {
+        cancel(`'${name}' is a Git checkout, not a workspace.`);
+        process.exit(1);
+      }
       const existing = await fs.pathExists(worktreeDirPath);
 
       intro(existing ? `Adding apps to workspace '${name}'` : `Creating workspace`);

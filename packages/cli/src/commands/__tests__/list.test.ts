@@ -69,6 +69,53 @@ describe("jade list", () => {
     });
   });
 
+  test("repeated --app filters before managed and unmanaged Git probes", async () => {
+    fx = await createNavigationFixture(["api", "web", "docs"]);
+    const f = fx;
+    f.extraWorktrees.set("api", [unmanagedWorktree("/other/api", { branch: "fix" })]);
+    f.mock.calls.length = 0;
+    const scanned: string[] = [];
+    const cmd = makeListCommand(f.mock.git, undefined, async (repo) => {
+      scanned.push(repo);
+      return f.lister(repo);
+    }, f.root);
+    const logs = await withCapturedConsole(() => cmd.run!({
+      rawArgs: ["--app", "api", "--app=docs", "--app", "api", "--json"],
+      args: { json: true, app: "api" },
+    } as any));
+    expect(scanned).toEqual([f.barePath("api"), f.barePath("docs")]);
+    expect(f.mock.calls.some(({ args }) => String(args[0]).endsWith("/web"))).toBe(false);
+    const { targets } = JSON.parse(logs[0]!);
+    expect(targets.map((t: any) => [t.name, ...t.apps.map((a: any) => a.name)])).toEqual([
+      ["main", "api", "docs"], ["feat", "api", "docs"], ["api@fix", "api"],
+    ]);
+  });
+
+  test("unknown apps yield no targets", async () => {
+    fx = await createNavigationFixture();
+    const cmd = makeListCommand(fx.mock.git, undefined, fx.lister, fx.root);
+    const logs = await withCapturedConsole(() => cmd.run!({ args: { app: "unknown", json: true } } as any));
+    expect(JSON.parse(logs[0]!)).toMatchObject({ targets: [], current: null });
+  });
+
+  test("standalone filtering skips dirty checks for excluded apps", async () => {
+    const dir = await createTempDir();
+    try {
+      const feat = join(dir.path, "feat");
+      await writeWorkspaceMeta(feat, { kind: "standalone", branches: { api: "feat", web: "feat" } });
+      const { git, calls } = createMockGitDiscovery(["api", "web"].map((name) => ({
+        path: join(dir.path, name),
+        worktrees: [{ path: join(feat, name), branch: "feat" }],
+      })));
+      const cmd = makeListCommand(undefined, undefined, undefined, feat, git);
+      const logs = await withCapturedConsole(() => cmd.run!({ args: { app: "api", json: true } } as any));
+      expect(JSON.parse(logs[0]!).targets.map((t: any) => t.apps.map((a: any) => a.name))).toEqual([["api"], ["api"]]);
+      expect(calls.some((c) => c.method === "isDirty" && c.path.endsWith("/web"))).toBe(false);
+    } finally {
+      await dir.cleanup();
+    }
+  });
+
   test("--json has no current target when run from the hub's top folder", async () => {
     fx = await createNavigationFixture();
     const out = await json();

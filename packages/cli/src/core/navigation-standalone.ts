@@ -19,7 +19,8 @@ import { type NavigationApp, type NavigationProvider, type NavigationTarget, unm
  * clone, from its workspaces and from the folder, so `switch -` keeps working
  * wherever in that set of repos it runs.
  */
-export function createStandaloneNavigation(context: PreHubContext, git: GitDiscoveryBackend): NavigationProvider {
+export function createStandaloneNavigation(context: PreHubContext, git: GitDiscoveryBackend, apps?: readonly string[]): NavigationProvider {
+  const selected = (name: string) => !apps || apps.includes(name);
   const scope = homesScope(context.homes);
 
   return {
@@ -30,6 +31,7 @@ export function createStandaloneNavigation(context: PreHubContext, git: GitDisco
       // One `git worktree list` per home gives the branch and HEAD of every checkout.
       const listed = new Map<string, ListedWorktree>();
       for (const home of context.homes) {
+        if (!selected(home.name)) continue;
         for (const wt of await git.listWorktrees(home.path)) listed.set(wt.path, wt);
       }
 
@@ -64,7 +66,7 @@ export function createStandaloneNavigation(context: PreHubContext, git: GitDisco
           name: w.name,
           path: w.path,
           kind: "workspace" as const,
-          apps: await Promise.all(w.apps.filter((a) => a.home !== null).map((a) => readApp(a.name, a.path))),
+          apps: await Promise.all(w.apps.filter((a) => a.home !== null && selected(a.name)).map((a) => readApp(a.name, a.path))),
         }))
       );
 
@@ -76,12 +78,12 @@ export function createStandaloneNavigation(context: PreHubContext, git: GitDisco
               name: unique(homes.length === 1 ? homes[0]!.name : basename(scope) || "^"),
               path: defaultPath(context, scope),
               kind: "default",
-              apps: await Promise.all(homes.map((h) => readApp(h.name, h.path))),
+              apps: await Promise.all(homes.filter((h) => selected(h.name)).map((h) => readApp(h.name, h.path))),
             };
 
       const homeName = (path: string) => homes.find((h: Home) => h.path === path)?.name ?? basename(path);
       const unmanaged: NavigationTarget[] = await Promise.all(
-        context.unmanaged.map(async (wt) => {
+        context.unmanaged.filter((wt) => selected(homeName(wt.home))).map(async (wt) => {
           const app = homeName(wt.home);
           return {
             name: unique(unmanagedTargetName(app, { branch: wt.branch ?? undefined, head: wt.head })),
@@ -92,7 +94,7 @@ export function createStandaloneNavigation(context: PreHubContext, git: GitDisco
         })
       );
 
-      return [...(defaultTarget ? [defaultTarget] : []), ...workspaces, ...unmanaged];
+      return [...(defaultTarget ? [defaultTarget] : []), ...workspaces, ...unmanaged].filter((target) => !apps || target.apps.length > 0);
     },
   };
 }

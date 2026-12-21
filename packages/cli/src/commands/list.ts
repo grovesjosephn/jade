@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import { defineCommand } from "citty";
 import { intro, outro, cancel, log, setJsonMode } from "../adapters/ui.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
@@ -50,17 +51,29 @@ export function makeListCommand(
     },
     args: {
       ...hubArgs,
+      app: {
+        type: "string",
+        description: "Only list worktrees for this app (repeat for multiple apps)",
+      },
       json: {
         type: "boolean",
         description: "Print machine-readable JSON instead of plain text",
         default: false,
       },
     },
-    async run({ args }) {
+    async run({ args, rawArgs }) {
       const asJson = args.json as boolean;
       setJsonMode(asJson);
 
-      const provider = await resolveNavigation(args, { git, fs, listWorktrees, cwd, discovery });
+      // Citty retains only the final value for a repeated string flag.
+      const apps = rawArgs
+        ? parseArgs({ args: rawArgs, strict: false, options: { app: { type: "string", multiple: true } } }).values.app
+        : args.app === undefined ? undefined : [args.app];
+      if (apps && !apps.every((name): name is string => typeof name === "string" && !!name.trim() && !name.startsWith("-"))) {
+        cancel("Expected an app name after --app.");
+        process.exit(1);
+      }
+      const provider = await resolveNavigation(args, { git, fs, listWorktrees, cwd, discovery, apps });
       if (!provider) {
         cancel(NOWHERE);
         process.exit(1);
@@ -94,7 +107,7 @@ export function makeListCommand(
 
       if (managed.length === 0) log.message("No workspaces found.");
       else log.message(managed.map((t) => renderTarget(t, current)).join("\n\n"));
-      if (provider.stage !== "hub" && !targets.some((t) => t.kind === "workspace")) {
+      if (!apps && provider.stage !== "hub" && !targets.some((t) => t.kind === "workspace")) {
         log.message("No workspaces yet. Make one with 'jade new <name>'.");
       }
 

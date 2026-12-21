@@ -118,6 +118,16 @@ export async function listBareRepos(
   return await fs.listDirectories(barePath);
 }
 
+/** A direct checkout has its own .git file or directory. A workspace holds checkouts one level deeper. */
+export function isDirectCheckout(path: string, fs: FileSystemBackend = realFileSystemBackend): Promise<boolean> {
+  return fs.pathExists(resolve(path, ".git"));
+}
+
+export async function currentHubWorkspace(hub: string, cwd: string, fs: FileSystemBackend): Promise<string | null> {
+  const name = getCurrentWorkspace(hub, cwd);
+  return name && await isDirectCheckout(getWorkspacePath(hub, name), fs) ? null : name;
+}
+
 /**
  * List all workspace names in the hub.
  * "main" is included first if it exists at the hub.
@@ -133,7 +143,7 @@ export async function listWorktreeDirs(
 
   const directories: string[] = [];
 
-  if (await fs.pathExists(resolve(hub, "main"))) {
+  if (await fs.pathExists(resolve(hub, "main")) && !(await isDirectCheckout(getMainWorktreePath(hub), fs))) {
     directories.push("main");
   }
 
@@ -142,7 +152,9 @@ export async function listWorktreeDirs(
     return directories;
   }
 
-  directories.push(...(await fs.listDirectories(containerPath)));
+  for (const name of await fs.listDirectories(containerPath)) {
+    if (!(await isDirectCheckout(resolve(containerPath, name), fs))) directories.push(name);
+  }
 
   return directories;
 }
