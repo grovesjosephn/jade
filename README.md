@@ -160,6 +160,8 @@ A few details worth knowing:
 - **Branch collisions.** Git won't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. When either happens, jade creates a uniquely suffixed branch instead (e.g. `feat-x-a1b2c3d`) and says so. After a workspace is created, its apps can switch or rename branches freely; only `main/` is held to each app's default branch.
 - **`.env` templates.** Files named `.env` anywhere under `.env/<app>/` are copied into new worktrees by `jade new` and `jade add`, and into every worktree by `jade env sync`, preserving paths relative to the app. For a monorepo, store `.env/monorepo/packages/api/.env` to populate `main/monorepo/packages/api/.env` and `workspace/<name>/monorepo/packages/api/.env`. Root templates (`.env/<app>/.env`) still work. Sync overwrites matching destination files and creates missing parent directories; unrelated files are left alone.
 
+- **Checkouts jade didn't make.** A clone or `git worktree add` checkout placed directly at `workspace/<name>/` (or beside a workspace's apps) isn't a workspace. `jade list` shows an app's hand-made worktrees as *unmanaged* and `jade switch <app>@<branch>` goes to them, but jade puts nothing inside one, and commands that act on "the current workspace" ask you to name one when you run them from there.
+
 ### `jade.json`
 
 `jade init` creates this file, and `add`/`remove` keep it up to date:
@@ -204,7 +206,7 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | `jade import <path> [--name <app>] [-b <branch>] [-g <workspace>]` | Move an existing local clone into the hub. Its branches, tags and origin are copied into `.bare/<app>`, `main/<app>` is checked out on the default branch, and the branch you were on (with its staged, unstaged and untracked changes, and its `.env`) lands in `workspace/<workspace>/<app>`. The workspace is named after the branch unless you pass `-g`. Uncommitted work on the default branch needs `-g <name>` and goes on a new branch of that name. The original directory isn't touched. `--check` lists what deleting it would lose (exiting 1 if anything would be), `--remove-source` deletes it only when nothing would, and `--json` prints one JSON object for scripts. |
 | `jade create <name> [-b <branch>] [--groups a,b\|all\|none] [--remote [--public]]` | Start a brand-new repo locally: an empty bare repo in `.bare/`, `main/<name>` with one empty first commit, and a `jade.json` entry. Run it from inside a workspace and the app is added there too (or choose with `--groups`). No remote is created unless you pass `--remote`. The first commit needs a git identity (`user.name` / `user.email`). |
 | `jade publish <app> [--url <url>] [--public] [--all-branches]` | Give a local-only app a remote. It runs `gh repo create <org>/<app>` (private by default) under `orgUrl`, or uses `--url` for an existing empty repo on any host. Then it pushes the default branch with tracking and sets up fetching the way `jade add` does. Other local branches are listed so you can push them yourself, or push them all with `--all-branches`. |
-| `jade remove <app> [-f]` | Remove an app's worktrees from every workspace, delete its bare clone, and drop it from `jade.json`. It refuses when that would lose work: an app that was never published, commits that aren't on origin, or uncommitted changes. `-f` removes it anyway. **Changing at 1.0:** run inside a workspace, it will remove the app from that workspace only, and removing it from the hub will need `--hub` or the hub root. Until then it behaves as above and prints a notice on stderr inside a workspace. |
+| `jade remove <app> [-f]` | Remove an app's worktrees from every workspace, delete its bare clone, and drop it from `jade.json`. It refuses when that would lose work: an app that was never published, commits that aren't on origin, uncommitted changes, or worktrees you made by hand. `-f` removes it anyway. **Changing at 1.0:** run inside a workspace, it will remove the app from that workspace only, and removing it from the hub will need `--hub` or the hub root. Until then it behaves as above and prints a notice on stderr inside a workspace. |
 
 ### Workspaces
 
@@ -216,7 +218,7 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | `jade review <ticket> [--pick app=branch] [--no-gh] [--dry-run]` | Fetch every app, then create `workspace/<ticket>/` with only the apps that have a branch (or, via `gh`, an open PR title) matching the ticket, each checked out on its real branch. Apps with several candidates are left out until you choose one with `--pick`. |
 | `jade workspace list [--json]` | List every workspace and the branch each app is on. |
 | `jade workspace update [workspace]` | Merge each app's latest default branch into a workspace (the current one by default, or `main`). |
-| `jade list [--json]` | Every place `jade switch` can go: the default checkout (`main/`, or your clone outside a hub), jade's workspaces and worktrees made by hand, with each app's branch and whether it's dirty. |
+| `jade list [--app <name> …] [--json]` | Repeat `--app` to limit results to specific repositories, e.g. `jade list --app jade --app artifacts --json`. Only matching apps contribute to dirty state, and targets without matches are omitted. By default, lists every place `jade switch` can go: the default checkout (`main/`, or your clone outside a hub), jade's workspaces and worktrees made by hand, with each app's branch and whether it's dirty. |
 | `jade switch [target]` | Move the shell into `<name>`, `<name>/<app>`, `^` (the default checkout), `-` (the previous target) or an unmanaged `<app>@<branch>`. No target opens a picker. Without the shell wrapper it prints the path, so `cd "$(jade switch feat)"` works. |
 | `jade shell install [--shell zsh\|bash\|fish]` | Add the shell wrapper to your rc file once, so `jade switch`, `jade new` and `jade fork` can change your shell's directory. `jade shell init <shell>` prints it. |
 | `jade workspace remove <name> [-d] [-f]` | Remove a workspace's worktrees, then its directory if nothing else is left in it (other files keep it, and jade says which). It refuses, touching nothing, while any worktree has uncommitted changes; `-f` removes them anyway. `-d` also deletes branch `<name>` in the apps that have it, skipping unmerged ones unless you add `-f`, and reports any other refusal with git's reason. Unpublished apps' unmerged branches are never force-deleted. Outside a hub it only removes a directory with jade's marker, and branches stay in your clone unless `-d`. |
@@ -229,7 +231,7 @@ Commands that would prompt stop with a hint instead when there's no terminal.
 | `jade update [-v]` | Fast-forward every app in `main/` to the latest from origin. |
 | `jade checkout <branch> [--app <app>] [-c]` | Check out a branch (or create one with `-c`) in an app. |
 | `jade exec [-g workspace] [--apps a,b] [-p] [--shell] -- <cmd...>` | Run a command in every app of a workspace (the current one by default), with `JADE_APP`, `JADE_WORKSPACE` and `JADE_HUB` set (and their old names `JADE_GROUP` and `JADE_ROOT`). Keeps going past failures and exits non-zero if any app failed. `-p` runs all apps at once. The command runs directly, with no shell; for pipes, `&&` and the like pass `--shell` and one quoted string (`jade exec --shell -- "bun install && bun test"`). |
-| `jade doctor [workspace] [--dry-run] [--add-missing] [--json]` | Fix what `jade status` flags: put detached apps, and apps in `main/` that drifted off their default branch, back on their branch, and copy missing `.env` files. With `--add-missing`, it also creates missing worktrees. It never checks out over uncommitted changes or takes a branch another worktree has checked out. Outside a workspace, it checks every workspace. |
+| `jade doctor [workspace] [--dry-run] [--add-missing] [--adopt] [--json]` | Fix what `jade status` flags: put detached apps, and apps in `main/` that drifted off their default branch, back on their branch, and copy missing `.env` files. Use `jade doctor <workspace> --adopt --dry-run` to preview recording the apps present in an older partial workspace as its intended subset. Omit `--dry-run` to record the subset and apply ordinary repairs. Existing metadata is preserved, readable or not, and `main/` is never adopted. With `--add-missing`, it also creates missing worktrees. It never checks out over uncommitted changes or takes a branch another worktree has checked out. Outside a workspace, it checks every workspace; inside a Git checkout jade didn't make, only `--dry-run` does, and repairs need a workspace name. |
 | `jade env sync` | Copy `.env` files under `.env/<app>/` into every worktree of that app, preserving nested paths. |
 | `jade open [workspace] [--tmux]` | Open a workspace as a herdr-tui workspace, Rex session or tmux session. See [below](#-herdr-tui-rex--tmux). |
 | `jade skills install` | Install the bundled agent skills. See [below](#-agent-skills). |
@@ -384,31 +386,42 @@ jade skills install --scope user           # install to ~/.claude/skills, ~/.cur
 jade skills install --project ../other-repo
 ```
 
+Agents that speak MCP can also use the [MCP server](packages/mcp/README.md), which
+reads a hub's context, workspaces and health, and can create workspaces.
+
 The skill text is imported at build time, so a binary built with `bun build --compile`
 contains the skills and doesn't need a `skills/` folder next to it.
 
 ## 🧑‍💻 Development
 
-This repo is a Bun workspace with three packages:
+This repo is a Bun workspace with four packages:
 
 | Package | Version | Description |
 |---|---|---|
 | [`packages/cli`](packages/cli) | 0.5.0 | The `jade` CLI (citty + @clack/prompts). This README is its documentation. |
 | [`packages/herdr-tui`](packages/herdr-tui) | 0.2.1 | The herdr-tui plugin. See its [README](packages/herdr-tui/README.md). |
 | [`packages/herdr-app`](packages/herdr-app) | 0.4.0 | The herdr-app mod. See its [README](packages/herdr-app/README.md). |
+| [`packages/mcp`](packages/mcp) | — | The MCP server. See its [README](packages/mcp/README.md). |
 
 ```bash
 bun test                # run the test suite
 bun run typecheck       # type-check every package
 bun run jade status     # run the CLI from source
-bun run build           # compile packages/cli/jade
+bun run build           # compile packages/cli/jade (a bytecode build, for startup time)
+bun run bench           # time a cold start of the CLI, from source and compiled
 ```
+
+Commands run on [Effect](https://effect.website) v4 (`packages/cli/src/runtime/`), which
+handles cancellation, typed failures and optional telemetry: `JADE_LOG_LEVEL=debug` logs
+JSON to stderr, and `JADE_OTLP_ENDPOINT` exports traces and metrics. Each command is loaded
+only when it's used, so register new ones in `packages/cli/commands.ts`. The reasoning is in
+[`docs/decisions/`](docs/decisions).
 
 Commands are written as `make*Command(...)` factories that take injectable
 `GitBackend`, `FileSystemBackend`, and `ConfigBackend` implementations. Tests pass in
 the mocks from `packages/cli/src/test/` instead of starting real git processes.
 
-To check that compiled binaries embed the skill text, run
+To check that compiled binaries embed the skill text and the logo, run
 `bun run --cwd packages/cli test:embed`. It's left out of the default `bun test`
 because some environments block creating `.cursor` in spawned processes.
 

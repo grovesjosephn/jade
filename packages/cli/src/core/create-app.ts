@@ -4,7 +4,14 @@ import type { GitBackend } from "../adapters/git-backend.ts";
 import type { GhRunner } from "../adapters/gh.ts";
 import type { ConfigBackend } from "./config-backend.ts";
 import { addAppToConfig } from "./config.ts";
-import { getBarePath, getCurrentWorkspace, getWorkspacePath, isUsableName, listWorktreeDirs } from "./layout.ts";
+import {
+  currentHubWorkspace,
+  directCheckoutProblem,
+  getBarePath,
+  getWorkspacePath,
+  isUsableName,
+  listWorktreeDirs,
+} from "./layout.ts";
 import { publishApp } from "./publish.ts";
 import { recordAppBranch } from "./workspace-meta.ts";
 
@@ -85,8 +92,11 @@ export async function createLocalApp(
     return { ok: false, error: `App '${appName}' already exists in .bare/` };
   }
 
+  const blocked = await directCheckoutProblem(hub, "main", fs);
+  if (blocked) return { ok: false, error: `Can't create ${appName}: ${blocked}` };
+
   const existingWorkspaces = await listWorktreeDirs(hub, fs);
-  const workspaces = selectWorkspaces(opts.workspaces, getCurrentWorkspace(hub, opts.cwd), existingWorkspaces);
+  const workspaces = selectWorkspaces(opts.workspaces, await currentHubWorkspace(hub, opts.cwd, fs), existingWorkspaces);
   const unknown = workspaces.filter((g) => !existingWorkspaces.includes(g));
   if (unknown.length > 0) {
     return { ok: false, error: `Unknown workspace(s): ${unknown.join(", ")}. See 'jade workspace list'.` };

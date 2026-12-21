@@ -103,16 +103,19 @@ describe("isManagedWorktreePath", () => {
   const hubs = ["/hub", "/real/hub"];
 
   test("main/<app> and workspace/<name>/<app> are managed, under either spelling of the hub", () => {
-    expect(isManagedWorktreePath(hubs, "api", "/hub/main/api")).toBe(true);
-    expect(isManagedWorktreePath(hubs, "api", "/real/hub/workspace/feat/api")).toBe(true);
+    expect(isManagedWorktreePath(hubs, "api", "/hub/main/api", ["main", "feat"])).toBe(true);
+    expect(isManagedWorktreePath(hubs, "api", "/real/hub/workspace/feat/api", ["main", "feat"])).toBe(true);
   });
 
   test("other places, even inside the hub, are not", () => {
-    expect(isManagedWorktreePath(hubs, "api", "/hub/workspace/feat/api-hotfix")).toBe(false);
-    expect(isManagedWorktreePath(hubs, "api", "/hub/main/web")).toBe(false);
-    expect(isManagedWorktreePath(hubs, "api", "/hub/main/api/nested")).toBe(false);
-    expect(isManagedWorktreePath(hubs, "api", "/hub/.bare/api")).toBe(false);
-    expect(isManagedWorktreePath(hubs, "api", "/tmp/api")).toBe(false);
+    expect(isManagedWorktreePath(hubs, "api", "/hub/workspace/feat/api-hotfix", ["main", "feat"])).toBe(false);
+    expect(isManagedWorktreePath(hubs, "api", "/hub/main/web", ["main", "feat"])).toBe(false);
+    expect(isManagedWorktreePath(hubs, "api", "/hub/main/api/nested", ["main", "feat"])).toBe(false);
+    expect(isManagedWorktreePath(hubs, "api", "/hub/.bare/api", ["main", "feat"])).toBe(false);
+    expect(isManagedWorktreePath(hubs, "api", "/tmp/api", ["main", "feat"])).toBe(false);
+    // workspace/feat and main are themselves checkouts, so they aren't listed as workspaces.
+    expect(isManagedWorktreePath(hubs, "api", "/hub/workspace/feat/api", ["main"])).toBe(false);
+    expect(isManagedWorktreePath(hubs, "api", "/hub/main/api", ["feat"])).toBe(false);
   });
 });
 

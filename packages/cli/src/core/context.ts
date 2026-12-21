@@ -2,7 +2,7 @@ import { basename, dirname, resolve } from "path";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { type GitDiscoveryBackend, type RepoLocation, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
 import { resolveHub } from "./hub.ts";
-import { findHub, getCurrentWorkspace } from "./layout.ts";
+import { findHub, currentHubWorkspace } from "./layout.ts";
 import { hasWorkspaceMarker, readStandaloneMeta } from "./workspace-meta.ts";
 
 /**
@@ -114,7 +114,7 @@ export async function resolveContext(cwd: string, deps: ContextDeps = {}): Promi
 
   // Rule 1.
   const hub = await findHub(cwd, env.fs);
-  if (hub) return { stage: "hub", hub, workspace: getCurrentWorkspace(hub, cwd) };
+  if (hub) return { stage: "hub", hub, workspace: await currentHubWorkspace(hub, cwd, env.fs) };
 
   // Git reports real paths; compare like with like.
   const here = await env.git.canonical(cwd);

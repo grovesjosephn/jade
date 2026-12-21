@@ -75,10 +75,16 @@ describe("createMockFileSystemBackend", () => {
 
     test("listDirectories excludes removed children", async () => {
       const { fs } = createMockFileSystemBackend();
-      await fs.mkdirp("/root/dir-a");
-      await fs.mkdirp("/root/dir-b");
-      await fs.remove("/root/dir-b");
-      expect(await fs.listDirectories("/root")).toEqual(["dir-a"]);
+      const tempDir = await createTempDir();
+      try {
+        const dirB = join(tempDir.path, "dir-b");
+        await fs.mkdirp(join(tempDir.path, "dir-a"));
+        await fs.mkdirp(dirB);
+        await fs.remove(dirB);
+        expect(await fs.listDirectories(tempDir.path)).toEqual(["dir-a"]);
+      } finally {
+        await tempDir.cleanup();
+      }
     });
   });
 

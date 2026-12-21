@@ -1,5 +1,5 @@
 import { resolve } from "path";
-import { getBarePath, getWorkspacePath, listBareRepos } from "./layout.ts";
+import { getBarePath, getWorkspacePath, isDirectCheckout, listBareRepos } from "./layout.ts";
 import { getAppNames, readConfig } from "./config.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 
@@ -47,6 +47,10 @@ export async function resolveWorkspace(
   fs: FileSystemBackend = realFileSystemBackend
 ): Promise<ResolvedWorkspace> {
   const workspacePath = getWorkspacePath(hub, workspaceName);
+
+  if (await isDirectCheckout(workspacePath, fs)) {
+    return { name: workspaceName, path: workspacePath, isMain: workspaceName === "main", exists: false, apps: [] };
+  }
 
   const configOrder = getAppNames(await readConfig(hub));
   const bareRepos = await listBareRepos(hub, fs);

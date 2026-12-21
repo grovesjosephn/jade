@@ -8,7 +8,7 @@ export interface FileSystemBackend {
   mkdirp(path: string): Promise<void>;
   remove(path: string): Promise<void>;
   copyFile(source: string, dest: string): Promise<void>;
-  writeFile(path: string, contents: string): Promise<void>;
+  writeFile(path: string, contents: string, flag?: "wx"): Promise<void>;
   /** Text contents of a file, or null if it doesn't exist */
   readFile(path: string): Promise<string | null>;
   listDirectories(path: string): Promise<string[]>;

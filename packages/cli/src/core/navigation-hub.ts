@@ -17,6 +17,8 @@ import {
 import { createStandaloneNavigation } from "./navigation-standalone.ts";
 
 export interface HubNavigationDeps {
+  /** Restrict listing to these exact app names. */
+  apps?: readonly string[];
   git?: GitBackend;
   fs?: FileSystemBackend;
   /** `git worktree list --porcelain` for a bare repo, keeping detached entries */
@@ -81,7 +83,7 @@ function createHubNavigation(hub: string, deps: HubNavigationDeps = {}): Navigat
     scope: hubPath,
 
     async listTargets() {
-      const apps = await orderedApps(hubPath, fs);
+      const apps = (await orderedApps(hubPath, fs)).filter((app) => !deps.apps || deps.apps.includes(app));
       const workspaceNames = await listWorktreeDirs(hubPath, fs);
 
       const workspaces: NavigationTarget[] = await Promise.all(
@@ -106,7 +108,7 @@ function createHubNavigation(hub: string, deps: HubNavigationDeps = {}): Navigat
         const worktrees = await listWorktrees(resolve(getBarePath(hubPath), app));
         for (const wt of worktrees) {
           if (wt.bare || wt.prunable) continue;
-          if (isManagedWorktreePath(hubSpellings, app, wt.path)) continue;
+          if (isManagedWorktreePath(hubSpellings, app, wt.path, workspaceNames)) continue;
           let name = unmanagedTargetName(app, wt);
           for (let n = 2; taken.has(name); n++) name = `${unmanagedTargetName(app, wt)}~${n}`;
           taken.add(name);
@@ -119,7 +121,7 @@ function createHubNavigation(hub: string, deps: HubNavigationDeps = {}): Navigat
         }
       }
 
-      return [...workspaces, ...unmanaged];
+      return [...workspaces, ...unmanaged].filter((target) => !deps.apps || target.apps.length > 0);
     },
   };
 }
@@ -139,5 +141,5 @@ export async function resolveNavigation(
   const location = await resolveLocation(args, { fs: deps.fs ?? realFileSystemBackend, git: discovery, cwd: deps.cwd });
   if (location.stage === "hub") return createHubNavigation(location.hub, deps);
   if (location.stage === "none") return null;
-  return createStandaloneNavigation(location, discovery);
+  return createStandaloneNavigation(location, discovery, deps.apps);
 }

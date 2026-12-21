@@ -58,9 +58,9 @@ export async function fsReadFile(path: string): Promise<string | null> {
 /**
  * Write text contents to a file, creating parent directories as needed
  */
-export async function fsWriteFile(path: string, contents: string): Promise<void> {
+export async function fsWriteFile(path: string, contents: string, flag?: "wx"): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  await nodeWriteFile(path, contents, "utf8");
+  await nodeWriteFile(path, contents, { flag });
 }
 
 /**

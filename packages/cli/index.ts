@@ -1,60 +1,18 @@
 #!/usr/bin/env bun
-import { defineCommand, runMain } from "citty";
-import init from "./src/commands/init.ts";
-import add from "./src/commands/add.ts";
-import remove from "./src/commands/remove.ts";
-import workspace from "./src/commands/workspace/index.ts";
-import { makeWorkspaceNewCommand } from "./src/commands/workspace/new.ts";
-import fork from "./src/commands/fork.ts";
-import checkout from "./src/commands/checkout.ts";
-import status from "./src/commands/status.ts";
-import open from "./src/commands/open.ts";
-import update from "./src/commands/update.ts";
-import skills from "./src/commands/skills/index.ts";
-import env from "./src/commands/env/index.ts";
-import review from "./src/commands/review.ts";
-import exec from "./src/commands/exec.ts";
-import doctor from "./src/commands/doctor.ts";
-import create from "./src/commands/create.ts";
-import publish from "./src/commands/publish.ts";
-import importCommand from "./src/commands/import.ts";
-import list from "./src/commands/list.ts";
-import switchCommand from "./src/commands/switch.ts";
-import shell from "./src/commands/shell/index.ts";
-import pkg from "./package.json" with { type: "json" };
+import { runMain } from "citty";
+import { main } from "./commands.ts";
 
-// `jade new` is `jade workspace new`, registered under both names. (`jade add --new` and
-// `jade create` share core/create-app.ts.)
+// Every command runs inside the Effect runtime (src/runtime/): root span, metrics,
+// structured logs when JADE_LOG_LEVEL is set, Ctrl-C cancelling its child processes.
+// Commands are imported only when used (commands.ts), so help and --version stay cheap.
+async function start(args: string[]) {
+  // Only bare `jade`, and root help in a terminal, show the logo, so only they load the artwork.
+  if (args.length === 0 || (process.stdout.isTTY && args.length === 1 && /^(-h|--help)$/.test(args[0]!))) {
+    const { welcomeLogo } = await import("./src/adapters/welcome.ts");
+    const logo = welcomeLogo(args, Boolean(process.stdout.isTTY), process.stdout.columns || 80, process.env);
+    if (logo) console.log(logo);
+  }
+  await runMain(main, { rawArgs: args.length ? args : ["--help"] });
+}
 
-const main = defineCommand({
-  meta: {
-    name: "jade",
-    version: pkg.version,
-    description: "Multi-repo hubs of git worktrees: one bare clone per app, a workspace per branch",
-  },
-  subCommands: {
-    init,
-    new: makeWorkspaceNewCommand(),
-    fork,
-    add,
-    import: importCommand,
-    create,
-    publish,
-    remove,
-    workspace,
-    checkout,
-    status,
-    open,
-    update,
-    skills,
-    env,
-    review,
-    exec,
-    doctor,
-    list,
-    switch: switchCommand,
-    shell,
-  },
-});
-
-runMain(main);
+void start(process.argv.slice(2));

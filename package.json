@@ -9,6 +9,8 @@
     "test": "bun test",
     "typecheck": "bun run --filter '*' typecheck",
     "jade": "bun run --cwd packages/cli jade",
+    "mcp": "bun packages/mcp/index.ts",
+    "bench": "bun scripts/benchmark-cli.ts",
     "build": "bun run --cwd packages/cli build",
     "install-global": "bun run --cwd packages/cli install-global",
     "uninstall": "bun run --cwd packages/cli uninstall"

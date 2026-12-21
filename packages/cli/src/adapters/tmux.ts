@@ -1,3 +1,4 @@
+import { killOnAbort } from "./foreground.ts";
 import { runProcess } from "./process.ts";
 
 /**
@@ -30,12 +31,14 @@ export async function tmuxSessionExists(runTmux: TmuxRunner, name: string): Prom
  * tmux from a plain (non-multiplexed) terminal, never mocked the same way as
  * the scriptable commands above.
  */
-export type TmuxAttacher = (target: string) => Promise<number>;
+export type TmuxAttacher = (target: string, signal?: AbortSignal) => Promise<number>;
 
-export const defaultAttachTmux: TmuxAttacher = async (target) => {
+export const defaultAttachTmux: TmuxAttacher = async (target, signal) => {
   const bin = process.env.TMUX_BIN_PATH || "tmux";
   const proc = Bun.spawn([bin, "attach-session", "-t", target], {
     stdio: ["inherit", "inherit", "inherit"],
   });
+  // Stopping the client detaches it (the session keeps running) and restores the terminal.
+  killOnAbort(proc, signal);
   return await proc.exited;
 };

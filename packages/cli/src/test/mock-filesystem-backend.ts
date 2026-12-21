@@ -149,7 +149,8 @@ export function createMockFileSystemBackend(): MockFileSystemBackend {
      * Purely virtual write; always creates parent directories, matching the
      * real fsWriteFile's guarantee.
      */
-    async writeFile(path: string, contents: string): Promise<void> {
+    async writeFile(path: string, contents: string, flag?: "wx"): Promise<void> {
+      if (flag === "wx" && await this.pathExists(path)) throw new Error("File exists");
       record("writeFile", path, contents);
       setFile(path, contents);
     },

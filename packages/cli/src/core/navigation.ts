@@ -150,14 +150,15 @@ export function locateTarget(
  * (`<hub>/main/<app>` or `<hub>/workspace/<name>/<app>`)? Anything else git
  * lists for the app's bare repo was made by hand. `hubs` holds every spelling
  * of the hub's path (as given, and with symlinks resolved), since git reports
- * the resolved one.
+ * the resolved one. `workspaces` are the hub's (listWorktreeDirs): a worktree
+ * inside a `workspace/<name>/` that is itself a checkout isn't jade's.
  */
-export function isManagedWorktreePath(hubs: string[], app: string, path: string): boolean {
+export function isManagedWorktreePath(hubs: string[], app: string, path: string, workspaces: readonly string[]): boolean {
   for (const hub of hubs) {
     const parts = relative(resolve(hub), resolve(path)).split(sep);
     if (parts[0] === ".." || parts[0] === "") continue;
-    if (parts.length === 2 && parts[0] === "main" && parts[1] === app) return true;
-    if (parts.length === 3 && parts[0] === "workspace" && parts[2] === app) return true;
+    if (parts.length === 2 && parts[0] === "main" && parts[1] === app && workspaces.includes("main")) return true;
+    if (parts.length === 3 && parts[0] === "workspace" && parts[2] === app && workspaces.includes(parts[1]!)) return true;
   }
   return false;
 }

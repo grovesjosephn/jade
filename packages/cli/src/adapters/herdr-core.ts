@@ -8,6 +8,7 @@
  * client turns those into an HerdrCoreError carrying `kind` (e.g. "not_found",
  * "name_taken") so callers can branch on it.
  */
+import { runProcess } from "./process.ts";
 
 export interface HerdrCoreResult {
   code: number;
@@ -19,14 +20,10 @@ export interface HerdrCoreResult {
 export type HerdrCoreRunner = (args: string[]) => Promise<HerdrCoreResult>;
 
 export const defaultRunHerdrCore: HerdrCoreRunner = async (args) => {
-  const bin = process.env.HERDR_CORE_BIN_PATH || "hc";
-  const proc = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { code, stdout, stderr };
+  // Through runProcess, like every other program: traced, and killed if the command is cancelled.
+  // A missing `hc` is exit code 127 with the reason on stderr, which `call` reports as an HerdrCoreError.
+  const result = await runProcess(process.env.HERDR_CORE_BIN_PATH || "hc", args);
+  return { code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
 };
 
 /** True when this process runs inside a herdr-core terminal (herdr-core sets `HC_TERMINAL_ID` to its address). */
