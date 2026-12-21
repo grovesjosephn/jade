@@ -1,0 +1,14 @@
+{
+  "files": {
+    "packages/cli/src/commands/env/index.ts": {
+      "name": "Environment commands",
+      "description": "Registers sync under the env command group.",
+      "sha": "8d964ae33ecc"
+    },
+    "packages/cli/src/commands/env/sync.ts": {
+      "name": "Distribute environment files",
+      "description": "Copies each app’s shared environment files into worktrees while preserving nested paths.",
+      "sha": "7c824430cab6"
+    }
+  }
+}

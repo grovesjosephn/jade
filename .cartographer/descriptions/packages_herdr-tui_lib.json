@@ -1,0 +1,19 @@
+{
+  "files": {
+    "packages/herdr-tui/lib/context.ts": {
+      "name": "Pane command context",
+      "description": "Finds the Jade executable and working directory for terminal actions.",
+      "sha": "c5048566c859"
+    },
+    "packages/herdr-tui/lib/herdr-tui.ts": {
+      "name": "Focus Herdr workspaces",
+      "description": "Lists open terminal workspaces and directs Herdr to focus a selected one.",
+      "sha": "3b3f6d5a2379"
+    },
+    "packages/herdr-tui/lib/jade-json.ts": {
+      "name": "Status format compatibility",
+      "description": "Reads workspace collections across different versions of Jade’s JSON output.",
+      "sha": "b595d62501f7"
+    }
+  }
+}

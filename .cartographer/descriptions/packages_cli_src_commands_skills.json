@@ -1,0 +1,14 @@
+{
+  "files": {
+    "packages/cli/src/commands/skills/index.ts": {
+      "name": "Agent setup commands",
+      "description": "Registers the install command for bundled agent skills.",
+      "sha": "079a43771f0c"
+    },
+    "packages/cli/src/commands/skills/install.ts": {
+      "name": "Choose skill destinations",
+      "description": "Selects project or user scope and the target agents for skill installation.",
+      "sha": "b7be4fe0a54f"
+    }
+  }
+}

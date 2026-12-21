@@ -1,0 +1,34 @@
+{
+  "files": {
+    "packages/mcp/errors.ts": {
+      "name": "Tool error translation",
+      "description": "Converts request and operation failures into errors the MCP client can report.",
+      "sha": "75bcd664a759"
+    },
+    "packages/mcp/index.ts": {
+      "name": "Agent tool server",
+      "description": "Registers workspace tools and connects the MCP server over standard input and output.",
+      "sha": "04754adc9d3a"
+    },
+    "packages/mcp/new.ts": {
+      "name": "Agent workspace creation",
+      "description": "Validates the requested destination and creates hub or standalone worktrees without prompts.",
+      "sha": "118d1f10fda7"
+    },
+    "packages/mcp/reports.ts": {
+      "name": "Agent workspace reports",
+      "description": "Provides context, listing, diagnostic and status results for tool requests.",
+      "sha": "66487e243452"
+    },
+    "packages/mcp/runtime.ts": {
+      "name": "Tool request runtime",
+      "description": "Runs tools on a shared Effect runtime and keeps logs off the JSON-RPC channel.",
+      "sha": "a0a8afa22823"
+    },
+    "packages/mcp/service.ts": {
+      "name": "Agent operation service",
+      "description": "Exposes reports and limits workspace mutations to one at a time with a semaphore.",
+      "sha": "054b853fcef1"
+    }
+  }
+}

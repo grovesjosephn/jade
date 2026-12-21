@@ -1,0 +1,14 @@
+{
+  "files": {
+    "packages/herdr-app/mods/jade/main.js": {
+      "name": "Live workspace cards",
+      "description": "Displays branches, changes and active agents together and opens the corresponding Herdr spaces.",
+      "sha": "76f192b8c9d2"
+    },
+    "packages/herdr-app/mods/jade/model.js": {
+      "name": "Card display rules",
+      "description": "Combines Jade status and Herdr activity to order workspaces and highlight urgent changes.",
+      "sha": "29f5680fe4a1"
+    }
+  }
+}

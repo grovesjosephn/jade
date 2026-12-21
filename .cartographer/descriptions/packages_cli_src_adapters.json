@@ -1,0 +1,104 @@
+{
+  "files": {
+    "packages/cli/src/adapters/foreground.ts": {
+      "name": "Foreground jobs",
+      "description": "Waits for terminal jobs and propagates signals and exit status back to the shell.",
+      "sha": "d9e29dcd9474"
+    },
+    "packages/cli/src/adapters/fs-backend.ts": {
+      "name": "File service contract",
+      "description": "Lets callers substitute a test filesystem for disk operations.",
+      "sha": "5fd9fe0ef5dd"
+    },
+    "packages/cli/src/adapters/fs.ts": {
+      "name": "Disk operations",
+      "description": "Reads, copies and removes files and distinguishes empty directories during cleanup.",
+      "sha": "1b058b0df66b"
+    },
+    "packages/cli/src/adapters/gh.ts": {
+      "name": "GitHub commands",
+      "description": "Runs gh and builds repository arguments for GitHub operations.",
+      "sha": "fb954ea39bc0"
+    },
+    "packages/cli/src/adapters/git-backend.ts": {
+      "name": "Git service contract",
+      "description": "Groups Git operations behind a replaceable backend for commands and tests.",
+      "sha": "aa196967352d"
+    },
+    "packages/cli/src/adapters/git-discovery.ts": {
+      "name": "Repository discovery",
+      "description": "Distinguishes clones from linked worktrees and detects their default branches.",
+      "sha": "9631bb18c51c"
+    },
+    "packages/cli/src/adapters/git-import.ts": {
+      "name": "Working copy import",
+      "description": "Inspects the source repository, imports its history and carries local changes into a worktree.",
+      "sha": "145cf522fa59"
+    },
+    "packages/cli/src/adapters/git-move-work.ts": {
+      "name": "Move pending changes",
+      "description": "Transfers uncommitted work between checkouts when forking a workspace.",
+      "sha": "74a14c94263a"
+    },
+    "packages/cli/src/adapters/git-process.ts": {
+      "name": "Git process runner",
+      "description": "Selects the Git binary and sets predictable output and configuration for subprocesses.",
+      "sha": "419a4d52f2e7"
+    },
+    "packages/cli/src/adapters/git-worktrees.ts": {
+      "name": "Worktree inventory",
+      "description": "Parses Git’s machine-readable worktree listing into paths and branch records.",
+      "sha": "1f84dcaeb1cb"
+    },
+    "packages/cli/src/adapters/git.ts": {
+      "name": "Repository operations",
+      "description": "Clones repositories, manages worktrees and parses branch and file status.",
+      "sha": "b6cb792ab035"
+    },
+    "packages/cli/src/adapters/herdr-core.ts": {
+      "name": "Persistent terminals",
+      "description": "Calls Herdr Core to inspect and control terminals for programs and agents.",
+      "sha": "72259cd1bef1"
+    },
+    "packages/cli/src/adapters/herdr-tui.ts": {
+      "name": "Herdr session lookup",
+      "description": "Runs Herdr TUI commands and finds a workspace by its label.",
+      "sha": "7ff523bdb79b"
+    },
+    "packages/cli/src/adapters/nav-state.ts": {
+      "name": "Previous location",
+      "description": "Stores the last navigation target on disk for jade switch -.",
+      "sha": "5ab99a14b75f"
+    },
+    "packages/cli/src/adapters/process.ts": {
+      "name": "Child process execution",
+      "description": "Resolves executable paths and runs argument vectors directly through Bun with Effect cancellation.",
+      "sha": "ae834c4fa6f5"
+    },
+    "packages/cli/src/adapters/rex.ts": {
+      "name": "Rex session lookup",
+      "description": "Finds and parses Rex sessions and identifies their app clients.",
+      "sha": "fec7a34b58bd"
+    },
+    "packages/cli/src/adapters/shell-cd.ts": {
+      "name": "Directory change request",
+      "description": "Writes a target directory to the file shared with the calling shell.",
+      "sha": "8f7d3b26ff34"
+    },
+    "packages/cli/src/adapters/shell-rc.ts": {
+      "name": "Shell startup edits",
+      "description": "Adds a marked block to a shell startup file without duplicating it.",
+      "sha": "bb7f144ab4c4"
+    },
+    "packages/cli/src/adapters/tmux.ts": {
+      "name": "tmux sessions",
+      "description": "Checks for named sessions and attaches the terminal to tmux.",
+      "sha": "caf55f1cfcaf"
+    },
+    "packages/cli/src/adapters/ui.ts": {
+      "name": "Terminal feedback",
+      "description": "Coordinates prompts, progress and failures while keeping JSON output clean.",
+      "sha": "c9787269fbe4"
+    }
+  }
+}

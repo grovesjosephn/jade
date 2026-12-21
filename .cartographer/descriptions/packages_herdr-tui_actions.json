@@ -1,0 +1,14 @@
+{
+  "files": {
+    "packages/herdr-tui/actions/open-group.ts": {
+      "name": "Open from Herdr",
+      "description": "Runs jade open from the active terminal context.",
+      "sha": "1c9e66fca631"
+    },
+    "packages/herdr-tui/actions/sync-env.ts": {
+      "name": "Sync from Herdr",
+      "description": "Runs jade env sync in the directory associated with the current pane.",
+      "sha": "5dc209f4694a"
+    }
+  }
+}
