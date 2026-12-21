@@ -1,0 +1,14 @@
+{
+  "files": {
+    "packages/cli/src/bundled-skills/install.ts": {
+      "name": "Skill file installation",
+      "description": "Detects supported agent directories and copies bundled instructions to the chosen scope.",
+      "sha": "8a4368e61896"
+    },
+    "packages/cli/src/bundled-skills/registry.ts": {
+      "name": "Bundled instructions",
+      "description": "Embeds the workspace and review guides and lists the skills available for installation.",
+      "sha": "540a5fef6123"
+    }
+  }
+}

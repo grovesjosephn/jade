@@ -1,12 +1,18 @@
 import { defineCommand } from "citty";
 import { resolve } from "path";
-import { intro, outro, cancel, log, setJsonMode } from "../adapters/ui.ts";
-import { getBarePath, getCurrentWorkspace, listWorktreeDirs } from "../core/layout.ts";
+import * as Effect from "effect/Effect";
+import { intro, outro, log, setJsonMode } from "../adapters/ui.ts";
+import { currentHubWorkspace, findUnmanagedCheckout, getBarePath, insideUnmanaged, listWorktreeDirs } from "../core/layout.ts";
 import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
-import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
-import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
-import { hasWorkspaceMarker, readWorkspaceMeta, writeWorkspaceMeta, type WorkspaceMeta } from "../core/workspace-meta.ts";
+import type { GitBackend } from "../adapters/git-backend.ts";
+import type { FileSystemBackend } from "../adapters/fs-backend.ts";
+import type { ConfigBackend } from "../core/config-backend.ts";
+import { CommandFailed } from "../runtime/errors.ts";
+import { attemptOrDie } from "../runtime/instrument.ts";
+import { effectCommand, runCommand } from "../runtime/runtime.ts";
+import { Config, CurrentDirectory, Files, Git } from "../runtime/services.ts";
+import { readWorkspaceMeta } from "../core/workspace-meta.ts";
+import { planAdoption, writeAdoption } from "../core/workspace-adopt.ts";
 import { copyEnvToWorktree } from "../core/env.ts";
 import { buildAttention, collectApps, type AppReport, type Attention } from "../core/health.ts";
 import type { JadeConfig } from "../core/config.ts";
@@ -96,14 +102,6 @@ async function fixMissingEnv(ctx: FixContext, app: AppReport): Promise<FixOutcom
   return copied ? { status: "fixed", detail: "copied .env" } : { status: "skipped", detail: "could not copy .env" };
 }
 
-/** Older partial workspaces use the same expected branch as new subsets. */
-function subsetMetaFor(workspace: ResolvedWorkspace): WorkspaceMeta | null {
-  if (workspace.isMain) return null;
-  const present = workspace.apps.filter((a) => a.present);
-  if (present.length === 0 || present.length === workspace.apps.length) return null;
-  return { kind: "subset", branches: Object.fromEntries(present.map((a) => [a.name, workspace.name])) };
-}
-
 /**
  * Diagnose one workspace and apply the safe fixes. Each attention kind maps to a
  * direct function call — the `fix` strings `jade status --json` prints are
@@ -123,18 +121,17 @@ export async function doctorWorkspace(
 
   // A workspace made before subset metadata existed expects every app. Adopt the
   // apps it holds as its subset, then diagnose against that.
-  const adopted =
-    opts.adopt && !meta && !(await hasWorkspaceMarker(workspace.path, fs)) ? subsetMetaFor(workspace) : null;
-  if (adopted) {
-    const kept = Object.keys(adopted.branches).length;
-    if (!opts.dryRun) await writeWorkspaceMeta(workspace.path, adopted, fs, "wx");
-    meta = adopted;
+  const adoption = opts.adopt ? await planAdoption(workspace, fs) : null;
+  if (adoption?.ok) {
+    const kept = Object.keys(adoption.meta.branches).length;
+    if (!opts.dryRun) await writeAdoption(workspace, adoption, fs);
+    meta = adoption.meta;
     entries.push({
       workspace: workspaceName,
       group: workspaceName,
       app: "(workspace)",
       kind: "adopt",
-      message: `holds ${kept} of ${workspace.apps.length} apps; the rest are reported missing`,
+      message: `holds ${kept} of ${adoption.total} apps; the rest are reported missing`,
       outcome: {
         status: opts.dryRun ? "would-fix" : "fixed",
         detail: `${opts.dryRun ? "record" : "recorded"} ${kept} app${kept === 1 ? "" : "s"} as the workspace's subset (.jade-group.json)`,
@@ -178,115 +175,163 @@ export async function doctorWorkspace(
 
 const ICON: Record<FixOutcome["status"], string> = { fixed: "✔", "would-fix": "→", skipped: "✖" };
 
-export function makeDoctorCommand(
-  git: GitBackend = realGitBackend,
-  fs: FileSystemBackend = realFileSystemBackend,
-  config: ConfigBackend = realConfigBackend
+export interface DoctorArgs {
+  name?: unknown;
+  dryRun?: unknown;
+  addMissing?: unknown;
+  adopt?: unknown;
+  json?: unknown;
+  hub?: unknown;
+  workspace?: unknown;
+}
+
+/** What `jade doctor --json` prints */
+export interface DoctorReport {
+  hub: string;
+  root: string;
+  workspaces: string[];
+  groups: string[];
+  dryRun: boolean;
+  entries: DoctorEntry[];
+}
+
+/**
+ * `jade doctor` as an Effect: find the hub and the workspaces to check, then
+ * diagnose and fix each one (a `jade.doctor.workspace` span apiece, its git
+ * calls nested under it). Refusals are `CommandFailed`. `onStart` runs once
+ * the targets are known, before any fix (the command prints its intro there).
+ *
+ * @public
+ */
+export const doctorEffect = Effect.fn("jade.doctor.report")(function* (
+  args: DoctorArgs,
+  onStart: () => void = () => {}
 ) {
-  return defineCommand({
-    meta: {
-      name: "doctor",
-      description:
-        "Find and fix workspace problems: branch drift, detached HEADs, missing .env files and (with --add-missing) missing worktrees. With --adopt, record a partial workspace's apps as its subset",
-    },
-    args: {
-      name: {
-        type: "positional",
-        description: "Workspace to check (defaults to the current workspace; every workspace when run outside one)",
-        required: false,
-      },
-      dryRun: {
-        type: "boolean",
-        description: "Show what would be fixed without changing anything",
-        default: false,
-      },
-      addMissing: {
-        type: "boolean",
-        description: "Also create worktrees for apps missing from a workspace",
-        default: false,
-      },
-      adopt: {
-        type: "boolean",
+  const git = yield* Git;
+  const files = yield* Files;
+  const config = yield* Config;
+  const cwd = yield* CurrentDirectory;
+  const hub = yield* attemptOrDie("resolveHub", () => resolveHub(args, files.backend, cwd));
+  if (!hub) return yield* new CommandFailed({ message: `Not in a jade hub. Run 'jade init' first.` });
+
+  const allWorkspaces = yield* attemptOrDie("listWorktreeDirs", () => listWorktreeDirs(hub, files.backend));
+  const explicit = args.name as string | undefined;
+  const current = yield* attemptOrDie("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, files.backend));
+  // Checking every workspace is harmless from anywhere; repairing them all isn't
+  // what someone inside a checkout of their own asked for.
+  if (!explicit && !current && !args.dryRun) {
+    const checkout = yield* attemptOrDie("findUnmanagedCheckout", () => findUnmanagedCheckout(hub, cwd, files.backend));
+    if (checkout) {
+      return yield* new CommandFailed({
+        message: insideUnmanaged(checkout, "Name one: jade doctor <workspace>, or check them all with --dry-run."),
+      });
+    }
+  }
+  const targets = explicit ? [explicit] : current ? [current] : allWorkspaces;
+
+  for (const name of targets) {
+    if (!allWorkspaces.includes(name)) {
+      return yield* new CommandFailed({ message: `Workspace '${name}' not found. See 'jade workspace list'.` });
+    }
+  }
+
+  const opts = { dryRun: Boolean(args.dryRun), addMissing: Boolean(args.addMissing), adopt: Boolean(args.adopt) };
+  const jadeConfig = yield* attemptOrDie("readConfig", () => config.backend.readConfig(hub));
+  onStart();
+
+  const entries: DoctorEntry[] = [];
+  for (const name of targets) {
+    const found = yield* attemptOrDie("doctorWorkspace", () =>
+      doctorWorkspace(hub, name, git.backend, files.backend, jadeConfig, opts)
+    ).pipe(Effect.withSpan("jade.doctor.workspace", { attributes: { "jade.workspace": name } }));
+    entries.push(...found);
+  }
+  return { hub, root: hub, workspaces: targets, groups: targets, dryRun: opts.dryRun, entries } satisfies DoctorReport;
+});
+
+function printDoctor(report: DoctorReport): void {
+  const { entries, workspaces: targets } = report;
+  if (entries.length === 0) {
+    log.success(`No problems in ${targets.length === 1 ? `'${targets[0]}'` : `${targets.length} workspaces`}`);
+  } else {
+    for (const name of targets) {
+      const forWorkspace = entries.filter((e) => e.workspace === name);
+      if (forWorkspace.length === 0) continue;
+      log.message(
+        `${name}\n` +
+          forWorkspace
+            .map((e) => `  ${ICON[e.outcome.status]} ${e.app}: ${e.message}\n      ${e.outcome.detail}`)
+            .join("\n")
+      );
+    }
+  }
+  const fixed = entries.filter((e) => e.outcome.status === "fixed").length;
+  const would = entries.filter((e) => e.outcome.status === "would-fix").length;
+  const unresolved = entries.filter((e) => e.outcome.status === "skipped").length;
+  const parts = [
+    fixed ? `${fixed} fixed` : "",
+    would ? `${would} would be fixed` : "",
+    unresolved ? `${unresolved} need attention` : "",
+  ].filter(Boolean);
+  outro(parts.length > 0 ? parts.join(", ") : `All clear`);
+}
+
+export function makeDoctorCommand(git?: GitBackend, fs?: FileSystemBackend, config?: ConfigBackend) {
+  return effectCommand(
+    defineCommand({
+      meta: {
+        name: "doctor",
         description:
-          "For a default-shape workspace that holds only some of the hub's apps, record those apps as its subset so the rest stop being reported missing",
-        default: false,
+          "Find and fix workspace problems: branch drift, detached HEADs, missing .env files and (with --add-missing) missing worktrees. With --adopt, record a partial workspace's apps as its subset",
       },
-      json: {
-        type: "boolean",
-        description: "Print machine-readable JSON instead of plain text",
-        default: false,
+      args: {
+        name: {
+          type: "positional",
+          description: "Workspace to check (defaults to the current workspace; every workspace when run outside one)",
+          required: false,
+        },
+        dryRun: {
+          type: "boolean",
+          description: "Show what would be fixed without changing anything",
+          default: false,
+        },
+        addMissing: {
+          type: "boolean",
+          description: "Also create worktrees for apps missing from a workspace",
+          default: false,
+        },
+        adopt: {
+          type: "boolean",
+          description:
+            "For a default-shape workspace that holds only some of the hub's apps, record those apps as its subset so the rest stop being reported missing",
+          default: false,
+        },
+        json: {
+          type: "boolean",
+          description: "Print machine-readable JSON instead of plain text",
+          default: false,
+        },
+        ...hubArgs,
       },
-      ...hubArgs,
-    },
-    async run({ args }) {
-      const hub = await resolveHub(args, fs);
-
-      if (!hub) {
-        cancel(`Not in a jade hub. Run 'jade init' first.`);
-        process.exit(1);
-      }
-
-      const allWorkspaces = await listWorktreeDirs(hub, fs);
-      const explicit = args.name as string | undefined;
-      const current = getCurrentWorkspace(hub, process.cwd());
-      const targets = explicit ? [explicit] : current ? [current] : allWorkspaces;
-
-      for (const name of targets) {
-        if (!allWorkspaces.includes(name)) {
-          cancel(`Workspace '${name}' not found. See 'jade workspace list'.`);
-          process.exit(1);
-        }
-      }
-
-      const asJson = args.json as boolean;
-      const opts = { dryRun: args.dryRun as boolean, addMissing: args.addMissing as boolean, adopt: args.adopt as boolean };
-      const jadeConfig = await config.readConfig(hub);
-
-      setJsonMode(asJson);
-      if (!asJson) intro(opts.dryRun ? `jade doctor (dry run)` : `jade doctor`);
-
-      const entries: DoctorEntry[] = [];
-      for (const name of targets) {
-        entries.push(...(await doctorWorkspace(hub, name, git, fs, jadeConfig, opts)));
-      }
-
-      const unresolved = entries.filter((e) => e.outcome.status === "skipped");
-
-      if (asJson) {
-        // `root` and `groups` are the pre-0.4 names, kept so older readers keep working.
-        console.log(JSON.stringify({ hub, root: hub, workspaces: targets, groups: targets, dryRun: opts.dryRun, entries }));
-      } else if (entries.length === 0) {
-        log.success(`No problems in ${targets.length === 1 ? `'${targets[0]}'` : `${targets.length} workspaces`}`);
-      } else {
-        for (const name of targets) {
-          const forWorkspace = entries.filter((e) => e.workspace === name);
-          if (forWorkspace.length === 0) continue;
-          log.message(
-            `${name}\n` +
-              forWorkspace
-                .map((e) => `  ${ICON[e.outcome.status]} ${e.app}: ${e.message}\n      ${e.outcome.detail}`)
-                .join("\n")
-          );
-        }
-      }
-
-      if (!asJson) {
-        const fixed = entries.filter((e) => e.outcome.status === "fixed").length;
-        const would = entries.filter((e) => e.outcome.status === "would-fix").length;
-        const parts = [
-          fixed ? `${fixed} fixed` : "",
-          would ? `${would} would be fixed` : "",
-          unresolved.length ? `${unresolved.length} need attention` : "",
-        ].filter(Boolean);
-        outro(parts.length > 0 ? parts.join(", ") : `All clear`);
-      }
-
-      // Non-zero while anything is still wrong, including what a dry run
-      // would fix, so `jade doctor --dry-run` works as a check.
-      const pending = entries.filter((e) => e.outcome.status !== "fixed").length;
-      if (pending > 0) process.exit(1);
-    },
-  });
+      async run({ args }) {
+        const asJson = Boolean(args.json);
+        const program = Effect.gen(function* () {
+          const report = yield* doctorEffect(args, () => {
+            setJsonMode(asJson);
+            if (!asJson) intro(args.dryRun ? `jade doctor (dry run)` : `jade doctor`);
+          });
+          if (asJson) console.log(JSON.stringify(report));
+          else printDoctor(report);
+          // Non-zero while anything is still wrong, including what a dry run
+          // would fix, so `jade doctor --dry-run` works as a check.
+          if (report.entries.some((e) => e.outcome.status !== "fixed")) {
+            return yield* new CommandFailed({ message: "problems remain", silent: true });
+          }
+        });
+        await runCommand(program, { name: "doctor", backends: { git, fs, config } });
+      },
+    })
+  );
 }
 
 export default makeDoctorCommand();

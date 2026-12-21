@@ -1,0 +1,34 @@
+{
+  "files": {
+    "packages/cli/src/commands/workspace/add.ts": {
+      "name": "Workspace add compatibility",
+      "description": "Handles the old workspace creation spelling and the --repo form for adding one app.",
+      "sha": "86428f7e84a5"
+    },
+    "packages/cli/src/commands/workspace/index.ts": {
+      "name": "Workspace command group",
+      "description": "Registers creation, listing, removal and update operations under workspace.",
+      "sha": "740922f2e279"
+    },
+    "packages/cli/src/commands/workspace/list.ts": {
+      "name": "List managed workspaces",
+      "description": "Displays the workspaces available through the workspace command group.",
+      "sha": "aad6216a825a"
+    },
+    "packages/cli/src/commands/workspace/new.ts": {
+      "name": "Create a workspace",
+      "description": "Adds worktrees, copies environment files and reconciles surviving directories after an interruption.",
+      "sha": "ec2e5d4eb408"
+    },
+    "packages/cli/src/commands/workspace/remove.ts": {
+      "name": "Remove a workspace",
+      "description": "Removes a workspace’s worktrees and cleans up the workspace directory.",
+      "sha": "e6437903153c"
+    },
+    "packages/cli/src/commands/workspace/update.ts": {
+      "name": "Merge upstream changes",
+      "description": "Merges each app’s latest default branch into its workspace branch.",
+      "sha": "a2c101498eb2"
+    }
+  }
+}

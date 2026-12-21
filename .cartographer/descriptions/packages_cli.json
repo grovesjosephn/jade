@@ -1,0 +1,14 @@
+{
+  "files": {
+    "packages/cli/commands.ts": {
+      "name": "Command directory",
+      "description": "Maps command names and shortcuts to lazy imports so help can load quickly.",
+      "sha": "7624fb6eea8f"
+    },
+    "packages/cli/index.ts": {
+      "name": "CLI entry point",
+      "description": "Hands shell arguments to citty and starts the selected command.",
+      "sha": "eef919a7bd86"
+    }
+  }
+}

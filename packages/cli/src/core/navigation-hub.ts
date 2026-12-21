@@ -108,7 +108,7 @@ function createHubNavigation(hub: string, deps: HubNavigationDeps = {}): Navigat
         const worktrees = await listWorktrees(resolve(getBarePath(hubPath), app));
         for (const wt of worktrees) {
           if (wt.bare || wt.prunable) continue;
-          if (isManagedWorktreePath(hubSpellings, app, wt.path)) continue;
+          if (isManagedWorktreePath(hubSpellings, app, wt.path, workspaceNames)) continue;
           let name = unmanagedTargetName(app, wt);
           for (let n = 2; taken.has(name); n++) name = `${unmanagedTargetName(app, wt)}~${n}`;
           taken.add(name);

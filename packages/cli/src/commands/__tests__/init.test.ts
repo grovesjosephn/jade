@@ -58,6 +58,27 @@ describe("init command", () => {
     expect(jadeConfig.orgUrl).toBe("https://github.com/myorg");
   });
 
+  test("finishes writing a hub when interrupted during initialization", async () => {
+    tempDir = await createTempDir();
+    const hubPath = join(tempDir.path, "workspace");
+    const { fs } = createMockFileSystemBackend();
+    const { config, getState } = createMockConfigBackend();
+    const mkdirp = fs.mkdirp;
+    fs.mkdirp = async (path) => {
+      if (path === join(hubPath, ".bare")) {
+        process.emit("SIGTERM");
+        await Promise.resolve();
+      }
+      await mkdirp(path);
+    };
+    const init = makeInitCommand(fs, config);
+    await expectsExit(async () => void (await init.run!({ args: { path: hubPath } } as any)), 143);
+
+    expect(await fs.pathExists(join(hubPath, "main"))).toBe(true);
+    expect(await fs.pathExists(join(hubPath, "workspace"))).toBe(true);
+    expect(getState(hubPath)).toBeDefined();
+  });
+
   test("errors when workspace already exists", async () => {
     tempDir = await createTempDir();
     const hubPath = join(tempDir.path, "workspace");

@@ -2,14 +2,19 @@ import { defineCommand } from "citty";
 import { currentHubWorkspace, getCurrentWorkspace, listWorktreeDirs } from "../core/layout.ts";
 import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
 import { readWorkspaceMeta } from "../core/workspace-meta.ts";
-import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
+import * as Effect from "effect/Effect";
+import type { GitBackend } from "../adapters/git-backend.ts";
 import { buildAttention, collectApps, type AppReport, type Attention } from "../core/health.ts";
-import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
-import { defaultRunHerdrTui, findTuiWorkspaceByLabel, type HerdrTuiRunner } from "../adapters/herdr-tui.ts";
+import type { FileSystemBackend } from "../adapters/fs-backend.ts";
+import type { ConfigBackend } from "../core/config-backend.ts";
+import { findTuiWorkspaceByLabel, type HerdrTuiRunner } from "../adapters/herdr-tui.ts";
 import pkg from "../../package.json" with { type: "json" };
 import { hubArgs } from "../core/hub.ts";
-import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import { type BackendError, CommandFailed } from "../runtime/errors.ts";
+import { attempt, attemptOrDie } from "../runtime/instrument.ts";
+import { effectCommand, runCommand } from "../runtime/runtime.ts";
+import { Config, CurrentDirectory, Files, Git, GitDiscovery, HerdrTui } from "../runtime/services.ts";
 import { type PreHubContext, homesScope, resolveLocation } from "../core/context.ts";
 import { describeStandaloneWorkspaces, type StandaloneWorkspaceReport } from "../core/workspace-standalone.ts";
 
@@ -27,6 +32,7 @@ export function resolveStatusTarget(opts: {
   explicitName?: string;
   summary: boolean;
   cwd: string;
+  /** The workspace `cwd` is in, when the caller has checked it's one; worked out from the path otherwise */
   current?: string | null;
 }): StatusTarget {
   if (opts.explicitName) return { view: "workspace", name: opts.explicitName };
@@ -51,16 +57,6 @@ interface HerdrTuiReport {
   workspaceId: string | null;
 }
 
-/**
- * Raised for an unknown workspace name so the single catch below can render a
- * helpful message instead of a bare stringified error.
- */
-class WorkspaceNotFoundError extends Error {
-  constructor(readonly workspaceName: string, readonly available: string[]) {
-    super(`workspace '${workspaceName}' not found`);
-  }
-}
-
 function printStatus(hub: string, orgUrl: string | undefined, workspaces: string[]): void {
   const lines: string[] = [
     `version: ${pkg.version}`,
@@ -78,13 +74,6 @@ function printStatus(hub: string, orgUrl: string | undefined, workspaces: string
     }
   }
   console.log(lines.join("\n"));
-}
-
-function printStatusJson(hub: string, orgUrl: string | undefined, workspaces: string[]): void {
-  console.log(
-    // `root` and `groups` are the pre-0.4 names, kept so older readers keep working.
-    JSON.stringify({ view: "hub", stage: "hub", version: pkg.version, hub, root: hub, orgUrl, workspaces, groups: workspaces })
-  );
 }
 
 const STAGE_LABELS: Record<PreHubContext["stage"], string> = {
@@ -133,26 +122,6 @@ function printStandaloneStatus(context: PreHubContext, workspaces: StandaloneWor
 }
 
 /**
- * `view: "standalone"`, never "hub": there is no hub path to report, and
- * readers that look for a hub (the herdr-app mod) must not mistake this for one.
- */
-function printStandaloneStatusJson(context: PreHubContext, workspaces: StandaloneWorkspaceReport[]): void {
-  console.log(
-    JSON.stringify({
-      view: "standalone",
-      stage: context.stage,
-      version: pkg.version,
-      scope: homesScope(context.homes),
-      homes: context.homes,
-      currentHome: context.currentHome,
-      current: context.current?.name ?? null,
-      workspaces,
-      unmanaged: context.unmanaged,
-    })
-  );
-}
-
-/**
  * The workspace name plus the apps actually checked out here, one per line with
  * their branch. Deliberately terse — everything else (working-tree state, env
  * gaps, missing apps, herdr-tui, the actionable `attention` list) stays available
@@ -194,181 +163,265 @@ function printWorkspaceStatus(workspace: ResolvedWorkspace, apps: AppReport[]): 
   console.log(lines.join("\n"));
 }
 
-function printWorkspaceStatusJson(
-  hub: string,
-  orgUrl: string | undefined,
-  workspace: ResolvedWorkspace,
-  apps: AppReport[],
-  herdr: HerdrTuiReport | null,
-  attention: Attention[]
-): void {
-  console.log(
-    JSON.stringify({
-      view: "workspace",
-      stage: "hub",
-      version: pkg.version,
-      hub,
-      root: hub,
-      orgUrl,
-      workspace: workspace.name,
-      path: workspace.path,
-      isMain: workspace.isMain,
-      ...(herdr ? { herdr } : {}),
-      apps,
-      attention,
-    })
-  );
-}
-
 /**
  * Query herdr-tui for whether this workspace is open in the current session. Best
  * effort by design: status must never fail because herdr-tui is unreachable.
  */
-async function collectHerdrTui(
-  workspaceName: string,
-  runHerdrTui: HerdrTuiRunner
-): Promise<HerdrTuiReport | null> {
+const collectHerdrTui = Effect.fn("jade.status.herdr")(function* (workspaceName: string) {
   if (process.env.HERDR_ENV !== "1") return null;
+  const herdr = yield* HerdrTui;
+  return yield* herdr.run(["workspace", "list"]).pipe(
+    Effect.map((listOutput): HerdrTuiReport => {
+      const found = findTuiWorkspaceByLabel(listOutput, workspaceName);
+      if (!found) return { open: false, focused: false, workspaceId: null };
+      return { open: true, focused: found.focused, workspaceId: found.workspaceId };
+    }),
+    Effect.orElseSucceed(() => null)
+  );
+});
 
-  try {
-    const found = findTuiWorkspaceByLabel(await runHerdrTui(["workspace", "list"]), workspaceName);
-    if (!found) return { open: false, focused: false, workspaceId: null };
-    return { open: true, focused: found.focused, workspaceId: found.workspaceId };
-  } catch {
-    return null;
+const notFound = (name: string, available: string[]) =>
+  new CommandFailed({
+    raw: true,
+    message:
+      `jade status: workspace '${name}' not found.\n` +
+      (available.length > 0
+        ? `  Available: ${available.join(", ")}`
+        : `  No workspaces yet. Create one with 'jade new <name>'.`),
+  });
+
+/** What `jade status` found, before it's printed as text or JSON */
+export type StatusReport =
+  | { view: "standalone"; context: PreHubContext; workspaces: StandaloneWorkspaceReport[]; explicit: boolean }
+  | { view: "hub"; hub: string; orgUrl: string | undefined; workspaces: string[] }
+  | {
+      view: "workspace";
+      hub: string;
+      orgUrl: string | undefined;
+      workspace: ResolvedWorkspace;
+      apps: AppReport[];
+      /** Only gathered for the JSON view */
+      herdr: HerdrTuiReport | null;
+      attention: Attention[];
+    };
+
+export interface StatusArgs {
+  name?: unknown;
+  hub?: unknown;
+  workspace?: unknown;
+  summary?: unknown;
+  root?: unknown;
+}
+
+/**
+ * `jade status` as an Effect: resolve where we are, then report the hub, one
+ * workspace, or the clones before a hub. `full` gathers what only the JSON
+ * view shows (working-tree detail, herdr-tui). Refusals are `CommandFailed`.
+ *
+ * @public
+ */
+export const statusReportEffect = Effect.fn("jade.status.report")(function* (args: StatusArgs, full: boolean) {
+  const files = yield* Files;
+  const discovery = yield* GitDiscovery;
+  const cwd = yield* CurrentDirectory;
+  const location = yield* attemptOrDie("resolveLocation", () =>
+    resolveLocation(args, { fs: files.backend, git: discovery.backend, cwd })
+  );
+  yield* Effect.annotateCurrentSpan("jade.stage", location.stage);
+
+  if (location.stage === "none") {
+    return yield* new CommandFailed({
+      raw: true,
+      message:
+        "jade status: not in a jade hub, a git clone, or a folder of clones.\n" +
+        "  Run it inside a clone to start with 'jade new <name>', or make a hub with 'jade init'.",
+    });
+  }
+
+  if (location.stage !== "hub") {
+    const all = yield* attemptOrDie("describeStandaloneWorkspaces", () =>
+      describeStandaloneWorkspaces(location, discovery.backend)
+    );
+    const name = args.name as string | undefined;
+    if (name && !all.some((w) => w.name === name)) return yield* notFound(name, all.map((w) => w.name));
+    rootFlag(args.root);
+    const shown = name ? all.filter((w) => w.name === name) : all;
+    return { view: "standalone", context: location, workspaces: shown, explicit: Boolean(name) } satisfies StatusReport;
+  }
+
+  const hub = location.hub;
+  const git = yield* Git;
+  const config = yield* Config;
+  // Any other failure reads as `jade status: <error>`, as it always has.
+  const failed = (e: BackendError) => new CommandFailed({ raw: true, message: `jade status: ${e.cause}` });
+
+  const jadeConfig = yield* config.readConfig(hub).pipe(Effect.mapError(failed));
+  const current = yield* attempt("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, files.backend)).pipe(
+    Effect.mapError(failed)
+  );
+  const target = resolveStatusTarget({
+    hub,
+    explicitName: args.name as string | undefined,
+    summary: Boolean(args.summary) || rootFlag(args.root),
+    cwd,
+    current,
+  });
+
+  if (target.view === "hub") {
+    const workspaces = yield* attempt("listWorktreeDirs", () => listWorktreeDirs(hub, files.backend)).pipe(
+      Effect.mapError(failed)
+    );
+    return { view: "hub", hub, orgUrl: jadeConfig.orgUrl, workspaces } satisfies StatusReport;
+  }
+
+  yield* Effect.annotateCurrentSpan("jade.workspace", target.name);
+  const workspace = yield* attempt("resolveWorkspace", () => resolveWorkspace(hub, target.name, files.backend)).pipe(
+    Effect.mapError(failed)
+  );
+  if (!workspace.exists) {
+    const available = yield* attempt("listWorktreeDirs", () => listWorktreeDirs(hub, files.backend)).pipe(
+      Effect.mapError(failed)
+    );
+    return yield* notFound(target.name, available);
+  }
+
+  const meta = yield* attempt("readWorkspaceMeta", () => readWorkspaceMeta(workspace.path, files.backend)).pipe(
+    Effect.mapError(failed)
+  );
+  const apps = yield* attempt("collectApps", () =>
+    collectApps(hub, workspace, git.backend, files.backend, jadeConfig, meta, full)
+  ).pipe(Effect.mapError(failed));
+  // Only the JSON view carries the full picture, so only it pays for the
+  // extra gathering — including the herdr-tui subprocess.
+  const herdr = full ? yield* collectHerdrTui(workspace.name) : null;
+  return {
+    view: "workspace",
+    hub,
+    orgUrl: jadeConfig.orgUrl,
+    workspace,
+    apps,
+    herdr,
+    attention: buildAttention(workspace, apps),
+  } satisfies StatusReport;
+});
+
+/**
+ * The object `jade status --json` prints for a report
+ *
+ * @public
+ */
+export function statusJson(report: StatusReport): Record<string, unknown> {
+  switch (report.view) {
+    case "standalone":
+      return {
+        view: "standalone",
+        stage: report.context.stage,
+        version: pkg.version,
+        scope: homesScope(report.context.homes),
+        homes: report.context.homes,
+        currentHome: report.context.currentHome,
+        current: report.context.current?.name ?? null,
+        workspaces: report.workspaces,
+        unmanaged: report.context.unmanaged,
+      };
+    case "hub":
+      // `root` and `groups` are the pre-0.4 names, kept so older readers keep working.
+      return {
+        view: "hub",
+        stage: "hub",
+        version: pkg.version,
+        hub: report.hub,
+        root: report.hub,
+        orgUrl: report.orgUrl,
+        workspaces: report.workspaces,
+        groups: report.workspaces,
+      };
+    case "workspace":
+      return {
+        view: "workspace",
+        stage: "hub",
+        version: pkg.version,
+        hub: report.hub,
+        root: report.hub,
+        orgUrl: report.orgUrl,
+        workspace: report.workspace.name,
+        path: report.workspace.path,
+        isMain: report.workspace.isMain,
+        ...(report.herdr ? { herdr: report.herdr } : {}),
+        apps: report.apps,
+        attention: report.attention,
+      };
+  }
+}
+
+/**
+ * `jade status --json`'s object, as an Effect (for MCP and other embedders)
+ *
+ * @public
+ */
+export const statusEffect = (args: StatusArgs) => Effect.map(statusReportEffect(args, true), statusJson);
+
+function printReport(report: StatusReport): void {
+  switch (report.view) {
+    case "standalone":
+      return printStandaloneStatus(report.context, report.workspaces, report.explicit);
+    case "hub":
+      return printStatus(report.hub, report.orgUrl, report.workspaces);
+    case "workspace":
+      return printWorkspaceStatus(report.workspace, report.apps);
   }
 }
 
 export function makeStatusCommand(
-  git: GitBackend = realGitBackend,
-  runHerdrTui: HerdrTuiRunner = defaultRunHerdrTui,
-  fs: FileSystemBackend = realFileSystemBackend,
-  config: ConfigBackend = realConfigBackend,
-  discovery: GitDiscoveryBackend = realGitDiscoveryBackend,
+  git?: GitBackend,
+  runHerdrTui?: HerdrTuiRunner,
+  fs?: FileSystemBackend,
+  config?: ConfigBackend,
+  discovery?: GitDiscoveryBackend,
   cwd?: string
 ) {
-  return defineCommand({
-    meta: {
-      name: "status",
-      description:
-        "Show status. Inside a workspace, reports that workspace's apps, branches and gaps; elsewhere in the hub, lists jade version, the hub, org URL and workspaces; before a hub, names the stage, the home clones and jade's workspaces",
-    },
-    args: {
-      name: {
-        type: "positional",
-        description: "Workspace to report on (defaults to the current workspace, if any)",
-        required: false,
+  return effectCommand(
+    defineCommand({
+      meta: {
+        name: "status",
+        description:
+          "Show status. Inside a workspace, reports that workspace's apps, branches and gaps; elsewhere in the hub, lists jade version, the hub, org URL and workspaces; before a hub, names the stage, the home clones and jade's workspaces",
       },
-      ...hubArgs,
-      summary: {
-        type: "boolean",
-        description: "Show the hub summary even when run from inside a workspace",
-        default: false,
+      args: {
+        name: {
+          type: "positional",
+          description: "Workspace to report on (defaults to the current workspace, if any)",
+          required: false,
+        },
+        ...hubArgs,
+        summary: {
+          type: "boolean",
+          description: "Show the hub summary even when run from inside a workspace",
+          default: false,
+        },
+        root: {
+          type: "boolean",
+          description: "Deprecated: use --summary",
+          default: false,
+        },
+        json: {
+          type: "boolean",
+          description: "Print machine-readable JSON instead of plain text",
+          default: false,
+        },
       },
-      root: {
-        type: "boolean",
-        description: "Deprecated: use --summary",
-        default: false,
-      },
-      json: {
-        type: "boolean",
-        description: "Print machine-readable JSON instead of plain text",
-        default: false,
-      },
-    },
-    async run({ args }) {
-      const location = await resolveLocation(args, { fs, git: discovery, cwd: cwd ?? process.cwd() });
-
-      if (location.stage === "none") {
-        console.error(
-          "jade status: not in a jade hub, a git clone, or a folder of clones.\n" +
-            "  Run it inside a clone to start with 'jade new <name>', or make a hub with 'jade init'."
+      async run({ args }) {
+        const asJson = Boolean(args.json);
+        await runCommand(
+          Effect.map(statusReportEffect(args, asJson), (report) => {
+            if (asJson) console.log(JSON.stringify(statusJson(report)));
+            else printReport(report);
+          }),
+          { name: "status", backends: { git, herdrTui: runHerdrTui, fs, config, discovery, cwd } }
         );
-        process.exit(1);
-      }
-
-      if (location.stage !== "hub") {
-        const all = await describeStandaloneWorkspaces(location, discovery);
-        const name = args.name as string | undefined;
-        if (name && !all.some((w) => w.name === name)) {
-          console.error(
-            `jade status: workspace '${name}' not found.\n` +
-              (all.length > 0
-                ? `  Available: ${all.map((w) => w.name).join(", ")}`
-                : `  No workspaces yet. Create one with 'jade new <name>'.`)
-          );
-          process.exit(1);
-        }
-        rootFlag(args.root);
-        const shown = name ? all.filter((w) => w.name === name) : all;
-        if (args.json) printStandaloneStatusJson(location, shown);
-        else printStandaloneStatus(location, shown, Boolean(name));
-        return;
-      }
-
-      const hub = location.hub;
-
-      try {
-        const jadeConfig = await config.readConfig(hub);
-        const target = resolveStatusTarget({
-          hub,
-          explicitName: args.name as string | undefined,
-          summary: Boolean(args.summary) || rootFlag(args.root),
-          cwd: process.cwd(),
-          current: await currentHubWorkspace(hub, process.cwd(), fs),
-        });
-
-        if (target.view === "hub") {
-          const workspaces = await listWorktreeDirs(hub, fs);
-          if (args.json) {
-            printStatusJson(hub, jadeConfig.orgUrl, workspaces);
-          } else {
-            printStatus(hub, jadeConfig.orgUrl, workspaces);
-          }
-          return;
-        }
-
-        const workspace = await resolveWorkspace(hub, target.name, fs);
-
-        if (!workspace.exists) {
-          throw new WorkspaceNotFoundError(target.name, await listWorktreeDirs(hub, fs));
-        }
-
-        const asJson = args.json as boolean;
-        const meta = await readWorkspaceMeta(workspace.path, fs);
-        const apps = await collectApps(hub, workspace, git, fs, jadeConfig, meta, asJson);
-
-        if (!asJson) {
-          printWorkspaceStatus(workspace, apps);
-          return;
-        }
-
-        // Only the JSON view carries the full picture, so only it pays for the
-        // extra gathering — including the herdr-tui subprocess.
-        const herdr = await collectHerdrTui(workspace.name, runHerdrTui);
-        printWorkspaceStatusJson(
-          hub,
-          jadeConfig.orgUrl,
-          workspace,
-          apps,
-          herdr,
-          buildAttention(workspace, apps)
-        );
-      } catch (error) {
-        if (error instanceof WorkspaceNotFoundError) {
-          console.error(
-            `jade status: workspace '${error.workspaceName}' not found.\n` +
-              (error.available.length > 0
-                ? `  Available: ${error.available.join(", ")}`
-                : `  No workspaces yet. Create one with 'jade new <name>'.`)
-          );
-        } else {
-          console.error(`jade status: ${error}`);
-        }
-        process.exit(1);
-      }
-    },
-  });
+      },
+    })
+  );
 }
 
 export default makeStatusCommand();

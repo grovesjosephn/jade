@@ -1,0 +1,1031 @@
+{
+  "schema": "cartographer/boundaries@1",
+  "nodes": [
+    {
+      "id": "packages/cli",
+      "label": "Jade CLI",
+      "kind": "ui",
+      "paths": [
+        "packages/cli"
+      ],
+      "lineage": {
+        "files": [
+          "018cc96a",
+          "02bc2209",
+          "13781cea",
+          "1ac438ec",
+          "2601e9f4",
+          "26bfadc3",
+          "2aef85a2",
+          "2cf7a2d9",
+          "32a4451a",
+          "33386df2",
+          "33e8307e",
+          "37558c8a",
+          "44864d09",
+          "484a7b52",
+          "4a587ba6",
+          "4cc76316",
+          "4ddc1cad",
+          "515d26b1",
+          "517dce2f",
+          "52284716",
+          "54bfffb0",
+          "56011ad5",
+          "56039356",
+          "57e366c6",
+          "5820ec3c",
+          "59e6cf01",
+          "5cb871a6",
+          "5d953397",
+          "5dda951f",
+          "60a3606f",
+          "66d6d1d4",
+          "6ae515fe",
+          "6dfccc68",
+          "7310287a",
+          "73fe253a",
+          "75f347ac",
+          "75f8a32d",
+          "7bb542eb",
+          "7d7a7c27",
+          "826d3c56",
+          "853e85f6",
+          "8ea10d5e",
+          "8f268b39",
+          "9e28359c",
+          "a0ec8184",
+          "a9548857",
+          "a97316fb",
+          "a97c7c79",
+          "ad94f081",
+          "ad9fadcd",
+          "b20aaa3c",
+          "b3bb2b41",
+          "b71c889e",
+          "b891abb8",
+          "bc5708f7",
+          "bfcd5084",
+          "c0b0527e",
+          "c55cd120",
+          "caa367aa",
+          "d14d6684",
+          "d2b7c96e",
+          "d393a2bd",
+          "d60298e6",
+          "d81a17bb",
+          "ee2acead",
+          "f2114830",
+          "f483754c",
+          "f63c7e29",
+          "f869e363",
+          "fa977712",
+          "fd97150a",
+          "fda3718d",
+          "fded05a8",
+          "ffec4fc5"
+        ],
+        "edges": [
+          "005e6678",
+          "00c80212",
+          "017f3bac",
+          "01ab9eb8",
+          "02e742c2",
+          "033ca740",
+          "0376fb0a",
+          "06c162f3",
+          "072279df",
+          "07b097e8",
+          "07dbbb8a",
+          "07ec7055",
+          "088073ac",
+          "0b4689bb",
+          "0e4a80e1",
+          "0f7c9e8c",
+          "0fb47014",
+          "0fe9fb8d",
+          "100805b4",
+          "103d5105",
+          "105bbb8c",
+          "110fdea6",
+          "114ac7ab",
+          "11a3ee9b",
+          "1252ca0c",
+          "1283b687",
+          "1364cc7e",
+          "13852bb4",
+          "139b8b22",
+          "1631b28d",
+          "172e1efa",
+          "194c14f4",
+          "19e6fb5b",
+          "1e465e99",
+          "1fa21d0a",
+          "1fb960b5",
+          "22630fe2",
+          "2334627e",
+          "23f47415",
+          "26325eb6",
+          "27c688c5",
+          "28b42346",
+          "2953523a",
+          "296fc696",
+          "2aeefff2",
+          "2bff62a4",
+          "2c7c3a54",
+          "2cb1353a",
+          "2cff75f7",
+          "2d62f5f0",
+          "2d771a5d",
+          "2e53b05c",
+          "30f16be6",
+          "311d0c45",
+          "31fb3d3f",
+          "336a47bb",
+          "3483a3a8",
+          "3585482a",
+          "359b78ff",
+          "36d87d9b",
+          "374d4440",
+          "3799e21c",
+          "379f92bd",
+          "37b428a5",
+          "382ddf1d",
+          "3986bc71",
+          "3b2dbf0d",
+          "3c60ffa2",
+          "3e2bf668",
+          "3ef36600",
+          "4022b9f2",
+          "40a393c5",
+          "41ca7d5c",
+          "4404bcf3",
+          "4468ac00",
+          "45e9c327",
+          "46173494",
+          "476ecf20",
+          "499ac8bf",
+          "4a262ca2",
+          "4a2da01c",
+          "4aa1c96a",
+          "4b065444",
+          "4b10cc5b",
+          "4b330f25",
+          "4b3f999d",
+          "4b5f6870",
+          "4b6117c2",
+          "4b9e8add",
+          "4c78212a",
+          "4c8b3fb4",
+          "4cc2e548",
+          "4e7a2368",
+          "4efef7a9",
+          "4f19e13b",
+          "4f503013",
+          "50919b81",
+          "5128083d",
+          "519e0044",
+          "54658424",
+          "55534895",
+          "55f43ca1",
+          "56c43aaa",
+          "58cc31dd",
+          "590147b0",
+          "5ae7ea39",
+          "5c34e0e1",
+          "5c4b84f2",
+          "5c5085c6",
+          "5cd90994",
+          "5d6d1a01",
+          "5f42c2ed",
+          "5fc33923",
+          "60297be1",
+          "61bc865c",
+          "63701958",
+          "63b163f3",
+          "63e077be",
+          "642ac77e",
+          "6507ef94",
+          "65b5f19b",
+          "66433355",
+          "684f20b4",
+          "6899428c",
+          "68ec11c4",
+          "6a1d7c4d",
+          "6ba67da6",
+          "6c30f798",
+          "6c893b13",
+          "6eacabef",
+          "6f65e629",
+          "6fa304be",
+          "712d38ad",
+          "721aec8b",
+          "7260f6fe",
+          "733b5b00",
+          "73e089e4",
+          "74271654",
+          "742f1e92",
+          "746722c3",
+          "74a8c5e8",
+          "75a78bf4",
+          "765dd34d",
+          "77392911",
+          "775d7f05",
+          "77ab9ba0",
+          "7924d951",
+          "7a457d14",
+          "7a9e047a",
+          "7c802159",
+          "7e029430",
+          "7e2deb16",
+          "7e825fde",
+          "7e8635b8",
+          "7fa23000",
+          "7fdf7f25",
+          "8198f254",
+          "824a5f09",
+          "82a2c31d",
+          "8301366c",
+          "83ac8e9f",
+          "856280c7",
+          "860d1d0e",
+          "86c05219",
+          "879fc78c",
+          "8859802d",
+          "88fe5dfa",
+          "8b686f10",
+          "8d1b18ac",
+          "8dab7884",
+          "8e7a95f6",
+          "90356e4e",
+          "904ebffb",
+          "9182e25e",
+          "918607e4",
+          "919a8a1d",
+          "91aac65f",
+          "91c0c8d2",
+          "91e6a709",
+          "94719716",
+          "94c65f4f",
+          "95ea9887",
+          "96172a10",
+          "969632a0",
+          "973fcef2",
+          "97b8daa7",
+          "97f49c44",
+          "9898986d",
+          "98992279",
+          "99325b37",
+          "99ab1401",
+          "9ab97f7e",
+          "9ea39dba",
+          "9f221e00",
+          "a08ff049",
+          "a2380fe3",
+          "a2ef4c0d",
+          "a3b97f93",
+          "a3ea3a31",
+          "a4535341",
+          "a47fd7b8",
+          "a54a673c",
+          "a5e3c664",
+          "a6048792",
+          "a67a20fd",
+          "a733d89b",
+          "a75b7ba3",
+          "a7d58a50",
+          "a7fe6533",
+          "a83a2e1a",
+          "a844e53a",
+          "a9f76d45",
+          "aa866ae1",
+          "aad6e933",
+          "ab710d0b",
+          "ab75bccf",
+          "acf39923",
+          "ad6d3e5e",
+          "adb43840",
+          "ae4b72fe",
+          "ae762deb",
+          "aeda0c94",
+          "af42e28b",
+          "af66a78a",
+          "afbc94eb",
+          "affea3bd",
+          "b082428a",
+          "b0d0f4fe",
+          "b14b78f3",
+          "b14fd6d0",
+          "b152fdb2",
+          "b20a53ae",
+          "b23a842e",
+          "b492064b",
+          "b611a313",
+          "b638c8c0",
+          "ba0d3935",
+          "baf02122",
+          "bcb5da95",
+          "bd1a32a1",
+          "be4a6e68",
+          "c01d50ef",
+          "c0206a17",
+          "c024498e",
+          "c02bf6d9",
+          "c045ceae",
+          "c09d001c",
+          "c0d3660b",
+          "c152870f",
+          "c3461cd9",
+          "c40bc8a1",
+          "c51982a4",
+          "c5bfad3b",
+          "c645226b",
+          "c6732e6d",
+          "c67b5d12",
+          "c6806828",
+          "c6eeb5a6",
+          "c773349a",
+          "c79df3c3",
+          "c7e7ffa5",
+          "c85e52de",
+          "ca5c6c12",
+          "ca735bce",
+          "cc7181f1",
+          "ccf8790e",
+          "cd48f4ff",
+          "cd65c37b",
+          "cdf0fa37",
+          "ceb6574f",
+          "cfcbf494",
+          "d1f1df13",
+          "d45bb50e",
+          "d4bedd47",
+          "d5cd8115",
+          "d63dbbbb",
+          "d659173f",
+          "d79fd6b6",
+          "da9f1cd1",
+          "db55d322",
+          "db57689e",
+          "dbdba678",
+          "dcf46177",
+          "dd6124ec",
+          "dd8cded7",
+          "dee44a90",
+          "df293eab",
+          "e003abec",
+          "e1ffdc08",
+          "e4b39519",
+          "e54640f4",
+          "e55918b7",
+          "e66c697c",
+          "e688f961",
+          "e784c90a",
+          "e87d59fc",
+          "e91b0ecb",
+          "e92e376c",
+          "e93ada5a",
+          "e93db711",
+          "ecc01fbb",
+          "ed608587",
+          "ed94a8c8",
+          "ee37fd86",
+          "ee5d79ec",
+          "ef11f118",
+          "ef4753f4",
+          "ef7bdb37",
+          "f016e5ee",
+          "f05792e9",
+          "f0f40f2f",
+          "f20ce6a7",
+          "f309ec73",
+          "f38ec4f7",
+          "f4b2171b",
+          "f5a00b2c",
+          "f5b235cd",
+          "f6147888",
+          "f7c569f5",
+          "f8504f0d",
+          "f887c2d1",
+          "f8e53d4d",
+          "f93542d2",
+          "f96fe482",
+          "f98929db",
+          "fa001835",
+          "fa492d8e",
+          "fa7ca733",
+          "fa9e5fbe",
+          "fbd3a95b",
+          "fc34b84b",
+          "fd64afe1",
+          "fdeeeeb2",
+          "fe6c66a7",
+          "fffc7571"
+        ]
+      },
+      "summary": "Routes shell commands to workspace operations and loads their implementations on demand."
+    },
+    {
+      "id": "packages/herdr-app",
+      "label": "Herdr desktop",
+      "kind": "ui",
+      "paths": [
+        "packages/herdr-app"
+      ],
+      "lineage": {
+        "files": [
+          "8ce1140d",
+          "cdb8c90f",
+          "f99a2f9a"
+        ],
+        "edges": [
+          "f1ed38c9"
+        ]
+      },
+      "summary": "Installs a desktop panel that pairs Jade workspaces with live Herdr agents."
+    },
+    {
+      "id": "packages/herdr-tui",
+      "label": "Herdr terminal",
+      "kind": "ui",
+      "paths": [
+        "packages/herdr-tui"
+      ],
+      "lineage": {
+        "files": [
+          "057dd719",
+          "272ca2a5",
+          "33d7fa26",
+          "bc499165",
+          "de8ab201",
+          "e40f9b4f",
+          "e6e31365"
+        ],
+        "edges": [
+          "2ce0d0e6",
+          "4ea29d1d",
+          "5211071b",
+          "a58893ef",
+          "c1127153",
+          "c8e076e1",
+          "cbc9ffbb"
+        ]
+      },
+      "summary": "Offers interactive panes and shortcuts for navigating Jade in a terminal."
+    },
+    {
+      "id": "packages/mcp",
+      "label": "MCP server",
+      "kind": "ui",
+      "paths": [
+        "packages/mcp"
+      ],
+      "summary": "Exposes workspace reports and creation to agents over standard input and output."
+    },
+    {
+      "id": "packages/cli/src/adapters",
+      "parent": "packages/cli",
+      "label": "System adapters",
+      "kind": "library",
+      "paths": [
+        "packages/cli/src/adapters"
+      ],
+      "lineage": {
+        "files": [
+          "02bc2209",
+          "2aef85a2",
+          "484a7b52",
+          "517dce2f",
+          "56011ad5",
+          "5820ec3c",
+          "5cb871a6",
+          "5dda951f",
+          "66d6d1d4",
+          "6dfccc68",
+          "73fe253a",
+          "a0ec8184",
+          "a97c7c79",
+          "b71c889e",
+          "b891abb8",
+          "d81a17bb",
+          "f2114830",
+          "f483754c",
+          "ffec4fc5"
+        ],
+        "edges": [
+          "105bbb8c",
+          "1631b28d",
+          "2d62f5f0",
+          "46173494",
+          "4b10cc5b",
+          "4efef7a9",
+          "4f503013",
+          "50919b81",
+          "5128083d",
+          "824a5f09",
+          "8d1b18ac",
+          "99ab1401",
+          "a2380fe3",
+          "a83a2e1a",
+          "c0206a17",
+          "c024498e",
+          "c09d001c",
+          "c645226b",
+          "ed608587",
+          "fa7ca733"
+        ]
+      },
+      "summary": "Connects Jade to disk, Git, shell sessions and terminal tools."
+    },
+    {
+      "id": "packages/cli/src/bundled-skills",
+      "parent": "packages/cli",
+      "label": "Agent skill bundles",
+      "kind": "library",
+      "paths": [
+        "packages/cli/src/bundled-skills"
+      ],
+      "lineage": {
+        "files": [
+          "7310287a",
+          "ee2acead"
+        ],
+        "edges": [
+          "4404bcf3"
+        ]
+      },
+      "summary": "Packages and installs Jade instructions for Claude Code and Cursor."
+    },
+    {
+      "id": "packages/cli/src/commands",
+      "parent": "packages/cli",
+      "label": "Repository commands",
+      "kind": "feature",
+      "paths": [
+        "packages/cli/src/commands"
+      ],
+      "lineage": {
+        "files": [
+          "018cc96a",
+          "32a4451a",
+          "37558c8a",
+          "4cc76316",
+          "515d26b1",
+          "5d953397",
+          "6ae515fe",
+          "75f347ac",
+          "7bb542eb",
+          "7d7a7c27",
+          "826d3c56",
+          "8f268b39",
+          "a9548857",
+          "ad9fadcd",
+          "bc5708f7",
+          "d60298e6"
+        ],
+        "edges": []
+      },
+      "summary": "Registers, imports and publishes apps and routes daily work such as review and status."
+    },
+    {
+      "id": "packages/cli/src/commands/env",
+      "parent": "packages/cli",
+      "label": "Environment sync",
+      "kind": "feature",
+      "paths": [
+        "packages/cli/src/commands/env"
+      ],
+      "lineage": {
+        "files": [
+          "2cf7a2d9",
+          "f869e363"
+        ],
+        "edges": [
+          "a6048792"
+        ]
+      },
+      "summary": "Distributes shared environment files to worktrees."
+    },
+    {
+      "id": "packages/cli/src/commands/shell",
+      "parent": "packages/cli",
+      "label": "Shell setup",
+      "kind": "feature",
+      "paths": [
+        "packages/cli/src/commands/shell"
+      ],
+      "lineage": {
+        "files": [
+          "c55cd120",
+          "d2b7c96e",
+          "d393a2bd"
+        ],
+        "edges": [
+          "63e077be",
+          "7e8635b8"
+        ]
+      },
+      "summary": "Installs a shell wrapper so Jade can change the calling shell’s directory."
+    },
+    {
+      "id": "packages/cli/src/commands/skills",
+      "parent": "packages/cli",
+      "label": "Skill setup",
+      "kind": "feature",
+      "paths": [
+        "packages/cli/src/commands/skills"
+      ],
+      "lineage": {
+        "files": [
+          "2601e9f4",
+          "d14d6684"
+        ],
+        "edges": [
+          "26325eb6"
+        ]
+      },
+      "summary": "Selects where to install Jade’s agent instructions."
+    },
+    {
+      "id": "packages/cli/src/commands/workspace",
+      "parent": "packages/cli",
+      "label": "Workspace lifecycle",
+      "kind": "feature",
+      "paths": [
+        "packages/cli/src/commands/workspace"
+      ],
+      "lineage": {
+        "files": [
+          "4ddc1cad",
+          "52284716",
+          "59e6cf01",
+          "60a3606f",
+          "b20aaa3c",
+          "fded05a8"
+        ],
+        "edges": [
+          "114ac7ab",
+          "6eacabef",
+          "97f49c44",
+          "9f221e00",
+          "f98929db"
+        ]
+      },
+      "summary": "Creates, lists, updates and removes related sets of worktrees."
+    },
+    {
+      "id": "packages/cli/src/core",
+      "parent": "packages/cli",
+      "label": "Workspace rules",
+      "kind": "library",
+      "paths": [
+        "packages/cli/src/core"
+      ],
+      "lineage": {
+        "files": [
+          "13781cea",
+          "1ac438ec",
+          "26bfadc3",
+          "33386df2",
+          "33e8307e",
+          "44864d09",
+          "54bfffb0",
+          "56039356",
+          "57e366c6",
+          "75f8a32d",
+          "853e85f6",
+          "8ea10d5e",
+          "9e28359c",
+          "a97316fb",
+          "ad94f081",
+          "b3bb2b41",
+          "bfcd5084",
+          "c0b0527e",
+          "caa367aa",
+          "f63c7e29",
+          "fa977712",
+          "fd97150a",
+          "fda3718d"
+        ],
+        "edges": [
+          "00c80212",
+          "017f3bac",
+          "06c162f3",
+          "07b097e8",
+          "1fa21d0a",
+          "2953523a",
+          "296fc696",
+          "2aeefff2",
+          "4b5f6870",
+          "58cc31dd",
+          "5c5085c6",
+          "5d6d1a01",
+          "65b5f19b",
+          "73e089e4",
+          "7fa23000",
+          "82a2c31d",
+          "8301366c",
+          "856280c7",
+          "86c05219",
+          "91e6a709",
+          "9898986d",
+          "98992279",
+          "a2ef4c0d",
+          "a3ea3a31",
+          "a67a20fd",
+          "b082428a",
+          "b0d0f4fe",
+          "b20a53ae",
+          "b23a842e",
+          "c0d3660b",
+          "c40bc8a1",
+          "c5bfad3b",
+          "c67b5d12",
+          "c79df3c3",
+          "cc7181f1",
+          "d45bb50e",
+          "d5cd8115",
+          "d63dbbbb",
+          "da9f1cd1",
+          "db55d322",
+          "dd8cded7",
+          "df293eab",
+          "e4b39519",
+          "e55918b7",
+          "e784c90a",
+          "e87d59fc",
+          "ef4753f4",
+          "f016e5ee",
+          "f20ce6a7",
+          "f309ec73",
+          "f5a00b2c",
+          "f8504f0d",
+          "fffc7571"
+        ]
+      },
+      "summary": "Resolves repositories and paths, tracks membership and evaluates workspace health."
+    },
+    {
+      "id": "packages/cli/src/runtime",
+      "parent": "packages/cli",
+      "label": "Effect runtime",
+      "kind": "library",
+      "paths": [
+        "packages/cli/src/runtime"
+      ],
+      "summary": "Supplies services, tracing, error handling and cancellation to running commands."
+    },
+    {
+      "id": "packages/herdr-app/mods/jade",
+      "parent": "packages/herdr-app",
+      "label": "Workspace cards",
+      "kind": "ui",
+      "paths": [
+        "packages/herdr-app/mods/jade"
+      ],
+      "lineage": {
+        "files": [
+          "8ce1140d",
+          "f99a2f9a"
+        ],
+        "edges": [
+          "f1ed38c9"
+        ]
+      },
+      "summary": "Combines branch status, agent activity and Herdr spaces in a desktop view."
+    },
+    {
+      "id": "packages/herdr-tui/actions",
+      "parent": "packages/herdr-tui",
+      "label": "Terminal actions",
+      "kind": "feature",
+      "paths": [
+        "packages/herdr-tui/actions"
+      ],
+      "lineage": {
+        "files": [
+          "272ca2a5",
+          "e40f9b4f"
+        ],
+        "edges": []
+      },
+      "summary": "Opens workspaces and syncs environment files from the current pane."
+    },
+    {
+      "id": "packages/herdr-tui/lib",
+      "parent": "packages/herdr-tui",
+      "label": "Terminal integration",
+      "kind": "library",
+      "paths": [
+        "packages/herdr-tui/lib"
+      ],
+      "lineage": {
+        "files": [
+          "bc499165",
+          "de8ab201",
+          "e6e31365"
+        ],
+        "edges": []
+      },
+      "summary": "Finds command paths, reads Jade output and focuses Herdr workspaces."
+    },
+    {
+      "id": "packages/herdr-tui/panes",
+      "parent": "packages/herdr-tui",
+      "label": "Interactive panes",
+      "kind": "ui",
+      "paths": [
+        "packages/herdr-tui/panes"
+      ],
+      "lineage": {
+        "files": [
+          "057dd719",
+          "33d7fa26"
+        ],
+        "edges": []
+      },
+      "summary": "Presents a workspace board and a switcher for open sessions."
+    },
+    {
+      "id": "effect",
+      "label": "Effect v4",
+      "summary": "Runs command effects and manages service lifetimes and interruption.",
+      "kind": "external",
+      "packages": [
+        "effect"
+      ]
+    },
+    {
+      "id": "git",
+      "label": "Git",
+      "summary": "Maintains repositories, branches and linked worktrees.",
+      "kind": "external",
+      "programs": [
+        "git"
+      ]
+    },
+    {
+      "id": "gh",
+      "label": "GitHub CLI",
+      "summary": "Looks up pull requests and creates remote repositories.",
+      "kind": "external",
+      "programs": [
+        "gh"
+      ]
+    },
+    {
+      "id": "sdk",
+      "label": "MCP SDK",
+      "summary": "Connects agents to registered tools over stdio.",
+      "kind": "external",
+      "packages": [
+        "@modelcontextprotocol/sdk"
+      ]
+    }
+  ],
+  "audience": "developers",
+  "project": {
+    "name": "Jade · Effect v4",
+    "summary": "Jade groups Git worktrees across repositories so a task can span several apps. Its CLI and MCP server share an Effect runtime, while Herdr offers graphical and terminal views."
+  },
+  "links": [
+    {
+      "from": "f:packages/cli/src/adapters/git-process.ts",
+      "to": "n:git",
+      "kind": "call",
+      "label": "Runs Git",
+      "description": "Resolves the Git binary before passing arguments to the process runner."
+    },
+    {
+      "from": "f:packages/cli/src/adapters/gh.ts",
+      "to": "n:gh",
+      "kind": "call",
+      "label": "Runs gh",
+      "description": "Sends GitHub CLI arguments through the configured runner."
+    }
+  ],
+  "tour": [
+    {
+      "ref": "n:packages/cli",
+      "title": "One task across repositories",
+      "note": "A workspace groups a worktree for each app you choose. Start with jade new and follow the work from the shell to disk."
+    },
+    {
+      "ref": "f:packages/cli/commands.ts",
+      "title": "Load only the command",
+      "note": "The command tree maps names to lazy imports. Asking for help can skip the cost of starting Effect."
+    },
+    {
+      "ref": "f:packages/cli/src/runtime/runtime.ts",
+      "title": "Give the command a lifetime",
+      "note": "The runtime ties logging, spans and cancellation to one command. When you interrupt it, Jade can stop its child processes."
+    },
+    {
+      "ref": "f:packages/mcp/service.ts",
+      "title": "A second entrance for agents",
+      "note": "MCP exposes operations as tools. A semaphore keeps competing creation requests from writing at the same time."
+    },
+    {
+      "ref": "f:packages/herdr-app/mods/jade/main.js",
+      "title": "See the result in Herdr",
+      "note": "The desktop panel joins Jade status with live agents. Each card connects a branch to the people or agents working there."
+    },
+    {
+      "ref": "f:packages/cli/src/adapters/git-process.ts",
+      "title": "Reach Git through one runner",
+      "note": "Git calls share a process runner. The runner controls the executable and keeps Git messages predictable for parsing."
+    },
+    {
+      "ref": "f:packages/cli/src/commands/workspace/new.ts",
+      "title": "Recover a partial workspace",
+      "note": "What if Ctrl-C arrives just after Git creates a worktree? Jade checks the directories and records what survived so workspace remove can find it."
+    }
+  ],
+  "flows": [
+    {
+      "id": "create",
+      "title": "Create a workspace",
+      "description": "Follow jade new to the Git process.",
+      "steps": [
+        {
+          "ref": "f:packages/cli/index.ts",
+          "note": "Start the CLI."
+        },
+        {
+          "ref": "f:packages/cli/commands.ts",
+          "note": "Load the new command."
+        },
+        {
+          "ref": "f:packages/cli/src/commands/workspace/new.ts",
+          "note": "Select the apps and request one worktree each."
+        },
+        {
+          "ref": "f:packages/cli/src/adapters/git-backend.ts",
+          "note": "Use the Git backend."
+        },
+        {
+          "ref": "f:packages/cli/src/adapters/git.ts",
+          "note": "Build the worktree arguments."
+        },
+        {
+          "ref": "f:packages/cli/src/adapters/git-process.ts",
+          "note": "Choose the Git executable."
+        },
+        {
+          "ref": "f:packages/cli/src/adapters/process.ts",
+          "note": "Run the child under Effect."
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Read workspace health",
+      "description": "Follow a status request to the app reports.",
+      "steps": [
+        {
+          "ref": "f:packages/cli/commands.ts",
+          "note": "Route jade status."
+        },
+        {
+          "ref": "f:packages/cli/src/commands/status.ts",
+          "note": "Resolve the report target."
+        },
+        {
+          "ref": "f:packages/cli/src/core/health.ts",
+          "note": "Collect branch and worktree state."
+        },
+        {
+          "ref": "f:packages/cli/src/core/workspace.ts",
+          "note": "Resolve the apps that belong to this workspace."
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "title": "Create from an agent",
+      "description": "Follow an MCP request into workspace metadata.",
+      "steps": [
+        {
+          "ref": "f:packages/mcp/index.ts",
+          "note": "Receive a tool request."
+        },
+        {
+          "ref": "f:packages/mcp/service.ts",
+          "note": "Serialize workspace creation."
+        },
+        {
+          "ref": "f:packages/mcp/new.ts",
+          "note": "Validate the destination and create worktrees."
+        },
+        {
+          "ref": "f:packages/cli/src/core/workspace-apps.ts",
+          "note": "Record the selected apps."
+        },
+        {
+          "ref": "f:packages/cli/src/core/workspace-meta.ts",
+          "note": "Write the membership file."
+        }
+      ]
+    }
+  ]
+}

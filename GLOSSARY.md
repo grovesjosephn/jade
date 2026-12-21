@@ -64,7 +64,8 @@ branch. `main/` and every `workspace/<name>/` are workspaces, and the
 import or subset workspace to record what it's *supposed* to look like: its `kind`
 (`review`, `import`, `subset`, or `standalone` before a hub), the `ticket`, and the expected branch for each
 app. Apps it doesn't list are expected absent. `jade new` writes a
-`subset` file when it creates a workspace with only some of the hub's apps.
+`subset` file when it creates a workspace with only some of the hub's apps, and
+`jade doctor --adopt` writes one for an older partial workspace.
 Without it, jade assumes the default shape: every app present, each on a branch
 named after the workspace. The file keeps its old name for compatibility.
 
@@ -100,7 +101,13 @@ from git, never stored.
 
 **Unmanaged worktree.** A worktree made with `git worktree add`, not by jade.
 `jade list` shows it and `jade switch <app>@<branch>` goes to it, but jade never
-changes or removes it.
+changes it, and removes it only with `jade remove <app> -f`.
+
+**Unmanaged checkout** (`findUnmanagedCheckout` in `core/layout.ts`). In a hub, a
+Git checkout, a clone or an unmanaged worktree, that isn't `main/<app>` or
+`workspace/<name>/<app>`: `workspace/<name>/` or `main/` with its own `.git`, or a
+checkout beside a workspace's apps. It's never a workspace, and inside it there is
+no current workspace (`currentHubWorkspace`).
 
 **Default checkout** (`^`). Where `jade switch ^` goes: `main/` in a hub, the home
 clone before one.

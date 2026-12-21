@@ -1,69 +1,76 @@
 import { defineCommand } from "citty";
-import { intro, outro, cancel, log, spinner } from "../../adapters/ui.ts";
+import * as Effect from "effect/Effect";
+import { requireHub } from "../../core/require-hub.ts";
+import { CommandFailed } from "../../runtime/errors.ts";
+import { attemptOrDie, orDieWithCause } from "../../runtime/instrument.ts";
+import { effectCommand, runCommand } from "../../runtime/runtime.ts";
+import { Files } from "../../runtime/services.ts";
+import { intro, outro, log, spinner } from "../../adapters/ui.ts";
 import { listBareRepos, listWorktreeDirs } from "../../core/layout.ts";
 import { getEnvDirPath, syncEnvToWorkspace } from "../../core/env.ts";
-import { type FileSystemBackend, realFileSystemBackend } from "../../adapters/fs-backend.ts";
-import { hubArgs, resolveHub } from "../../core/hub.ts";
+import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
+import { hubArgs } from "../../core/hub.ts";
 
-export function makeEnvSyncCommand(fs: FileSystemBackend = realFileSystemBackend) {
-  return defineCommand({
-    meta: {
-      name: "sync",
-      description: "Copy .env files from .env/<app>/ to all worktrees, preserving nested paths",
-    },
-    args: {
-      ...hubArgs,
-    },
-    async run({ args }) {
-      const hub = await resolveHub(args, fs);
+const envSyncEffect = Effect.fn("jade.env.sync")(function* (args: { hub?: unknown; workspace?: unknown }) {
+  const hub = yield* requireHub(args);
+  const files = yield* Files;
+  const fs = files.backend;
 
-      if (!hub) {
-        cancel(`Not in a jade hub. Run 'jade init' first.`);
-        process.exit(1);
-      }
+  intro(`Syncing env files`);
 
-      intro(`Syncing env files`);
+  const envDir = getEnvDirPath(hub);
+  if (!(yield* orDieWithCause(files.pathExists(envDir)))) {
+    return yield* new CommandFailed({ message: `No .env/ directory found at ${envDir}` });
+  }
 
-      const envDir = getEnvDirPath(hub);
-      const envDirExists = await fs.pathExists(envDir);
-      if (!envDirExists) {
-        cancel(`No .env/ directory found at ${envDir}`);
-        process.exit(1);
-      }
+  const workspaces = yield* attemptOrDie("listWorktreeDirs", () => listWorktreeDirs(hub, fs));
+  const apps = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, fs));
 
-      const workspaces = await listWorktreeDirs(hub, fs);
-      const apps = await listBareRepos(hub, fs);
+  if (workspaces.length === 0 || apps.length === 0) {
+    log.warn(`No worktrees found to sync.`);
+    outro(`Done`);
+    return;
+  }
 
-      if (workspaces.length === 0 || apps.length === 0) {
-        log.warn(`No worktrees found to sync.`);
-        outro(`Done`);
-        return;
-      }
+  const s = spinner();
+  s.start(`Copying env files`);
 
-      const s = spinner();
-      s.start(`Copying env files`);
+  const allCopied: string[] = [];
+  const allSkipped = new Set<string>();
 
-      const allCopied: string[] = [];
-      const allSkipped = new Set<string>();
+  for (const workspace of workspaces) {
+    const result = yield* attemptOrDie("syncEnvToWorkspace", () => syncEnvToWorkspace(hub, workspace, apps, fs));
+    allCopied.push(...result.copied);
+    result.skipped.forEach((a) => allSkipped.add(a));
+  }
 
-      for (const workspace of workspaces) {
-        const result = await syncEnvToWorkspace(hub, workspace, apps, fs);
-        allCopied.push(...result.copied);
-        result.skipped.forEach((a) => allSkipped.add(a));
-      }
+  s.stop(`Sync complete`);
 
-      s.stop(`Sync complete`);
+  if (allCopied.length > 0) {
+    log.success(`Copied:\n${allCopied.map((c) => `  ${c}`).join("\n")}`);
+  }
+  if (allSkipped.size > 0) {
+    log.info(`No source .env for: ${[...allSkipped].join(", ")}`);
+  }
 
-      if (allCopied.length > 0) {
-        log.success(`Copied:\n${allCopied.map((c) => `  ${c}`).join("\n")}`);
-      }
-      if (allSkipped.size > 0) {
-        log.info(`No source .env for: ${[...allSkipped].join(", ")}`);
-      }
+  outro(`Done`);
+});
 
-      outro(`Done`);
-    },
-  });
+export function makeEnvSyncCommand(fs?: FileSystemBackend) {
+  return effectCommand(
+    defineCommand({
+      meta: {
+        name: "sync",
+        description: "Copy .env files from .env/<app>/ to all worktrees, preserving nested paths",
+      },
+      args: {
+        ...hubArgs,
+      },
+      async run({ args }) {
+        await runCommand(envSyncEffect(args), { name: "env sync", backends: { fs } });
+      },
+    })
+  );
 }
 
 export const syncCommand = makeEnvSyncCommand();

@@ -1,6 +1,6 @@
 {
   "name": "jade",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "module": "index.ts",
   "type": "module",
   "private": true,
@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:embed": "JADE_VERIFY_COMPILE_EMBED=1 bun test src/commands/__tests__/skills-embed-compile.test.ts",
     "jade": "bun run index.ts",
-    "build": "bun build --compile ./index.ts --outfile jade",
+    "build": "bun build --compile --bytecode ./index.ts --outfile jade",
     "install-global": "bun run build && mkdir -p ~/.local/bin && mv jade ~/.local/bin/",
     "uninstall": "rm -f ~/.local/bin/jade && echo '✓ Removed jade from ~/.local/bin'"
   },
@@ -26,6 +26,7 @@
   "dependencies": {
     "@clack/prompts": "^1.7.0",
     "citty": "^0.2.2",
+    "effect": "4.2.1",
     "nostics": "1.4.0"
   }
 }

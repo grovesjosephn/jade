@@ -12,6 +12,7 @@
  */
 import { beforeEach } from "bun:test";
 import { setJsonMode } from "../adapters/ui.ts";
+import { signalEnding } from "../runtime/runtime.ts";
 
 const noop = () => {};
 console.log = noop;
@@ -19,3 +20,7 @@ console.error = noop;
 console.warn = noop;
 
 beforeEach(() => setJsonMode(false));
+
+// Re-raising SIGINT/SIGTERM at the end of a command would kill the test
+// runner; tests expect the matching exit code instead.
+signalEnding.end = (signal) => process.exit(signal === "SIGINT" ? 130 : 143);

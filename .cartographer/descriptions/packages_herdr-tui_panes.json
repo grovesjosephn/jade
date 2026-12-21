@@ -1,0 +1,14 @@
+{
+  "files": {
+    "packages/herdr-tui/panes/board.ts": {
+      "name": "Workspace board",
+      "description": "Offers a terminal picker for opening a workspace or creating a feature workspace.",
+      "sha": "22f1e583667e"
+    },
+    "packages/herdr-tui/panes/switcher.ts": {
+      "name": "Terminal workspace switcher",
+      "description": "Matches Jade workspaces to open sessions so users can focus or open a destination.",
+      "sha": "383a63145cbb"
+    }
+  }
+}

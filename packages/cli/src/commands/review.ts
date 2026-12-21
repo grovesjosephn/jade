@@ -1,16 +1,23 @@
 import { defineCommand } from "citty";
+import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
+import { requireHub } from "../core/require-hub.ts";
+import { CommandFailed } from "../runtime/errors.ts";
+import { attempt, attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { effectCommand, runCommand } from "../runtime/runtime.ts";
+import { Config, Files, Git } from "../runtime/services.ts";
 import { resolve } from "path";
-import { intro, outro, cancel, log, spinner } from "../adapters/ui.ts";
-import { getBarePath, getWorkspacePath, isUsableName } from "../core/layout.ts";
+import { intro, outro, log, spinner } from "../adapters/ui.ts";
+import { directCheckoutProblem, getBarePath, getWorkspacePath, isUsableName } from "../core/layout.ts";
 import { resolveWorkspace } from "../core/workspace.ts";
-import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
-import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";
+import type { GitBackend } from "../adapters/git-backend.ts";
+import type { FileSystemBackend } from "../adapters/fs-backend.ts";
+import type { ConfigBackend } from "../core/config-backend.ts";
 import { readWorkspaceMeta, writeWorkspaceMeta, type WorkspaceMeta } from "../core/workspace-meta.ts";
 import { copyEnvToWorktree } from "../core/env.ts";
 import { ghRepoPrefix, runGh as defaultRunGh, type GhRunner } from "../adapters/gh.ts";
 import { normalizeOrgUrl } from "../core/repo-url.ts";
-import { hubArgs, resolveHub } from "../core/hub.ts";
+import { hubArgs } from "../core/hub.ts";
 
 /**
  * Does a branch name or PR title reference the ticket? Case-insensitive, and
@@ -71,7 +78,7 @@ export function parsePicks(raw: string): Map<string, string> {
   return picks;
 }
 
-export interface AppMatch {
+interface AppMatch {
   app: string;
   /** Distinct candidate branches (from branch names and PR head refs) */
   branches: string[];
@@ -80,247 +87,288 @@ export interface AppMatch {
   unreachable: string[];
 }
 
-export function makeReviewCommand(
-  git: GitBackend = realGitBackend,
-  fs: FileSystemBackend = realFileSystemBackend,
-  config: ConfigBackend = realConfigBackend,
+const reviewEffect = Effect.fn("jade.review")(function* (
+  args: {
+    ticket: string;
+    apps?: string;
+    pick?: string;
+    gh?: boolean;
+    dryRun?: boolean;
+    hub?: unknown;
+    workspace?: unknown;
+  },
   runGh: GhRunner = defaultRunGh
 ) {
-  return defineCommand({
-    meta: {
-      name: "review",
-      description:
-        "Build workspace/<ticket>/ with only the apps that have a branch or open PR for a ticket, each on its real branch",
-    },
-    args: {
-      ticket: {
-        type: "positional",
-        description: "Ticket id to search for in branch names and PR titles (e.g. JADE-01)",
-        required: true,
-      },
-      apps: {
-        type: "string",
-        description: "Comma-separated apps to search (default: all apps)",
-      },
-      pick: {
-        type: "string",
-        description: "Resolve ambiguous apps: comma-separated app=branch pairs (e.g. api=feat/JADE-01-b)",
-      },
-      gh: {
-        type: "boolean",
-        description: "Also search open PR titles with gh (use --no-gh to skip)",
-        default: true,
-      },
-      dryRun: {
-        type: "boolean",
-        description: "Report matches without creating anything",
-        default: false,
-      },
-      ...hubArgs,
-    },
-    async run({ args }) {
-      const hub = await resolveHub(args, fs);
+  const hub = yield* requireHub(args);
+  const git = yield* Git;
+  const files = yield* Files;
+  const config = yield* Config;
+  const fs = files.backend;
+  const refuse = (message: string) => new CommandFailed({ message });
 
-      if (!hub) {
-        cancel(`Not in a jade hub. Run 'jade init' first.`);
-        process.exit(1);
+  const ticket = args.ticket.trim();
+  // The ticket becomes a workspace and branch name and goes into a `gh` search, so it has to be a plain id.
+  if (!ticket || ticket === "main" || !isUsableName(ticket)) {
+    return yield* refuse(`Invalid ticket id '${ticket}'`);
+  }
+
+  const dryRun = Boolean(args.dryRun);
+  const workspacePath = getWorkspacePath(hub, ticket);
+  const blocked = yield* attemptOrDie("directCheckoutProblem", () => directCheckoutProblem(hub, ticket, fs));
+  if (blocked) return yield* refuse(`Can't review into workspace/${ticket}/: ${blocked}`);
+  const workspace = yield* attemptOrDie("resolveWorkspace", () => resolveWorkspace(hub, ticket, fs));
+  const existingMeta = workspace.exists
+    ? yield* attemptOrDie("readWorkspaceMeta", () => readWorkspaceMeta(workspacePath, fs))
+    : null;
+
+  if (workspace.exists && !existingMeta) {
+    return yield* refuse(
+      `workspace/${ticket}/ already exists and wasn't created by 'jade review'. ` +
+        `Remove it first or pick another name.`
+    );
+  }
+
+  const knownApps = workspace.apps.map((a) => a.name);
+  let searchApps = knownApps;
+  if (args.apps !== undefined) {
+    const requested = (args.apps as string).split(",").map((a) => a.trim()).filter(Boolean);
+    const unknown = requested.filter((a) => !knownApps.includes(a));
+    if (unknown.length > 0) {
+      return yield* refuse(`Unknown app(s): ${unknown.join(", ")}. Available: ${knownApps.join(", ")}`);
+    }
+    searchApps = knownApps.filter((a) => requested.includes(a));
+  }
+
+  if (searchApps.length === 0) {
+    return yield* refuse(`No apps found. Add apps with 'jade add <repo-url>'`);
+  }
+
+  intro(`Review ${ticket}`);
+
+  const jadeConfig = yield* orDieWithCause(config.readConfig(hub));
+  const repoPrefix = args.gh && jadeConfig.orgUrl ? ghRepoPrefix(normalizeOrgUrl(jadeConfig.orgUrl)) : null;
+  const barePath = getBarePath(hub);
+
+  // 1. Search every app. Fetch first: a bare clone's branch list is only as
+  //    fresh as its last fetch, and PR branches are usually recent pushes.
+  const s = spinner();
+  s.start(`Searching ${searchApps.length} app(s) for '${ticket}'`);
+  const matches: AppMatch[] = [];
+
+  for (const app of searchApps) {
+    const bareRepoPath = resolve(barePath, app);
+    s.message(`Searching ${app}`);
+    // An unpublished app has nothing to fetch and no PRs; its local
+    // branches can still match.
+    const published = yield* orDieWithCause(git.hasOrigin(bareRepoPath));
+    if (published) {
+      const fetched = yield* Effect.result(git.fetch(bareRepoPath));
+      if (Result.isFailure(fetched)) {
+        log.warn(`${app}: fetch failed, searching cached branches only\n  ${fetched.failure.cause}`);
       }
+    }
 
-      const ticket = (args.ticket as string).trim();
-      // The ticket becomes a workspace and branch name and goes into a `gh` search, so it has to be a plain id.
-      if (!ticket || ticket === "main" || !isUsableName(ticket)) {
-        cancel(`Invalid ticket id '${ticket}'`);
-        process.exit(1);
-      }
+    let allBranches: string[] = [];
+    const listed = yield* Effect.result(git.listBranches(bareRepoPath));
+    if (Result.isSuccess(listed)) allBranches = listed.success;
+    else log.warn(`${app}: could not list branches: ${listed.failure.cause}`);
 
-      const dryRun = args.dryRun as boolean;
-      const workspacePath = getWorkspacePath(hub, ticket);
-      const workspace = await resolveWorkspace(hub, ticket, fs);
-      const existingMeta = workspace.exists ? await readWorkspaceMeta(workspacePath, fs) : null;
+    const prs =
+      repoPrefix && published
+        ? yield* attemptOrDie("findPrMatches", () => findPrMatches(runGh, repoPrefix, app, ticket))
+        : [];
+    const candidates = new Set(allBranches.filter((b) => matchesTicket(b, ticket)));
+    const unreachable: string[] = [];
+    for (const pr of prs) {
+      if (allBranches.includes(pr.branch)) candidates.add(pr.branch);
+      else unreachable.push(pr.branch);
+    }
 
-      if (workspace.exists && !existingMeta) {
-        cancel(
-          `workspace/${ticket}/ already exists and wasn't created by 'jade review'. ` +
-            `Remove it first or pick another name.`
-        );
-        process.exit(1);
-      }
+    matches.push({ app, branches: [...candidates].sort(), prs, unreachable });
+  }
+  s.stop(`Search complete`);
 
-      const knownApps = workspace.apps.map((a) => a.name);
-      let searchApps = knownApps;
-      if (args.apps !== undefined) {
-        const requested = (args.apps as string).split(",").map((a) => a.trim()).filter(Boolean);
-        const unknown = requested.filter((a) => !knownApps.includes(a));
-        if (unknown.length > 0) {
-          cancel(`Unknown app(s): ${unknown.join(", ")}. Available: ${knownApps.join(", ")}`);
-          process.exit(1);
-        }
-        searchApps = knownApps.filter((a) => requested.includes(a));
-      }
+  // --pick narrows an ambiguous app to the branch the user chose.
+  const picks = parsePicks((args.pick as string | undefined) ?? "");
+  for (const m of matches) {
+    const picked = picks.get(m.app);
+    if (!picked) continue;
+    if (m.branches.includes(picked)) {
+      m.branches = [picked];
+    } else {
+      log.warn(`${m.app}: --pick '${picked}' isn't one of its candidates (${m.branches.join(", ") || "none"})`);
+    }
+  }
 
-      if (searchApps.length === 0) {
-        cancel(`No apps found. Add apps with 'jade add <repo-url>'`);
-        process.exit(1);
-      }
+  const matched = matches.filter((m) => m.branches.length === 1);
+  const ambiguous = matches.filter((m) => m.branches.length > 1);
+  const none = matches.filter((m) => m.branches.length === 0);
 
-      intro(`Review ${ticket}`);
+  for (const m of ambiguous) {
+    log.warn(`${m.app}: ambiguous, ${m.branches.length} candidates: ${m.branches.join(", ")}`);
+  }
+  for (const m of matches) {
+    for (const branch of m.unreachable) {
+      log.warn(`${m.app}: PR branch '${branch}' isn't on origin (fork?), skipped`);
+    }
+  }
 
-      const jadeConfig = await config.readConfig(hub);
-      const repoPrefix = args.gh && jadeConfig.orgUrl ? ghRepoPrefix(normalizeOrgUrl(jadeConfig.orgUrl)) : null;
-      const barePath = getBarePath(hub);
+  if (matched.length === 0) {
+    if (ambiguous.length === 0) log.info(`No branch or open PR matches '${ticket}'.`);
+    outro(`Nothing to create`);
+    if (ambiguous.length > 0) return yield* new CommandFailed({ message: "", silent: true });
+    return;
+  }
 
-      // 1. Search every app. Fetch first: a bare clone's branch list is only as
-      //    fresh as its last fetch, and PR branches are usually recent pushes.
-      const s = spinner();
-      s.start(`Searching ${searchApps.length} app(s) for '${ticket}'`);
-      const matches: AppMatch[] = [];
+  // Apps already in a previous run of this review stay as they are.
+  const toCreate = matched.filter((m) => !workspace.apps.find((a) => a.name === m.app)?.present);
+  const alreadyPresent = matched.filter((m) => !toCreate.includes(m));
 
-      for (const app of searchApps) {
-        const bareRepoPath = resolve(barePath, app);
-        s.message(`Searching ${app}`);
-        // An unpublished app has nothing to fetch and no PRs; its local
-        // branches can still match.
-        const published = await git.hasOrigin(bareRepoPath);
-        if (published) {
-          try {
-            await git.fetch(bareRepoPath);
-          } catch (error) {
-            log.warn(`${app}: fetch failed, searching cached branches only\n  ${error}`);
-          }
-        }
+  if (dryRun) {
+    for (const m of matched) {
+      const pr = m.prs.find((p) => p.branch === m.branches[0]);
+      log.info(`${m.app}: ${m.branches[0]}${pr ? ` (PR #${pr.number})` : ""}`);
+    }
+    outro(`Dry run: would create workspace/${ticket}/ with ${toCreate.length} app(s)`);
+    return;
+  }
 
-        let allBranches: string[] = [];
-        try {
-          allBranches = await git.listBranches(bareRepoPath);
-        } catch (error) {
-          log.warn(`${app}: could not list branches: ${error}`);
-        }
+  // 2. Create worktrees directly on the matched branches — no placeholder.
+  yield* orDieWithCause(files.mkdirp(workspacePath));
+  const meta: WorkspaceMeta = existingMeta ?? { kind: "review", ticket, branches: {} };
+  const created: string[] = [];
+  const failed: string[] = [];
+  // What was made is recorded even when Ctrl-C stops the rest, so the workspace
+  // stays one `jade review` can add to.
+  const saveMeta = Effect.suspend(() =>
+    Object.keys(meta.branches).length > 0
+      ? attemptOrDie("writeWorkspaceMeta", () => writeWorkspaceMeta(workspacePath, meta, fs))
+      : workspace.exists
+        ? Effect.void
+        : orDieWithCause(files.remove(workspacePath))
+  );
 
-        const prs = repoPrefix && published ? await findPrMatches(runGh, repoPrefix, app, ticket) : [];
-        const candidates = new Set(allBranches.filter((b) => matchesTicket(b, ticket)));
-        const unreachable: string[] = [];
-        for (const pr of prs) {
-          if (allBranches.includes(pr.branch)) candidates.add(pr.branch);
-          else unreachable.push(pr.branch);
-        }
-
-        matches.push({ app, branches: [...candidates].sort(), prs, unreachable });
-      }
-      s.stop(`Search complete`);
-
-      // --pick narrows an ambiguous app to the branch the user chose.
-      const picks = parsePicks((args.pick as string | undefined) ?? "");
-      for (const m of matches) {
-        const picked = picks.get(m.app);
-        if (!picked) continue;
-        if (m.branches.includes(picked)) {
-          m.branches = [picked];
-        } else {
-          log.warn(`${m.app}: --pick '${picked}' isn't one of its candidates (${m.branches.join(", ") || "none"})`);
-        }
-      }
-
-      const matched = matches.filter((m) => m.branches.length === 1);
-      const ambiguous = matches.filter((m) => m.branches.length > 1);
-      const none = matches.filter((m) => m.branches.length === 0);
-
-      for (const m of ambiguous) {
-        log.warn(`${m.app}: ambiguous, ${m.branches.length} candidates: ${m.branches.join(", ")}`);
-      }
-      for (const m of matches) {
-        for (const branch of m.unreachable) {
-          log.warn(`${m.app}: PR branch '${branch}' isn't on origin (fork?), skipped`);
-        }
-      }
-
-      if (matched.length === 0) {
-        if (ambiguous.length === 0) log.info(`No branch or open PR matches '${ticket}'.`);
-        outro(`Nothing to create`);
-        if (ambiguous.length > 0) process.exit(1);
-        return;
-      }
-
-      // Apps already in a previous run of this review stay as they are.
-      const toCreate = matched.filter((m) => !workspace.apps.find((a) => a.name === m.app)?.present);
-      const alreadyPresent = matched.filter((m) => !toCreate.includes(m));
-
-      if (dryRun) {
-        for (const m of matched) {
-          const pr = m.prs.find((p) => p.branch === m.branches[0]);
-          log.info(`${m.app}: ${m.branches[0]}${pr ? ` (PR #${pr.number})` : ""}`);
-        }
-        outro(`Dry run: would create workspace/${ticket}/ with ${toCreate.length} app(s)`);
-        return;
-      }
-
-      // 2. Create worktrees directly on the matched branches — no placeholder.
-      await fs.mkdirp(workspacePath);
-      const meta: WorkspaceMeta = existingMeta ?? { kind: "review", ticket, branches: {} };
-      const created: string[] = [];
-      const failed: string[] = [];
-
-      const s2 = spinner();
-      s2.start(`Creating workspace/${ticket}/`);
-      for (const m of toCreate) {
-        const branch = m.branches[0]!;
-        try {
-          const actual = await git.worktreeAdd(resolve(barePath, m.app), resolve(workspacePath, m.app), branch);
-          meta.branches[m.app] = actual ?? branch;
-          if (actual && actual !== branch) {
-            log.warn(
-              `${m.app}: '${branch}' is checked out in another workspace, so this one is on '${actual}' (same commit)`
-            );
-          } else {
-            // A local branch left from an earlier review (or the user's own
-            // checkout) isn't moved by fetch; bring it up to the PR's latest.
-            const ff = await git.fastForwardToOrigin(resolve(workspacePath, m.app), branch);
-            if (ff === "updated") log.info(`${m.app}: fast-forwarded ${branch} to origin/${branch}`);
-            if (ff === "diverged") {
-              log.warn(`${m.app}: local '${branch}' has diverged from origin/${branch}; left as is`);
-            }
-          }
-          created.push(m.app);
-          await copyEnvToWorktree(hub, m.app, resolve(workspacePath, m.app), fs);
-        } catch (error) {
-          log.warn(`${m.app}: could not create worktree on '${branch}': ${error}`);
-          failed.push(m.app);
-        }
-      }
-      s2.stop(`Done`);
-
-      if (Object.keys(meta.branches).length > 0) {
-        await writeWorkspaceMeta(workspacePath, meta, fs);
-      } else if (!workspace.exists) {
-        await fs.remove(workspacePath);
-      }
-
-      // 3. Report.
-      const describe = (m: AppMatch) => {
-        const branch = meta.branches[m.app] ?? m.branches[0]!;
-        const pr = m.prs.find((p) => p.branch === m.branches[0]);
-        return `${m.app} → ${branch}${pr ? ` (PR #${pr.number})` : ""}`;
-      };
-      if (created.length > 0) {
-        log.success(`Checked out:\n${matched.filter((m) => created.includes(m.app)).map((m) => `  ${describe(m)}`).join("\n")}`);
-      }
-      if (alreadyPresent.length > 0) {
-        log.info(`Already in this review: ${alreadyPresent.map((m) => m.app).join(", ")}`);
-      }
-      if (ambiguous.length > 0) {
+  const s2 = spinner();
+  s2.start(`Creating workspace/${ticket}/`);
+  const addWorktree = (m: AppMatch) =>
+    attempt("addReviewWorktree", async () => {
+      const branch = m.branches[0]!;
+      const actual = await git.backend.worktreeAdd(resolve(barePath, m.app), resolve(workspacePath, m.app), branch);
+      meta.branches[m.app] = actual ?? branch;
+      if (actual && actual !== branch) {
         log.warn(
-          `Ambiguous, left out: ${ambiguous.map((m) => m.app).join(", ")}\n` +
-            `  Choose with: jade review ${ticket} --pick ${ambiguous.map((m) => `${m.app}=<branch>`).join(",")}`
+          `${m.app}: '${branch}' is checked out in another workspace, so this one is on '${actual}' (same commit)`
         );
+      } else {
+        // A local branch left from an earlier review (or the user's own
+        // checkout) isn't moved by fetch; bring it up to the PR's latest.
+        const ff = await git.backend.fastForwardToOrigin(resolve(workspacePath, m.app), branch);
+        if (ff === "updated") log.info(`${m.app}: fast-forwarded ${branch} to origin/${branch}`);
+        if (ff === "diverged") {
+          log.warn(`${m.app}: local '${branch}' has diverged from origin/${branch}; left as is`);
+        }
       }
-      if (none.length > 0) log.info(`No match: ${none.map((m) => m.app).join(", ")}`);
+      created.push(m.app);
+      await copyEnvToWorktree(hub, m.app, resolve(workspacePath, m.app), fs);
+    });
 
-      if (failed.length > 0 || created.length + alreadyPresent.length === 0) {
-        outro(`Finished with problems`);
-        process.exit(1);
+  yield* Effect.gen(function* () {
+    for (const m of toCreate) {
+      // Each app is all or nothing; Ctrl-C stops between apps.
+      const added = yield* Effect.uninterruptible(Effect.result(addWorktree(m)));
+      if (Result.isFailure(added)) {
+        log.warn(`${m.app}: could not create worktree on '${m.branches[0]}': ${added.failure.cause}`);
+        failed.push(m.app);
       }
-      outro(`Review ready: cd workspace/${ticket}`);
-    },
-  });
+    }
+  }).pipe(Effect.onInterrupt(() => saveMeta.pipe(Effect.andThen(Effect.sync(() => s2.stop(`Stopped`))))));
+  s2.stop(`Done`);
+  yield* saveMeta;
+
+  // 3. Report.
+  const describe = (m: AppMatch) => {
+    const branch = meta.branches[m.app] ?? m.branches[0]!;
+    const pr = m.prs.find((p) => p.branch === m.branches[0]);
+    return `${m.app} → ${branch}${pr ? ` (PR #${pr.number})` : ""}`;
+  };
+  if (created.length > 0) {
+    log.success(`Checked out:\n${matched.filter((m) => created.includes(m.app)).map((m) => `  ${describe(m)}`).join("\n")}`);
+  }
+  if (alreadyPresent.length > 0) {
+    log.info(`Already in this review: ${alreadyPresent.map((m) => m.app).join(", ")}`);
+  }
+  if (ambiguous.length > 0) {
+    log.warn(
+      `Ambiguous, left out: ${ambiguous.map((m) => m.app).join(", ")}\n` +
+        `  Choose with: jade review ${ticket} --pick ${ambiguous.map((m) => `${m.app}=<branch>`).join(",")}`
+    );
+  }
+  if (none.length > 0) log.info(`No match: ${none.map((m) => m.app).join(", ")}`);
+
+  if (failed.length > 0 || created.length + alreadyPresent.length === 0) {
+    outro(`Finished with problems`);
+    return yield* new CommandFailed({ message: "", silent: true });
+  }
+  outro(`Review ready: cd workspace/${ticket}`);
+});
+
+export function makeReviewCommand(
+  git?: GitBackend,
+  fs?: FileSystemBackend,
+  config?: ConfigBackend,
+  runGh: GhRunner = defaultRunGh
+) {
+  return effectCommand(
+    defineCommand({
+      meta: {
+        name: "review",
+        description:
+          "Build workspace/<ticket>/ with only the apps that have a branch or open PR for a ticket, each on its real branch",
+      },
+      args: {
+        ticket: {
+          type: "positional",
+          description: "Ticket id to search for in branch names and PR titles (e.g. JADE-01)",
+          required: true,
+        },
+        apps: {
+          type: "string",
+          description: "Comma-separated apps to search (default: all apps)",
+        },
+        pick: {
+          type: "string",
+          description: "Resolve ambiguous apps: comma-separated app=branch pairs (e.g. api=feat/JADE-01-b)",
+        },
+        gh: {
+          type: "boolean",
+          description: "Also search open PR titles with gh (use --no-gh to skip)",
+          default: true,
+        },
+        dryRun: {
+          type: "boolean",
+          description: "Report matches without creating anything",
+          default: false,
+        },
+        ...hubArgs,
+      },
+      async run({ args }) {
+        await runCommand(
+          reviewEffect(
+            {
+              ...args,
+              ticket: args.ticket as string,
+              apps: args.apps as string | undefined,
+              pick: args.pick as string | undefined,
+              gh: Boolean(args.gh),
+              dryRun: Boolean(args.dryRun),
+            },
+            runGh
+          ),
+          { name: "review", backends: { git, fs, config } }
+        );
+      },
+    })
+  );
 }
 
 export default makeReviewCommand();

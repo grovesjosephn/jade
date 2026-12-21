@@ -2,6 +2,29 @@
 
 Notable changes to `jade`, a CLI for managing multi-repo development hubs built on git bare repos + worktrees. Releases are tagged from `v0.3.0` on, and each heading is `packages/cli`'s `package.json` version; earlier entries are untagged and grouped by rough date.
 
+## 0.6.0 — 2026-12-20
+
+Packages: CLI 0.6.0, herdr-app mod 0.4.0, herdr-tui plugin 0.2.1.
+
+### Added
+
+- `jade list --app <name>` limits the listing to one app; repeat the flag for several. Targets without a matching app are left out, and only matching apps count towards dirty state.
+- `jade doctor --adopt` records the apps an older partial workspace holds as its subset (`.jade-group.json`, `kind: "subset"`), so `status` and `doctor` stop reporting the hub's other apps as missing. Add `--dry-run` to preview it. Existing metadata is never replaced, even when jade can't read it, and `main/` is never adopted.
+- An MCP server ([`packages/mcp`](packages/mcp/README.md)): `jade_context`, `jade_list`, `jade_status` and `jade_doctor` read, `jade_new` creates workspaces, and `jade_doctor_adopt` records a partial workspace's subset. `jade_doctor` is always a dry run and takes `adopt` to preview adoption; `jade_doctor_adopt` needs an explicit workspace and `confirm: true`, and writes only the metadata file.
+- `JADE_LOG_LEVEL` turns on structured logs (JSON on stderr) and `JADE_OTLP_ENDPOINT` exports traces and metrics over OTLP. Both are off by default.
+- Bare `jade` prints the Jade logo and then the help, exiting 0; it used to print the help and exit 1 with "No command specified". `jade --help` shows the logo only in a terminal. It's in color on a UTF-8 truecolor terminal and ASCII otherwise (`NO_COLOR` and `JADE_PLAIN=1` count), with a smaller icon or nothing when the terminal is too narrow. No other command prints it.
+
+### Changed
+
+- Every command runs on [Effect](https://effect.website) v4. Ctrl-C and SIGTERM now cancel the programs a command started and let it undo or record what it had half done before it exits. Output, `--json` shapes and exit codes are otherwise unchanged.
+- The compiled binary starts faster: it ships as a bytecode build, and a command is loaded only when it's used. Measured against 0.5.0's build, `--help` went from 31 to 8 ms, `list --json` in a nine-app hub from 80 to 63 ms, and `status --json` there from 73 to 59 ms. Run from source, `--help` is faster too, but `list` and `status` are about 40 ms slower. See [`docs/decisions/0002-cli-startup.md`](docs/decisions/0002-cli-startup.md).
+- **Git checkouts jade didn't make are never treated as workspaces**, whether one sits directly at `workspace/<name>/`, is `main/` itself, is beside a workspace's apps, or is elsewhere in the hub (`<hub>/notes/`):
+  - Inside one there is no current workspace. `exec`, `open`, `workspace update`, `fork` and `doctor` stop and ask for a workspace instead of guessing one or falling back to `main`. `status` shows the hub, `add` and `create` put a new app in `main/` only, and `doctor --dry-run` checks every workspace. Naming a workspace works as before.
+  - `new`, `add`, `create`, `import` and `review` refuse to put a worktree inside one, and `open` refuses a name that isn't a workspace.
+  - `update`, `workspace remove -d` and `checkout --app` no longer run git in a source directory that happens to be named like an app, which acted on the checkout around it.
+  - An app's worktree nested in one is listed as unmanaged. It used to be left out of `jade list` altogether.
+- `jade remove <app>` refuses without `-f` when the app has worktrees made by hand, and names them. It also checks detached worktrees for uncommitted changes; they used to be skipped, and left behind broken.
+
 ## 0.5.0 — 2026-12
 
 Packages: CLI 0.5.0, herdr-app mod 0.4.0, herdr-tui plugin 0.2.1.

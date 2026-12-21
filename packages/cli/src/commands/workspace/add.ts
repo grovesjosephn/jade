@@ -1,42 +1,48 @@
 import { defineCommand } from "citty";
-import { intro, outro, cancel, log } from "../../adapters/ui.ts";
-import { getCurrentWorkspace, listBareRepos } from "../../core/layout.ts";
-import { type GitBackend, realGitBackend } from "../../adapters/git-backend.ts";
-import { type FileSystemBackend, realFileSystemBackend } from "../../adapters/fs-backend.ts";
+import * as Effect from "effect/Effect";
+import { CommandFailed } from "../../runtime/errors.ts";
+import { attempt, attemptOrDie } from "../../runtime/instrument.ts";
+import { effectCommand, runCommand } from "../../runtime/runtime.ts";
+import { Files, Git, GitDiscovery } from "../../runtime/services.ts";
+import { intro, outro, log } from "../../adapters/ui.ts";
+import { currentHubWorkspace, listBareRepos } from "../../core/layout.ts";
+import type { GitBackend } from "../../adapters/git-backend.ts";
+import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
 import { resolveHub } from "../../core/hub.ts";
 import { addAppToWorkspace, workspaceNewArgs } from "../../core/workspace-apps.ts";
-import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../../adapters/git-discovery.ts";
+import type { GitDiscoveryBackend } from "../../adapters/git-discovery.ts";
 import { resolveContext } from "../../core/context.ts";
 import { addToStandaloneWorkspace, planStandaloneAdd } from "../../core/standalone-add.ts";
 
 /** `--repo <name>` with no hub: a clone beside the current jade workspace's clones */
-async function addRepoBeforeHub(
-  repo: string,
-  cwd: string,
-  git: GitBackend,
-  fs: FileSystemBackend,
-  discovery: GitDiscoveryBackend
-): Promise<void> {
-  const context = await resolveContext(cwd, { fs, git: discovery });
+const addRepoBeforeHub = Effect.fn("jade.workspace.add.standalone")(function* (repo: string, cwd: string) {
+  const git = yield* Git;
+  const files = yield* Files;
+  const discovery = yield* GitDiscovery;
+  const fs = files.backend;
+  const context = yield* attemptOrDie("resolveContext", () => resolveContext(cwd, { fs, git: discovery.backend }));
   if (context.stage === "none" || context.stage === "hub") {
-    cancel(`Not in a jade hub or a jade workspace. Run this from inside a workspace.`);
-    process.exit(1);
+    return yield* new CommandFailed({ message: `Not in a jade hub or a jade workspace. Run this from inside a workspace.` });
   }
-  const plan = await planStandaloneAdd(context, { input: repo, cwd, accept: "name" }, { fs, discovery });
-  if (!plan.ok) {
-    cancel(plan.reason);
-    process.exit(1);
-  }
+  const plan = yield* attemptOrDie("planStandaloneAdd", () =>
+    planStandaloneAdd(context, { input: repo, cwd, accept: "name" }, { fs, discovery: discovery.backend })
+  );
+  if (!plan.ok) return yield* new CommandFailed({ message: plan.reason });
   intro(`Adding ${repo} to workspace '${plan.workspace.name}'`);
-  const result = await addToStandaloneWorkspace(plan, { git, fs, discovery });
+  const result = yield* Effect.uninterruptible(
+    attemptOrDie("addToStandaloneWorkspace", () =>
+      addToStandaloneWorkspace(plan, { git: git.backend, fs, discovery: discovery.backend })
+    )
+  );
   if (!result.ok) {
-    cancel(`Could not add ${repo} to '${plan.workspace.name}': ${result.reason}`);
-    process.exit(1);
+    return yield* new CommandFailed({
+      message: `Could not add ${repo} to '${plan.workspace.name}': ${result.reason}`,
+    });
   }
   log.success(`Added ${result.app.path} on '${result.app.branch}'`);
   if (result.app.envCopied) log.success(`Copied .env for: ${repo}`);
   outro(`Done`);
-}
+});
 
 export const WORKSPACE_ADD_DEPRECATED =
   "warn jade workspace add <name> is deprecated: use 'jade new <name>'. " +
@@ -52,78 +58,95 @@ export const WORKSPACE_ADD_DEPRECATED =
  * Creating is done by `createWorkspace` (the `workspace new` command), handed in by the
  * registry because commands don't import each other.
  */
+/** `jade workspace add`'s own cases: its refusals, and `--repo <app>` */
+const workspaceAddEffect = Effect.fn("jade.workspace.add")(function* (
+  args: { name?: unknown; repo?: string; hub?: unknown; workspace?: unknown },
+  cwd: string = process.cwd()
+) {
+  const repo = args.repo;
+  if (repo === undefined) {
+    return yield* new CommandFailed({
+      message: `Missing workspace name. Use 'jade new <name>', or 'jade workspace add --repo <app>' to add an app here.`,
+    });
+  }
+  if (args.name) {
+    return yield* new CommandFailed({
+      message: `--repo adds an app to the current workspace; it doesn't take a workspace name ('${args.name}').`,
+    });
+  }
+  const git = yield* Git;
+  const files = yield* Files;
+  const hub = yield* attemptOrDie("resolveHub", () => resolveHub(args, files.backend, cwd));
+  if (!hub) {
+    const discovery = yield* GitDiscovery;
+    const canonical = yield* attemptOrDie("canonical", () => discovery.backend.canonical(cwd));
+    return yield* addRepoBeforeHub(repo, canonical);
+  }
+  const bareRepos = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, files.backend));
+  if (!bareRepos.includes(repo)) {
+    return yield* new CommandFailed({
+      message:
+        `App '${repo}' isn't in this hub. ` +
+        (bareRepos.length > 0 ? `Available: ${bareRepos.join(", ")}. ` : "") +
+        `Register a new one with 'jade add <repo>'.`,
+    });
+  }
+  const workspace = yield* attemptOrDie("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, files.backend));
+  if (!workspace || workspace === "main") {
+    return yield* new CommandFailed({
+      message: `Run this from inside a workspace (workspace/<name>/), not main/ or the hub root.`,
+    });
+  }
+
+  intro(`Adding ${repo} to workspace '${workspace}'`);
+  const result = yield* Effect.uninterruptible(
+    attempt("addAppToWorkspace", () => addAppToWorkspace(hub, workspace, repo, git.backend, files.backend)).pipe(
+      Effect.mapError((e) => new CommandFailed({ message: `Could not add ${repo} to '${workspace}': ${e.cause}` }))
+    )
+  );
+  if (result.status === "present") {
+    return yield* new CommandFailed({ message: `'${repo}' is already in workspace '${workspace}'` });
+  }
+  log.success(`Added ${repo} to workspace/${workspace}/ on '${result.branch}'`);
+  if (result.envCopied) log.success(`Copied .env for: ${repo}`);
+  outro(`Done`);
+});
+
 export function makeWorkspaceAddCommand(
   createWorkspace: { run?: (ctx: never) => unknown },
-  git: GitBackend = realGitBackend,
-  fs: FileSystemBackend = realFileSystemBackend,
+  git?: GitBackend,
+  fs?: FileSystemBackend,
   deps: { cwd?: string; discovery?: GitDiscoveryBackend } = {}
 ) {
-  return defineCommand({
-    meta: {
-      name: "add",
-      description: "Deprecated spelling of `workspace new`; `--repo <app>` adds an app to the current workspace",
-    },
-    args: {
-      ...workspaceNewArgs,
-      name: { ...workspaceNewArgs.name, required: false },
-      repo: {
-        type: "string",
-        description: "Add this app (already in the hub) to the current workspace instead of creating a workspace",
+  return effectCommand(
+    defineCommand({
+      meta: {
+        name: "add",
+        description: "Deprecated spelling of `workspace new`; `--repo <app>` adds an app to the current workspace",
       },
-    },
-    async run(ctx) {
-      const { args } = ctx;
-      const repo = args.repo as string | undefined;
+      args: {
+        ...workspaceNewArgs,
+        name: { ...workspaceNewArgs.name, required: false },
+        repo: {
+          type: "string",
+          description: "Add this app (already in the hub) to the current workspace instead of creating a workspace",
+        },
+      },
+      async run(ctx) {
+        const { args } = ctx;
+        const repo = args.repo as string | undefined;
 
-      if (repo === undefined) {
-        if (!args.name) {
-          cancel(`Missing workspace name. Use 'jade new <name>', or 'jade workspace add --repo <app>' to add an app here.`);
-          process.exit(1);
+        // Creating runs as `workspace new` does, in its own runtime command.
+        if (repo === undefined && args.name) {
+          process.stderr.write(WORKSPACE_ADD_DEPRECATED);
+          return createWorkspace.run!(ctx as never);
         }
-        process.stderr.write(WORKSPACE_ADD_DEPRECATED);
-        return createWorkspace.run!(ctx as never);
-      }
 
-      if (args.name) {
-        cancel(`--repo adds an app to the current workspace; it doesn't take a workspace name ('${args.name}').`);
-        process.exit(1);
-      }
-      const cwd = deps.cwd ?? process.cwd();
-      const hub = await resolveHub(args, fs, cwd);
-      if (!hub) {
-        const discovery = deps.discovery ?? realGitDiscoveryBackend;
-        return addRepoBeforeHub(repo, await discovery.canonical(cwd), git, fs, discovery);
-      }
-      const bareRepos = await listBareRepos(hub, fs);
-      if (!bareRepos.includes(repo)) {
-        cancel(
-          `App '${repo}' isn't in this hub. ` +
-            (bareRepos.length > 0 ? `Available: ${bareRepos.join(", ")}. ` : "") +
-            `Register a new one with 'jade add <repo>'.`
-        );
-        process.exit(1);
-      }
-      const workspace = getCurrentWorkspace(hub, process.cwd());
-      if (!workspace || workspace === "main") {
-        cancel(`Run this from inside a workspace (workspace/<name>/), not main/ or the hub root.`);
-        process.exit(1);
-      }
-
-      intro(`Adding ${repo} to workspace '${workspace}'`);
-      let result: Awaited<ReturnType<typeof addAppToWorkspace>>;
-      try {
-        result = await addAppToWorkspace(hub, workspace, repo, git, fs);
-      } catch (error) {
-        cancel(`Could not add ${repo} to '${workspace}': ${error}`);
-        process.exit(1);
-      }
-      if (result.status === "present") {
-        cancel(`'${repo}' is already in workspace '${workspace}'`);
-        process.exit(1);
-      }
-      log.success(`Added ${repo} to workspace/${workspace}/ on '${result.branch}'`);
-      if (result.envCopied) log.success(`Copied .env for: ${repo}`);
-      outro(`Done`);
-    },
-  });
+        await runCommand(workspaceAddEffect({ ...args, repo }, deps.cwd), {
+          name: "workspace add",
+          backends: { git, fs, discovery: deps.discovery },
+        });
+      },
+    })
+  );
 }

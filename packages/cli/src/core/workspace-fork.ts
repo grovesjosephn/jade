@@ -6,9 +6,11 @@ import type { CheckoutState, MoveWorkBackend } from "../adapters/git-move-work.t
 import type { Home, PreHubContext } from "./context.ts";
 import { copyEnvFromWorktree } from "./env.ts";
 import {
+  currentHubWorkspace,
+  findUnmanagedCheckout,
   getBarePath,
-  getCurrentWorkspace,
   getWorkspacePath,
+  insideUnmanaged,
   listBareRepos,
   placeStandaloneWorkspace,
   standaloneTargetState,
@@ -156,8 +158,10 @@ export async function planHubFork(
   opts: { apps?: string; all?: boolean },
   fs: FileSystemBackend
 ): Promise<{ ok: true; plan: ForkPlan } | { ok: "ask"; apps: string[] } | { ok: false; reason: string }> {
-  const current = getCurrentWorkspace(hub, cwd);
+  const current = await currentHubWorkspace(hub, cwd, fs);
   if (!current) {
+    const checkout = await findUnmanagedCheckout(hub, cwd, fs);
+    if (checkout) return { ok: false, reason: insideUnmanaged(checkout, `Run 'jade fork' inside the workspace to fork from.`) };
     return {
       ok: false,
       reason: `Run 'jade fork' inside the workspace to fork from (main/ or workspace/<name>/), not at the hub's top level.`,

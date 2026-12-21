@@ -1,0 +1,19 @@
+{
+  "files": {
+    "packages/cli/src/commands/shell/index.ts": {
+      "name": "Shell commands",
+      "description": "Groups the commands for printing and installing shell integration.",
+      "sha": "4a5608aa2b82"
+    },
+    "packages/cli/src/commands/shell/init.ts": {
+      "name": "Print shell wrapper",
+      "description": "Emits the shell function that lets jade switch change the current directory.",
+      "sha": "e0d69af7f33e"
+    },
+    "packages/cli/src/commands/shell/install.ts": {
+      "name": "Install shell wrapper",
+      "description": "Updates the shell startup file once so new sessions can follow Jade directory changes.",
+      "sha": "156497668df7"
+    }
+  }
+}
