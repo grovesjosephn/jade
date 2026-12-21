@@ -2,7 +2,9 @@
 
 Notable changes to `jade`, a CLI for managing multi-repo development hubs built on git bare repos + worktrees. Releases are tagged from `v0.3.0` on, and each heading is `packages/cli`'s `package.json` version; earlier entries are untagged and grouped by rough date.
 
-## Unreleased
+## 0.6.0 — 2026-12-20
+
+Packages: CLI 0.6.0, herdr-app mod 0.4.0, herdr-tui plugin 0.2.1.
 
 ### Added
 
