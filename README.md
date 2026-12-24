@@ -7,164 +7,143 @@
   </picture>
 </h1>
 
-**Multi-repo workspaces built on git bare repos and worktrees.**
-
-Clone each repo once. Work on many branches across many repos at the same time.
-
-![Bun](https://img.shields.io/badge/runtime-bun-f9f1e1?logo=bun&logoColor=black)
-![TypeScript](https://img.shields.io/badge/lang-typescript-3178c6?logo=typescript&logoColor=white)
-![Git](https://img.shields.io/badge/git-%E2%89%A52.31-f05032?logo=git&logoColor=white)
-![Version](https://img.shields.io/badge/version-0.6.0-2e8b57)
-
-[Why jade?](#-why-jade) ·
-[Install](#-install) ·
-[Quick start](#-quick-start) ·
-[Layout](#-how-it-works) ·
-[Commands](#-commands) ·
-[herdr-tui, Rex & tmux](#-herdr-tui-rex--tmux) ·
-[Agent skills](#-agent-skills) ·
-[Development](#-development)
-
 </div>
+
+Jade gives each task its own folder, with every repository you need checked out on the same branch. You can start a second task while the first one is still in progress, and your existing checkouts stay as they are.
+
+## Getting started
+
+You need [Git](https://git-scm.com) 2.31 or newer, [Bun](https://bun.sh) (tested with 1.4.5) and a Unix shell.
+
+### Install
+
+```bash
+git clone https://github.com/grovesjosephn/jade.git
+cd jade
+bun install
+bun run install-global
+```
+
+This builds `jade` and puts it in `~/.local/bin`, replacing any `jade` already there. Check it with `jade --version`. If your shell can't find the command, add `~/.local/bin` to your `PATH`.
+
+### Try it on your own repositories
+
+This example assumes you already have two clones, `~/code/frontend` and `~/code/backend`. Change the names to match yours.
+
+```bash
+cd ~/code
+jade new jade-trial --apps frontend,backend
+cd jade-trial
+jade status
+```
+
+You now have `~/code/jade-trial/frontend` and `~/code/jade-trial/backend`, each on a new `jade-trial` branch created from that repository's default branch. Uncommitted work stays in your original clones. If a clone has a `.env` file at its root, Jade copies it too. Use a different name if you already have a `jade-trial` branch or folder.
+
+Have only one repository? Run `jade new jade-trial` inside it, then `cd ../jade-trial`.
+
+When you've finished looking around, remove the trial.
+
+```bash
+cd ..
+jade workspace remove jade-trial -d
+```
+
+The `-d` flag also deletes the `jade-trial` branches if they have no unmerged work. Jade refuses to remove a workspace with uncommitted or untracked files, including a `.env` that Git doesn't ignore. **Ignored files inside the workspace are deleted with it**, so save anything you want to keep first.
 
 ---
 
-## ✨ Why jade?
+[How it works](#how-it-works) ·
+[Without a hub](#without-a-hub) ·
+[Hubs](#set-up-a-hub) ·
+[Commands](#commands) ·
+[Terminals](#terminal-integration) ·
+[Agents](#agent-skills-and-mcp) ·
+[Upgrading](#upgrading-and-uninstalling) ·
+[Development](#development)
 
-A feature that touches a frontend, a backend, and a shared library usually means
-juggling three clones, three branch switches, and a lot of `git stash`. jade turns
-that into one command:
+## How it works
 
-```bash
-jade new feat-auth
+Jade is built on [Git worktrees](https://git-scm.com/docs/git-worktree), which let one repository have several checkouts that share their history. Jade calls a folder of related checkouts a **workspace**.
+
+You can create workspaces next to ordinary clones, as in the example above. If you work across many repositories, you can also collect them in a **hub**. A hub keeps one bare clone of each repository (Jade calls each one an **app**) and puts all your workspaces in one place.
+
+```
+acme/                       # the hub
+├── .bare/                  # one bare clone per app, holding the Git data
+│   ├── frontend/
+│   └── backend/
+├── main/                   # each app on its default branch
+│   ├── frontend/
+│   └── backend/
+├── workspace/              # every other workspace
+│   └── feat-navigation/
+│       ├── frontend/       # on branch feat-navigation
+│       └── backend/        # on branch feat-navigation
+├── .env/                   # optional env templates for each app
+│   ├── frontend/.env
+│   └── backend/.env
+└── jade.json               # hub config
 ```
 
-That gives you `workspace/feat-auth/` with **every app checked out on a
-`feat-auth` branch**, side by side, with `.env` files already in place. Your
-`main/` checkouts stay untouched, so you can keep working on other branches
-while a review is open.
+The [glossary](GLOSSARY.md) defines these terms in full.
 
-- 🌱 **No hub needed to start.** In an ordinary clone, `jade new` puts a workspace right beside it. The hub comes later, if you ever need it.
-- 🪶 **One clone per repo.** Every checkout is a `git worktree` of a single bare clone, so history is never duplicated.
-- 🌿 **A workspace per branch.** A *hub* holds your apps; each *workspace* in it is a folder of those apps, all on one branch.
-- 🧭 **Contextual.** Commands work out which hub and workspace you're in by walking up from your current directory.
-- 🩺 **Self-diagnosing.** `jade status` flags branch drift, detached HEADs, dirty trees, and missing `.env` files, and suggests the command that fixes each one.
-- 🖥️ **Terminal-native.** `jade open` turns a workspace into a [herdr-tui](https://herdr.dev) workspace, a Rex session or a tmux session, with one tab per app.
-- 🤖 **Agent-ready.** It ships skills that teach Claude Code and Cursor how a jade hub is laid out.
+## Without a hub
 
-## 📦 Install
-
-Requires [Bun](https://bun.sh) ≥ 1.0 and Git ≥ 2.31 (jade asks git for absolute paths with `--path-format=absolute`).
+Jade works in an ordinary clone or a folder of clones. It works out your situation from the current directory, and `jade status` names it as **solo** (one clone), **parallel** (one clone with workspaces), **multi** (workspaces across several clones) or **folder** (a directory of clones).
 
 ```bash
-bun install                 # install workspace dependencies
-
-# Option A: compile a standalone binary to ~/.local/bin/jade
-bun run install-global
-
-# Option B: link the TypeScript entry point for development
-cd packages/cli && bun link
+cd ~/code/api
+jade new login        # creates ~/code/login/api on a new branch from the default branch
+jade fork spike       # creates ~/code/spike/api and moves your uncommitted work into it
+jade list             # shows the clone, Jade's workspaces and your own worktrees
+jade switch login     # goes there (needs 'jade shell install')
+jade switch ^         # goes back to the clone
+jade workspace remove login
 ```
 
-Check the install with `jade --help`. To remove the compiled binary, run `bun run uninstall`.
+Workspaces sit beside their clones, at `<parent>/<name>/<repo>/`, and each has a `.jade-group.json` file that marks it as Jade's. Jade never switches the branch in your original clone. Only `jade fork` changes its files, by moving uncommitted work out.
 
-## 🚀 Quick start
+In a folder of clones, `jade new` asks which repositories to use. You can also pass `--apps a,b`, or `-a` for all of them. Worktrees you made yourself with `git worktree add` are listed as *unmanaged*. You can switch to them, and Jade leaves them alone.
+
+Inside a Jade workspace, `jade add web` adds the clone at `~/code/web` on the workspace's branch. `jade add <url>` first clones the repository beside the others. Some commands, such as `open`, `exec`, `doctor`, `update`, `env sync` and `review`, need a hub for now. The [design notes](docs/design/journey.md) explain how these stages fit together.
+
+## Set up a hub
+
+Create a hub, point it at your GitHub organization and add repositories by name or full URL.
 
 ```bash
-# 1. Create a hub and point it at your GitHub org
 jade init ~/work/acme --orgUrl https://github.com/acme
 cd ~/work/acme
 
-# 2. Add repos by name (resolved against orgUrl) or by full URL
 jade add frontend
 jade add backend
 jade add git@github.com:other-org/shared-lib.git --name shared
 
-# 3. Start a feature: a workspace with every app on branch feat-navigation
 jade new feat-navigation --all
 cd workspace/feat-navigation
+```
 
-# 4. Hack, commit, push in each app as usual
-cd frontend && git commit -am "nav" && git push -u origin HEAD
+Commit and push in each app as you normally would. These commands help you keep track of the whole workspace.
 
-# 5. Check on everything
-jade status
+```bash
+jade status              # branches and problems
+jade workspace update    # merge the latest default branches into this workspace
+```
 
-# 6. Pull in the latest main while you work
-jade workspace update
+After your work is merged, go back to the hub and remove the workspace.
 
-# 7. Done? Remove the workspace (and its merged branches)
+```bash
 cd ~/work/acme
 jade workspace remove feat-navigation -d
 ```
 
-## 🌱 Without a hub
+If you already have a clone, [`jade import`](#setup) can move its branches and uncommitted work into a hub and leaves the original folder in place.
 
-jade also works in an ordinary clone, or a folder of clones, with no hub at all.
-It works out where you are and `jade status` names it: **solo** (one clone),
-**parallel** (one clone with workspaces), **multi** (workspaces across several
-clones) or **folder** (a directory of clones).
+Commands find the hub by looking upward from the current directory for `.bare/`. Pass `--hub <path>` to choose one yourself.
 
-```bash
-cd ~/code/api
-jade new login        # ~/code/login/api on a new branch 'login' from main
-jade fork spike       # ~/code/spike/api from the branch you're on, taking your uncommitted work with it
-jade list             # the clone, jade's workspaces, and worktrees you made by hand
-jade switch login     # cd there (after 'jade shell install')
-jade switch ^         # back to the clone
-jade workspace remove login
-```
+### Hub configuration
 
-Workspaces go beside the clones they use, at `<parent>/<name>/<repo>/`, and carry
-a `.jade-group.json` marker (`kind: "standalone"`). jade never switches your
-clone's branch or touches its files. Run `jade new` in a folder of clones and it
-asks which repos to use (or pass `--apps a,b`, or `-a` for all of them).
-Worktrees you made yourself with `git worktree add` are listed as *unmanaged*:
-you can switch to them, but jade never changes or removes them.
-
-Inside a jade workspace, `jade add web` brings the clone `~/code/web` into it
-(on the workspace's branch), and `jade add <url>` clones the repo beside the
-others first. Commands that need a hub (`open`, `exec`, `doctor`, `update`,
-`env sync`, `review`) say so for now. See
-[`docs/design/journey.md`](docs/design/journey.md) for how the stages fit together.
-
-## 🧱 How it works
-
-Each repository is cloned **once**, as a bare repo, into `.bare/`. Every checkout
-you work in is a git worktree of that bare repo. The folder that holds it all is
-the **hub**, and each folder of checkouts sharing a branch is a **workspace**
-(see the [glossary](GLOSSARY.md)):
-
-```
-acme/                       # the hub
-├── .bare/                  # one bare clone per app (the real git data)
-│   ├── frontend/
-│   └── backend/
-├── main/                   # the "main" workspace: each app on its default branch
-│   ├── frontend/
-│   └── backend/
-├── workspace/              # every other workspace lives here
-│   └── feat-navigation/
-│       ├── frontend/       # on branch feat-navigation
-│       └── backend/        # on branch feat-navigation
-├── .env/                   # optional per-app env templates
-│   ├── frontend/.env
-│   └── backend/.env
-└── jade.json               # workspace config
-```
-
-A few details worth knowing:
-
-- **Hub discovery.** Any jade command run from inside the tree walks up until it finds `.bare/`, so you can run it from any workspace or app directory. Pass `--hub <path>` to point at a hub explicitly.
-- **Upstream tracking.** `git clone --bare` leaves out the fetch refspec. jade adds it back and does an initial fetch, so new worktrees track `origin/<branch>` automatically.
-- **Branch collisions.** Git won't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. When either happens, jade creates a uniquely suffixed branch instead (e.g. `feat-x-a1b2c3d`) and says so. After a workspace is created, its apps can switch or rename branches freely; only `main/` is held to each app's default branch.
-- **`.env` templates.** Files named `.env` anywhere under `.env/<app>/` are copied into new worktrees by `jade new` and `jade add`, and into every worktree by `jade env sync`, preserving paths relative to the app. For a monorepo, store `.env/monorepo/packages/api/.env` to populate `main/monorepo/packages/api/.env` and `workspace/<name>/monorepo/packages/api/.env`. Root templates (`.env/<app>/.env`) still work. Sync overwrites matching destination files and creates missing parent directories; unrelated files are left alone.
-
-- **Checkouts jade didn't make.** A clone or `git worktree add` checkout placed directly at `workspace/<name>/` (or beside a workspace's apps) isn't a workspace. `jade list` shows an app's hand-made worktrees as *unmanaged* and `jade switch <app>@<branch>` goes to them, but jade puts nothing inside one, and commands that act on "the current workspace" ask you to name one when you run them from there.
-
-### `jade.json`
-
-`jade init` creates this file, and `add`/`remove` keep it up to date:
+`jade init` creates `jade.json`, and `jade add` and `jade remove` keep it up to date.
 
 ```json
 {
@@ -180,74 +159,71 @@ A few details worth knowing:
 
 | Field | Purpose |
 |---|---|
-| `orgUrl` | Lets you `jade add <repo-name>` instead of typing full URLs, and is where `jade publish` creates repos. Accepts `https://`, `ssh://`, scp-style `git@host:org`, a bare GitHub owner (`acme`, read as `https://github.com/acme`), or `host/owner` (`gitlab.com/acme`, read as https). |
-| `apps` | The managed apps, in the order they were added. That order is also the tab order for `jade open`. |
-| `defaultBranch` | Optional per-app override, set by `jade add --branch`. Otherwise jade detects it from the remote. |
+| `orgUrl` | Lets you run `jade add <repo-name>` without a full URL, and is where `jade publish` creates repositories. Accepts an `https://` or `ssh://` URL, the `git@host:org` form, a GitHub owner name such as `acme`, or `host/owner` such as `gitlab.com/acme`. |
+| `apps` | The apps in the hub, in the order you added them. `jade open` uses this order for tabs. |
+| `defaultBranch` | An optional override for one app, set by `jade add --branch`. Without it, Jade detects the branch from the remote. |
 
-## 🛠️ Commands
+### Environment files
 
-Every command that works in a hub accepts `--hub <path>` to target a hub other
-than the one jade finds from your current directory. (`-w, --workspace <path>`
-still works for now, with a deprecation warning.)
+Put `.env` files under `.env/<app>/` in the hub. `jade new` and `jade add` copy them into new checkouts, and `jade env sync` copies them into every checkout of that app. Paths are preserved, so `.env/monorepo/packages/api/.env` ends up at `packages/api/.env` inside each `monorepo` checkout. **Syncing overwrites matching `.env` files.** Other files are left alone.
 
-**Output for scripts and agents.** When stdout isn't a terminal, jade prints plain
-lines instead of boxes and spinners: no escape codes, and each line starts with a
-tag (`ok`, `info`, `warn`, `error`, `done`, or `-` for a step). Errors go to stderr.
-`JADE_PLAIN=1` forces plain output and `JADE_PLAIN=0` forces the terminal look.
-Commands that would prompt stop with a hint instead when there's no terminal.
+### Branches and checkouts
+
+Git can't check out one branch in two worktrees, and it can't hold both `test` and `test/x`. In either case, Jade creates a branch with a unique suffix, such as `feat-x-a1b2c3d`, and tells you. You can switch or rename branches freely in any workspace except `main`, which is expected to stay on each app's default branch.
+
+A clone or worktree that you placed inside `workspace/` yourself isn't treated as a workspace. Jade won't put anything inside it, and commands run from there ask you to name a workspace. `jade list` shows an app's hand-made worktrees as *unmanaged*, and `jade switch <app>@<branch>` takes you to one.
+
+## Commands
+
+Run `jade <command> --help` for every option. Commands that work in a hub accept `--hub <path>`.
 
 ### Setup
 
-| Command | Description |
+| Command | What it does |
 |---|---|
-| `jade init <path> [--orgUrl <url>]` | Create a hub with `.bare/`, `main/`, `workspace/`, and `jade.json`. |
-| `jade add <name\|url> [--name <app>] [-b <branch>]` | Bare-clone a repo into `.bare/`, check it out in `main/`, and register it in `jade.json`. Outside a hub, run it inside a jade workspace to bring a clone beside it (by name or `../path`), or a URL cloned there first, into that workspace. In a hub, run it from inside a workspace and the app also gets a worktree there, on the branch that workspace expects (with its `.env` copied in). An app that's already in the hub, added from inside a workspace, just gets its worktree there. |
-| `jade add --new <name> [-b <branch>] [--remote [--public]]` | The same as `jade create <name>`. |
-| `jade import <path> [--name <app>] [-b <branch>] [-g <workspace>]` | Move an existing local clone into the hub. Its branches, tags and origin are copied into `.bare/<app>`, `main/<app>` is checked out on the default branch, and the branch you were on (with its staged, unstaged and untracked changes, and its `.env`) lands in `workspace/<workspace>/<app>`. The workspace is named after the branch unless you pass `-g`. Uncommitted work on the default branch needs `-g <name>` and goes on a new branch of that name. The original directory isn't touched. `--check` lists what deleting it would lose (exiting 1 if anything would be), `--remove-source` deletes it only when nothing would, and `--json` prints one JSON object for scripts. |
-| `jade create <name> [-b <branch>] [--groups a,b\|all\|none] [--remote [--public]]` | Start a brand-new repo locally: an empty bare repo in `.bare/`, `main/<name>` with one empty first commit, and a `jade.json` entry. Run it from inside a workspace and the app is added there too (or choose with `--groups`). No remote is created unless you pass `--remote`. The first commit needs a git identity (`user.name` / `user.email`). |
-| `jade publish <app> [--url <url>] [--public] [--all-branches]` | Give a local-only app a remote. It runs `gh repo create <org>/<app>` (private by default) under `orgUrl`, or uses `--url` for an existing empty repo on any host. Then it pushes the default branch with tracking and sets up fetching the way `jade add` does. Other local branches are listed so you can push them yourself, or push them all with `--all-branches`. |
-| `jade remove <app> [-f]` | Remove an app's worktrees from every workspace, delete its bare clone, and drop it from `jade.json`. It refuses when that would lose work: an app that was never published, commits that aren't on origin, uncommitted changes, or worktrees you made by hand. `-f` removes it anyway. **Changing at 1.0:** run inside a workspace, it will remove the app from that workspace only, and removing it from the hub will need `--hub` or the hub root. Until then it behaves as above and prints a notice on stderr inside a workspace. |
+| `jade init <path> [--orgUrl <url>]` | Creates a hub. |
+| `jade add <name\|url> [--name <app>] [-b <branch>]` | Clones a repository into the hub, checks it out in `main/` and records it in `jade.json`. Run it inside a workspace to add the app there too. An app already in the hub is only added to the workspace. |
+| `jade add --new <name> [-b <branch>] [--remote [--public]]` | The same as `jade create`. |
+| `jade import <path> [--name <app>] [-b <branch>] [-g <workspace>]` | Copies an existing clone's branches, tags and origin into the hub. The default branch goes in `main/`. The branch you were on, with its uncommitted changes and `.env`, goes in a workspace named after it unless you pass `-g`. Uncommitted work on the default branch needs `-g` and goes on a new branch. The original folder stays. |
+| `jade import <path> --check` | Lists what you would lose by deleting an imported clone, and exits with 1 if there is anything. `--remove-source` deletes the clone only when nothing would be lost. `--json` gives output for scripts. |
+| `jade create <name> [-b <branch>] [--groups a,b\|all\|none] [--remote [--public]]` | Starts a new local repository with one empty commit and adds it to the hub. It also joins the current workspace, or the ones named by `--groups`. A remote is created only with `--remote`. You need a Git `user.name` and `user.email`. |
+| `jade publish <app> [--url <url>] [--public] [--all-branches]` | Gives a local app a remote and pushes its default branch. By default it uses [`gh`](https://cli.github.com) to create a private repository under `orgUrl`. Use `--url` for an existing empty repository on any host. |
+| `jade remove <app> [-f]` | Removes an app and all its checkouts from the hub. It refuses if work could be lost, such as unpublished commits, uncommitted changes or hand-made worktrees. `-f` removes it anyway. See the [change planned for 1.0](#changes-planned-for-10). |
 
 ### Workspaces
 
-| Command | Description |
+| Command | What it does |
 |---|---|
-| `jade new <name>` (or `jade workspace new <name>`) | Create `workspace/<name>/` with each chosen app on branch `<name>` (outside a hub, a workspace beside your clones; see [Without a hub](#-without-a-hub)). Choose apps with `-a/--all`, `--apps a,b`, or the interactive picker. Re-running it on an existing workspace adds the apps that are missing. A workspace created with only some of the apps records which ones (in `.jade-group.json`), so `status` and `doctor` don't report the rest as missing. `--from <branch>` starts new branches from that branch, tag or commit. For a branch, it uses whichever of the local branch and `origin/<branch>` is further ahead, so unpushed commits aren't dropped instead of the repo's HEAD. |
-| `jade fork <name> [--apps a,b] [-a]` | Create a workspace from where you are and move your uncommitted work into it. Each app gets a new branch `<name>` at the commit its source is on; staged, unstaged and untracked changes move over (staged stays staged), and the source is left clean on its branch. Ignored files and nested repos stay put; `.env` is copied from the source. The source is the workspace you're in (from `main/` it asks which apps; any other workspace takes them all) or, outside a hub, the clone you're in. It refuses, changing nothing, if the name is taken or a merge or rebase is in progress. |
-| `jade workspace add --repo <app>` | From inside a workspace, add an app that's already in the hub to it. `jade workspace add <name>` still creates a workspace, but it is deprecated and prints a warning on stderr: use `jade new <name>`. At 1.0, `workspace add <app>` will add a repo to the current workspace. |
-| `jade review <ticket> [--pick app=branch] [--no-gh] [--dry-run]` | Fetch every app, then create `workspace/<ticket>/` with only the apps that have a branch (or, via `gh`, an open PR title) matching the ticket, each checked out on its real branch. Apps with several candidates are left out until you choose one with `--pick`. |
-| `jade workspace list [--json]` | List every workspace and the branch each app is on. |
-| `jade workspace update [workspace]` | Merge each app's latest default branch into a workspace (the current one by default, or `main`). |
-| `jade list [--app <name> …] [--json]` | Repeat `--app` to limit results to specific repositories, e.g. `jade list --app jade --app artifacts --json`. Only matching apps contribute to dirty state, and targets without matches are omitted. By default, lists every place `jade switch` can go: the default checkout (`main/`, or your clone outside a hub), jade's workspaces and worktrees made by hand, with each app's branch and whether it's dirty. |
-| `jade switch [target]` | Move the shell into `<name>`, `<name>/<app>`, `^` (the default checkout), `-` (the previous target) or an unmanaged `<app>@<branch>`. No target opens a picker. Without the shell wrapper it prints the path, so `cd "$(jade switch feat)"` works. |
-| `jade shell install [--shell zsh\|bash\|fish]` | Add the shell wrapper to your rc file once, so `jade switch`, `jade new` and `jade fork` can change your shell's directory. `jade shell init <shell>` prints it. |
-| `jade workspace remove <name> [-d] [-f]` | Remove a workspace's worktrees, then its directory if nothing else is left in it (other files keep it, and jade says which). It refuses, touching nothing, while any worktree has uncommitted changes; `-f` removes them anyway. `-d` also deletes branch `<name>` in the apps that have it, skipping unmerged ones unless you add `-f`, and reports any other refusal with git's reason. Unpublished apps' unmerged branches are never force-deleted. Outside a hub it only removes a directory with jade's marker, and branches stay in your clone unless `-d`. |
+| `jade new <name>` | Creates a workspace with each chosen app on branch `<name>`. Choose apps with `-a`, `--apps a,b` or the picker. Run it again to add missing apps. `jade workspace new` is the same command. |
+| `jade new <name> --from <ref>` | Starts new branches from another branch, tag or commit. For a branch, Jade uses your local copy if it has commits that `origin` lacks, and the `origin` copy otherwise. |
+| `jade fork <name> [--apps a,b] [-a]` | Creates a workspace from your current commits and moves uncommitted changes into it. Staged changes stay staged, and the source keeps its branch. Ignored files and nested repositories stay behind, and `.env` is copied. It refuses if the name is taken or a merge or rebase is in progress. |
+| `jade add <app>` | Run inside a workspace to add an app to it. `jade workspace add --repo <app>` does the same for an app already in the hub. |
+| `jade review <ticket> [--pick app=branch] [--no-gh] [--dry-run]` | Creates a workspace with only the apps that have a matching branch or, using `gh`, a matching open PR title. Each app uses its real branch. When an app has several matches, choose one with `--pick`. |
+| `jade workspace list [--json]` | Lists every workspace and each app's branch. |
+| `jade workspace update [workspace]` | Merges each app's latest default branch into the current or named workspace. |
+| `jade list [--app <name>] [--json]` | Lists every place `jade switch` can go, with branches and uncommitted changes. Repeat `--app` to show several repositories. |
+| `jade switch [target]` | Goes to `<name>`, `<name>/<app>`, `^` (the default checkout), `-` (the previous place) or `<app>@<branch>`. Without a target, it opens a picker. |
+| `jade shell install [--shell zsh\|bash\|fish]` | Lets `switch`, `new` and `fork` change your shell's directory. Without it, `cd "$(jade switch feat)"` works. |
+| `jade workspace remove <name> [-d] [-f]` | Removes a workspace. It refuses if there are uncommitted changes, and `-f` discards them. `-d` also deletes the matching branches. Unmerged branches are kept unless you add `-f`. In a hub, `-f` still keeps unmerged branches of apps that have no remote. Other files left in the workspace folder keep the folder in place. |
 
-### Day-to-day
+A workspace made with only some apps records that choice, so `status` and `doctor` don't report the others as missing.
 
-| Command | Description |
+### Daily work
+
+| Command | What it does |
 |---|---|
-| `jade status [name] [--summary] [--json]` | Inside a workspace, show its apps and branches. Outside one, show the hub summary. Outside a hub, it names the stage and shows your clones, jade's workspaces and unmanaged worktrees (`--json` has `view: "standalone"` and no `hub` key). |
-| `jade update [-v]` | Fast-forward every app in `main/` to the latest from origin. |
-| `jade checkout <branch> [--app <app>] [-c]` | Check out a branch (or create one with `-c`) in an app. |
-| `jade exec [-g workspace] [--apps a,b] [-p] [--shell] -- <cmd...>` | Run a command in every app of a workspace (the current one by default), with `JADE_APP`, `JADE_WORKSPACE` and `JADE_HUB` set (and their old names `JADE_GROUP` and `JADE_ROOT`). Keeps going past failures and exits non-zero if any app failed. `-p` runs all apps at once. The command runs directly, with no shell; for pipes, `&&` and the like pass `--shell` and one quoted string (`jade exec --shell -- "bun install && bun test"`). |
-| `jade doctor [workspace] [--dry-run] [--add-missing] [--adopt] [--json]` | Fix what `jade status` flags: put detached apps, and apps in `main/` that drifted off their default branch, back on their branch, and copy missing `.env` files. Use `jade doctor <workspace> --adopt --dry-run` to preview recording the apps present in an older partial workspace as its intended subset. Omit `--dry-run` to record the subset and apply ordinary repairs. Existing metadata is preserved, readable or not, and `main/` is never adopted. With `--add-missing`, it also creates missing worktrees. It never checks out over uncommitted changes or takes a branch another worktree has checked out. Outside a workspace, it checks every workspace; inside a Git checkout jade didn't make, only `--dry-run` does, and repairs need a workspace name. |
-| `jade env sync` | Copy `.env` files under `.env/<app>/` into every worktree of that app, preserving nested paths. |
-| `jade open [workspace] [--tmux]` | Open a workspace as a herdr-tui workspace, Rex session or tmux session. See [below](#-herdr-tui-rex--tmux). |
-| `jade skills install` | Install the bundled agent skills. See [below](#-agent-skills). |
+| `jade status [name] [--summary] [--json]` | Shows the current or named workspace, or a summary of the hub. |
+| `jade update [-v]` | Fast-forwards every app in `main/` from origin. |
+| `jade checkout <branch> [--app <app>] [-c]` | Checks out a branch, or creates it with `-c`. |
+| `jade exec [-g workspace] [--apps a,b] [-p] [--shell] -- <cmd...>` | Runs a command in every app of a workspace and reports any failures. `-p` runs them in parallel. For pipes or `&&`, use `--shell` with one quoted string. `JADE_APP`, `JADE_WORKSPACE` and `JADE_HUB` are set. |
+| `jade doctor [workspace] [--dry-run] [--add-missing] [--adopt] [--json]` | Repairs problems that `status` finds. See below. |
+| `jade env sync` | Copies the hub's `.env` files into every checkout. |
+| `jade open [workspace] [--tmux]` | Opens a workspace in your [terminal](#terminal-integration). |
+| `jade skills install` | Installs the [agent skills](#agent-skills-and-mcp). |
 
-> **Adding an app to a workspace:** run `jade add <app>` from inside the
-> workspace (it also checks the app out there), or, for an app that's already in
-> the hub, `jade workspace add --repo <app>` from inside it. Outside a workspace,
-> `jade add` only checks the app out in `main/`; pull it into one with
-> `jade new <workspace> --apps <app>`. A workspace made with only some apps
-> (`--apps`, or a partial pick) doesn't expect apps you add to the hub later,
-> unless you add them this way.
+### Check and repair a workspace
 
-### Checking on a workspace
-
-`jade status` adapts to where you run it. Inside a workspace, it lists each app and its
-branch, and marks anything that doesn't match:
+`jade status` lists each app and marks anything unexpected.
 
 ```console
 $ cd ~/work/acme/main
@@ -257,172 +233,118 @@ workspace: main
   backend   hotfix-login  [drift]
 ```
 
-`[behind 3]` means the app's branch lacks 3 commits that the app's default branch has on
-`origin`. It's measured from the last fetch (`jade status` never touches the network), so
-run `jade update` first for a current answer. `[origin?]` means the branch shares no
-history with `origin/<default branch>`, which usually means `origin` points at a different
-repository; `--json` shows the origin URL (credentials masked) and the exact comparison.
+`[behind 3]` means the branch is missing three commits from the default branch on origin, as of your last fetch. `jade status` never uses the network, so run `jade update` first for current results. `[drift]` marks an app in `main/` that left its default branch. `[origin?]` usually means `origin` points to the wrong repository, and `--json` shows the details.
 
-Only `main/` is checked for drift, against each app's default branch. In any other
-workspace, an app's branch can differ from the workspace name: jade creates it with
-that name, but switching or renaming it afterwards is fine.
+`jade doctor` restores detached apps and drifted apps in `main/`, and copies missing `.env` files. It leaves an app alone, and tells you what to do, if a checkout would abandon uncommitted changes, commits on no branch, or an unfinished rebase or merge. `.env` files you already have keep their contents. Preview its work with `--dry-run`. Add `--add-missing` to create missing checkouts. For an older workspace that was meant to hold only some apps, `--adopt` records them.
 
-Pass a name (`jade status feat-auth`) to report on a workspace from anywhere, or
-`--summary` to force the hub summary (`--root` is its old name). `--json` returns the full report: working-tree
-counts, `.env` gaps, missing worktrees, herdr-tui open state, and an `attention[]` list
-that pairs each problem with the command that fixes it. `jade doctor` applies the
-safe fixes for you.
+### Output in scripts
 
-A workspace made by `jade review` records each app's expected branch in
-`workspace/<ticket>/.jade-group.json`. That way `status` and `doctor` don't count
-its left-out apps as missing, and re-add any of them on its PR branch.
+When output isn't going to a terminal, Jade prints plain tagged lines, and commands that would prompt stop with a hint. Set `JADE_PLAIN=1` to force plain output or `JADE_PLAIN=0` to force terminal formatting. Commands with `--json` print only JSON to standard output.
 
-## 🖥️ herdr-tui, Rex & tmux
+## Terminal integration
 
-`jade open` lays a workspace out in your terminal multiplexer like this:
+`jade open` creates a root tab at the workspace folder, plus one tab for each app. An agent started in the root tab can see all the apps. If the workspace is already open, Jade reuses it.
 
-- 🏠 A **root tab or window** at the workspace's folder. Every app is a direct subdirectory there, so an agent like `claude` started in this tab can see all of them at once.
-- 📁 **One tab or window per app**, opened in that app's directory, in `jade.json` order.
-- ♻️ **No duplicates.** If the workspace is already open, `jade open` focuses or reuses it instead of creating it again.
+Jade picks the terminal for you.
 
-```bash
-cd workspace/feat-navigation
-jade open              # open the current workspace
-jade open feat-auth    # or name one (defaults to main when outside a workspace)
-```
+- **[herdr-tui](https://herdr.dev).** Inside a herdr-tui session, the workspace opens as a herdr-tui workspace.
+- **Rex.** In a Rex terminal, it opens as a Rex session. To have Rex switch to it automatically, turn on **Remote Control** in Rex.app under Settings, General.
+- **tmux.** Elsewhere, or with `--tmux`, it opens as a tmux session. Inside tmux, Jade switches to that session. Inside herdr-tui with `--tmux`, the session starts in the background.
 
-### herdr-tui
-
-When jade runs inside a [herdr-tui](https://herdr.dev) session (`HERDR_ENV=1`), the
-workspace becomes a **dedicated herdr-tui workspace** labeled with its name, and it
-gets focus. jade drives herdr-tui through its `herdr` CLI and uses `HERDR_BIN_PATH` when it's set.
-
-### Rex
-
-When jade runs in a Rex terminal (`REX_BLOCK` set, and not inside herdr-tui or a
-tmux client), the workspace becomes a **Rex session** labeled with its name: a root
-window plus one window per app. If a session with that label already exists, jade
-reuses it. jade then asks the Rex app showing your terminal to go to the session's
-root window. That needs **Remote Control** turned on in Rex.app's Settings, under
-General; without it the session is still created, and jade tells you to pick it from
-Rex's session list. jade runs `rex` from `REX_BIN_PATH`, else `$REX_BIN_DIR/rex`
-(which Rex sets in its terminals), else `rex` on your `PATH`.
-
-### tmux
-
-Outside herdr-tui and Rex, or when you pass `--tmux`, jade creates a **tmux session** named
-after the workspace. How it hands control to you depends on where you run it:
-
-| Where you run it | What happens |
-|---|---|
-| A plain terminal | The session is created (or found), then attached with `tmux attach-session`. |
-| Inside a tmux client (`$TMUX` set) | jade runs a non-blocking `switch-client` to the session. |
-| Inside a herdr-tui pane, with `--tmux` | The session is created and left running in the background, so tmux isn't nested inside herdr-tui. |
-
-jade uses `TMUX_BIN_PATH` when it's set, and otherwise `tmux` on your `PATH`.
+Set `HERDR_BIN_PATH`, `REX_BIN_PATH` or `TMUX_BIN_PATH` if Jade needs help finding one of these programs.
 
 ### herdr-tui plugin
 
-[`packages/herdr-tui`](packages/herdr-tui) is a [herdr-tui plugin](https://herdr.dev/docs/plugins/)
-that puts jade into herdr-tui's UI:
-
-| Entry point | Kind | What it does |
-|---|---|---|
-| **Jade: Open workspace** | action | Runs `jade open` for the focused pane's workspace. |
-| **Jade: Sync env files** | action | Runs `jade env sync`. |
-| **Jade board** | overlay pane | Lists every workspace with its per-app branches. Pick one to open it, or create a new feature workspace. |
-| **Jade: Switch workspace** | overlay pane | A fast switcher. Workspaces that are already open float to the top and get focused instantly. Picking a closed one runs `jade open`. |
+The [herdr-tui plugin](packages/herdr-tui/README.md) adds a workspace board, a quick switcher and actions to open workspaces or sync env files. From your Jade clone, run
 
 ```bash
-herdr plugin link /path/to/jade/packages/herdr-tui   # local development
-herdr plugin install <org>/jade/packages/herdr-tui   # once published
+herdr plugin link "$PWD/packages/herdr-tui"
 ```
 
-To bind the switcher to a key, add this to `~/.config/herdr/config.toml`, then run
-`herdr server reload-config`:
-
-```toml
-[[keys.command]]
-key = "prefix+shift+s"
-type = "shell"
-command = 'herdr plugin pane open --plugin josephgroves.jade --entrypoint switcher --placement overlay --focus --env JADE_CWD="$HERDR_ACTIVE_PANE_CWD"'
-description = "Jade: switch workspace"
-```
-
-The `JADE_CWD` part passes along the focused pane's directory, so the switcher
-finds the right hub no matter what the plugin's own working directory is.
-
-Each plugin script is a thin wrapper around the `jade` binary on your `PATH`
-(override it with `JADE_BIN_PATH`), so none of jade's logic is duplicated in the
-plugin. The panes get their data from `jade status --json --root` and
-`jade workspace list --json`.
-
-See its [README](packages/herdr-tui/README.md).
+The plugin README shows how to bind the switcher to a key.
 
 ### herdr-app mod
 
-[`packages/herdr-app`](packages/herdr-app) is a mod for [herdr-app](https://herdr.dev),
-the desktop app. It shows `main` and every workspace as a card: each one lists
-only the apps it has a worktree of, with their branches, changes and drift, plus
-the agents working in it. From a card you can open the workspace as a space (a root
-tab plus a tab per app), run `jade doctor` on it, or create a new workspace. Install
-it with `packages/herdr-app/install.sh`, then show it as a side panel in your
-layout, a tab, or a popup (`herdr-app do mod.open '{"name":"jade"}'`).
-See its [README](packages/herdr-app/README.md).
-
-## 🤖 Agent skills
-
-jade ships skills that help coding agents work with a jade hub:
-
-| Skill | Teaches the agent |
-|---|---|
-| `jade-workspace` | The layout, hub discovery, and the core commands. |
-| `jade-review` | How to review a ticket across repos with `jade review`: reading its report, resolving ambiguous apps, and cleaning up. |
+The [herdr-app mod](packages/herdr-app/README.md) shows each workspace as a card with its branches, changes and agents. You can create, open and repair workspaces from it.
 
 ```bash
-jade skills install                        # auto-detect .claude/ and/or .cursor/ in the cwd
-jade skills install --target claude        # force a target: cursor | claude | all
-jade skills install --scope user           # install to ~/.claude/skills, ~/.cursor/skills
+packages/herdr-app/install.sh
+herdr-app do mod.open '{"name":"jade"}'
+```
+
+## Agent skills and MCP
+
+Jade includes two skills for coding agents. `jade-workspace` explains the layout and main commands, and `jade-review` covers reviewing a ticket across repositories.
+
+```bash
+jade skills install                        # detects .claude/ or .cursor/ here
+jade skills install --target claude        # cursor, claude or all
+jade skills install --scope user           # install for your user account
 jade skills install --project ../other-repo
 ```
 
-Agents that speak MCP can also use the [MCP server](packages/mcp/README.md), which
-reads a hub's context, workspaces and health, and can create workspaces.
+Agents that support MCP can use the [Jade MCP server](packages/mcp/README.md) to inspect projects and create workspaces.
 
-The skill text is imported at build time, so a binary built with `bun build --compile`
-contains the skills and doesn't need a `skills/` folder next to it.
+## Upgrading and uninstalling
 
-## 🧑‍💻 Development
-
-This repo is a Bun workspace with four packages:
-
-| Package | Version | Description |
-|---|---|---|
-| [`packages/cli`](packages/cli) | 0.6.0 | The `jade` CLI (citty + @clack/prompts). This README is its documentation. |
-| [`packages/herdr-tui`](packages/herdr-tui) | 0.2.1 | The herdr-tui plugin. See its [README](packages/herdr-tui/README.md). |
-| [`packages/herdr-app`](packages/herdr-app) | 0.4.0 | The herdr-app mod. See its [README](packages/herdr-app/README.md). |
-| [`packages/mcp`](packages/mcp) | — | The MCP server. See its [README](packages/mcp/README.md). |
+Read the [changelog](CHANGELOG.md) before upgrading. Then update your Jade clone and rebuild.
 
 ```bash
-bun test                # run the test suite
-bun run typecheck       # type-check every package
-bun run jade status     # run the CLI from source
-bun run build           # compile packages/cli/jade (a bytecode build, for startup time)
-bun run bench           # time a cold start of the CLI, from source and compiled
+git pull
+bun install
+bun run install-global
 ```
 
-Commands run on [Effect](https://effect.website) v4 (`packages/cli/src/runtime/`), which
-handles cancellation, typed failures and optional telemetry: `JADE_LOG_LEVEL=debug` logs
-JSON to stderr, and `JADE_OTLP_ENDPOINT` exports traces and metrics. Each command is loaded
-only when it's used, so register new ones in `packages/cli/commands.ts`. The reasoning is in
-[`docs/decisions/`](docs/decisions).
+If you use the agent skills or herdr-app mod, run `jade skills install` or `packages/herdr-app/install.sh` again to update them.
 
-Commands are written as `make*Command(...)` factories that take injectable
-`GitBackend`, `FileSystemBackend`, and `ConfigBackend` implementations. Tests pass in
-the mocks from `packages/cli/src/test/` instead of starting real git processes.
+To remove the installed program, run `bun run uninstall` from the Jade clone. Your repositories and workspaces stay where they are.
 
-To check that compiled binaries embed the skill text and the logo, run
-`bun run --cwd packages/cli test:embed`. It's left out of the default `bun test`
-because some environments block creating `.cursor` in spawned processes.
+### Changes planned for 1.0
 
-See [CHANGELOG.md](CHANGELOG.md) for release history.
+- `jade remove <app>` run inside a workspace will remove the app from that workspace only. Removing it from the hub will require `--hub` or running at the hub root. Today it still removes the app from the whole hub and prints a notice.
+- `jade workspace add <app>` will add an app to the current workspace. Today, `jade workspace add <name>` still creates a workspace with a deprecation warning. Use `jade new <name>`.
+
+If you have scripts from before 0.4, replace `-w, --workspace <path>` with `--hub <path>` and `status --root` with `status --summary`. Workspaces were previously called groups, which is why some flags, files and environment variables still use that name.
+
+## Development
+
+This repository is a Bun workspace with four packages.
+
+| Package | Version | What it is |
+|---|---|---|
+| [`packages/cli`](packages/cli) | 0.6.0 | The `jade` CLI. This README is its documentation. |
+| [`packages/herdr-tui`](packages/herdr-tui) | 0.2.1 | The [herdr-tui plugin](packages/herdr-tui/README.md). |
+| [`packages/herdr-app`](packages/herdr-app) | 0.4.0 | The [herdr-app mod](packages/herdr-app/README.md). |
+| [`packages/mcp`](packages/mcp) | n/a | The [MCP server](packages/mcp/README.md). |
+
+```bash
+bun install
+bun test                             # run tests
+bun run typecheck                    # type-check every package
+bun packages/cli/index.ts --help     # run the CLI from source
+bun run build                        # build packages/cli/jade
+bun run bench                        # measure startup time
+```
+
+To use your source checkout as the `jade` command, run `bun link` inside `packages/cli`.
+
+Run `bun run verify` to check the Blood models and replay workspace creation, removal, fork, main update, and workspace update scenarios. See [workspace verification](verification/README.md) for setup.
+
+The CLI uses citty, `@clack/prompts` and [Effect](https://effect.website) v4. Register new commands in `packages/cli/commands.ts`. Command factories accept Git, filesystem and config backends, so tests can use the mocks in `packages/cli/src/test/`. The [decision records](docs/decisions) explain the runtime and startup design.
+
+Set `JADE_LOG_LEVEL=debug` for JSON logs on standard error, or `JADE_OTLP_ENDPOINT` to export traces and metrics.
+
+To check that compiled builds include the skills and logo, run `bun run --cwd packages/cli test:embed`. It is separate from `bun test` because some environments block creating `.cursor` in spawned processes.
+
+---
+
+<div align="center">
+
+![Bun](https://img.shields.io/badge/runtime-bun-f9f1e1?logo=bun&logoColor=black)
+![TypeScript](https://img.shields.io/badge/lang-typescript-3178c6?logo=typescript&logoColor=white)
+![Git](https://img.shields.io/badge/git-%E2%89%A52.31-f05032?logo=git&logoColor=white)
+![Version](https://img.shields.io/badge/version-0.6.0-2e8b57)
+
+[Release history](CHANGELOG.md)
+
+</div>
