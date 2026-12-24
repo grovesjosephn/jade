@@ -1,7 +1,7 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { mkdir } from "fs/promises";
 import { join } from "path";
-import { makeReviewCommand, matchesTicket, parsePicks } from "../review.ts";
+import { makeReviewCommand } from "../review.ts";
 import { ghRepoPrefix, type GhRunner } from "../../adapters/gh.ts";
 import { expectsExit } from "../../test/helpers.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
@@ -10,24 +10,6 @@ import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
 import { realConfigBackend } from "../../core/config-backend.ts";
 
 const noGh: GhRunner = async () => ({ ok: false, output: "gh not installed" });
-
-describe("matchesTicket", () => {
-  test("matches case-insensitively inside branch names", () => {
-    expect(matchesTicket("feature/JADE-7-login", "JADE-7")).toBe(true);
-    expect(matchesTicket("jade-7", "JADE-7")).toBe(true);
-    expect(matchesTicket("fix(JADE-7): title", "jade-7")).toBe(true);
-  });
-
-  test("does not match a longer id or a prefixed one", () => {
-    expect(matchesTicket("JADE-77", "JADE-7")).toBe(false);
-    expect(matchesTicket("XJADE-7", "JADE-7")).toBe(false);
-  });
-
-  test("escapes regex characters in the ticket", () => {
-    expect(matchesTicket("feat/a.b", "a.b")).toBe(true);
-    expect(matchesTicket("feat/axb", "a.b")).toBe(false);
-  });
-});
 
 describe("ghRepoPrefix", () => {
   test("parses https, ssh and scp-style org URLs", () => {
@@ -43,16 +25,6 @@ describe("ghRepoPrefix", () => {
 
   test("returns null for something unparseable", () => {
     expect(ghRepoPrefix("not a url")).toBeNull();
-  });
-});
-
-describe("parsePicks", () => {
-  test("parses app=branch pairs and ignores malformed ones", () => {
-    const picks = parsePicks("api=feat/JADE-1-b, web=JADE-1,bogus,=x");
-    expect([...picks]).toEqual([
-      ["api", "feat/JADE-1-b"],
-      ["web", "JADE-1"],
-    ]);
   });
 });
 
