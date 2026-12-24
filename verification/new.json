@@ -1,0 +1,210 @@
+[
+  {
+    "existingBranch": false,
+    "fault": "none",
+    "index": 0,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": false,
+    "fault": "fail-before",
+    "index": 0,
+    "createdMask": 6,
+    "recordedMask": 7,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "fail-before",
+    "index": 1,
+    "createdMask": 5,
+    "recordedMask": 7,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "fail-before",
+    "index": 2,
+    "createdMask": 3,
+    "recordedMask": 7,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "fail-after",
+    "index": 0,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": false,
+    "fault": "fail-after",
+    "index": 1,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": false,
+    "fault": "fail-after",
+    "index": 2,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": false,
+    "fault": "cancel-before",
+    "index": 0,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "cancel-before",
+    "index": 1,
+    "createdMask": 1,
+    "recordedMask": 1,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "cancel-before",
+    "index": 2,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "cancel-after",
+    "index": 0,
+    "createdMask": 1,
+    "recordedMask": 1,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "cancel-after",
+    "index": 1,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": false,
+    "fault": "cancel-after",
+    "index": 2,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": true,
+    "fault": "none",
+    "index": 0,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": true,
+    "fault": "fail-before",
+    "index": 0,
+    "createdMask": 6,
+    "recordedMask": 7,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "fail-before",
+    "index": 1,
+    "createdMask": 5,
+    "recordedMask": 7,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "fail-before",
+    "index": 2,
+    "createdMask": 3,
+    "recordedMask": 7,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "fail-after",
+    "index": 0,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": true,
+    "fault": "fail-after",
+    "index": 1,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": true,
+    "fault": "fail-after",
+    "index": 2,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  },
+  {
+    "existingBranch": true,
+    "fault": "cancel-before",
+    "index": 0,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "cancel-before",
+    "index": 1,
+    "createdMask": 1,
+    "recordedMask": 1,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "cancel-before",
+    "index": 2,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "cancel-after",
+    "index": 0,
+    "createdMask": 1,
+    "recordedMask": 1,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "cancel-after",
+    "index": 1,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "retryCompletes": true
+  },
+  {
+    "existingBranch": true,
+    "fault": "cancel-after",
+    "index": 2,
+    "createdMask": 7,
+    "recordedMask": 7,
+    "retryCompletes": false
+  }
+]

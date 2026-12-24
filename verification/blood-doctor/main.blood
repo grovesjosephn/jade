@@ -1,0 +1,195 @@
+namespace jade_doctor
+
+// Two apps in `main`. Bit 0 represents alpha, bit 1 beta. A fault hits one app, once.
+struct Scenario { alpha: str, beta: str, mode: str, fault: str, faultApp: str }
+@derive(Copy) struct App {
+    present: bool = true, readable: bool = true, onBranch: bool = true,
+    env: bool = true, safeToLeave: bool = true, branchFree: bool = true
+}
+@derive(Copy) struct Outcome {
+    fixed: u64 = 0, would: u64 = 0, unresolved: u64 = 0, changed: u64 = 0, healthy: u64 = 0,
+    exit: u64 = 0, rerunFixed: u64 = 0, rerunHealthy: u64 = 0, rerunExit: u64 = 0
+}
+
+fn conditions() -> Vec<str> {
+    let states = Vec<str>.new()
+    for state in ["healthy", "drifted", "detached", "dirty", "orphaned", "rebasing", "held", "missing", "taken", "env", "broken"] {
+        states.push(state.clone())
+    }
+    move states
+}
+
+fn faultsFor(state: str) -> Vec<str> {
+    let faults = Vec<str>.new()
+    if state == "drifted" {
+        for fault in ["list", "checkout-before", "checkout-after"] { faults.push(fault.clone()) }
+    }
+    if state == "missing" {
+        for fault in ["list", "add-before", "add-after"] { faults.push(fault.clone()) }
+    }
+    if state == "missing" || state == "env" {
+        for fault in ["env-before", "env-after"] { faults.push(fault.clone()) }
+    }
+    move faults
+}
+
+fn scenario(alpha: str, beta: str, mode: str, fault: str, faultApp: str) -> Scenario {
+    Scenario { alpha: alpha.clone(), beta: beta.clone(), mode: mode.clone(), fault: fault.clone(), faultApp: faultApp.clone() }
+}
+
+fn scenarios() -> Vec<Scenario> {
+    let cases = Vec<Scenario>.new()
+    for alpha in conditions() {
+        for beta in conditions() { cases.push(scenario(alpha, beta, "add", "none", "none")) }
+    }
+    for mode in ["fix", "dry", "dry-add"] {
+        for alpha in conditions() { cases.push(scenario(alpha, "drifted", mode, "none", "none")) }
+    }
+    for state in ["drifted", "missing", "env"] {
+        for fault in faultsFor(state) {
+            for other in ["healthy", "drifted", "missing"] {
+                cases.push(scenario(state, other, "add", fault, "alpha"))
+                cases.push(scenario(other, state, "add", fault, "beta"))
+            }
+        }
+    }
+    move cases
+}
+
+fn initial(state: str) -> App {
+    let app = App {}
+    if state == "broken" { app.readable = false }
+    if state == "env" { app.env = false }
+    if state == "missing" || state == "taken" {
+        app.present = false
+        app.env = false
+    }
+    if state != "healthy" && state != "env" && state != "broken" { app.onBranch = false }
+    if state == "dirty" || state == "orphaned" || state == "rebasing" { app.safeToLeave = false }
+    if state == "held" || state == "taken" { app.branchFree = false }
+    app
+}
+
+fn isHealthy(app: App) -> bool { app.present && app.readable && app.onBranch && app.env }
+
+// The state a real run should leave. A failed copy leaves no .env behind.
+fn repair(before: App, add: bool, fault: str) -> App {
+    let app = before
+    if !app.readable || (!app.present && !add) { return app }
+    if !app.onBranch {
+        let blocked = fault == "list" || fault == "checkout-before" || fault == "add-before"
+        if blocked || !app.safeToLeave || !app.branchFree { return app }
+        app.present = true
+        app.onBranch = true
+    }
+    if fault != "env-before" && fault != "env-after" { app.env = true }
+    app
+}
+
+fn runApp(mut result: Outcome, state: str, mode: str, fault: str, bit: u64) {
+    let dry = mode == "dry" || mode == "dry-add"
+    let add = mode == "add" || mode == "dry-add"
+    let before = initial(state)
+    let repaired = repair(before, add, fault)
+    let after = if dry { before } else { repaired }
+
+    // The report has to say what is true of the worktree afterwards.
+    if !isHealthy(before) {
+        if !isHealthy(repaired) { result.unresolved = result.unresolved | bit }
+        else if dry { result.would = result.would | bit }
+        else { result.fixed = result.fixed | bit }
+    }
+    if isHealthy(after) { result.healthy = result.healthy | bit } else { result.exit = 1 }
+    if after.present != before.present || after.onBranch != before.onBranch || after.env != before.env {
+        result.changed = result.changed | bit
+    }
+
+    // Then a real run with the same --add-missing choice and no fault.
+    let rerun = repair(after, add, "none")
+    if isHealthy(rerun) {
+        result.rerunHealthy = result.rerunHealthy | bit
+        if !isHealthy(after) { result.rerunFixed = result.rerunFixed | bit }
+    } else { result.rerunExit = 1 }
+}
+
+fn doctor(s: Scenario) -> Outcome {
+    let result = Outcome {}
+    runApp(mut result, s.alpha, s.mode, if s.faultApp == "alpha" { s.fault.clone() } else { "none" }, 1)
+    runApp(mut result, s.beta, s.mode, if s.faultApp == "beta" { s.fault.clone() } else { "none" }, 2)
+    result
+}
+
+test "every app is reported once, truthfully, and work at risk is left alone" {
+    let cases = scenarios()
+    assert cases.len() == 214
+    for s in cases {
+        let r = doctor(s)
+        let dry = s.mode == "dry" || s.mode == "dry-add"
+        let bit = 1u64
+        for state in [s.alpha.clone(), s.beta.clone()] {
+            let fixed = (r.fixed & bit) != 0
+            let would = (r.would & bit) != 0
+            let unresolved = (r.unresolved & bit) != 0
+            assert !(fixed && (would || unresolved)) && !(would && unresolved)
+            assert (fixed || would || unresolved) == (state != "healthy")
+            assert ((r.healthy & bit) != 0) == (state == "healthy" || fixed)
+            if fixed { assert (r.changed & bit) != 0 }
+            if state == "healthy" { assert (r.changed & bit) == 0 }
+            if state == "dirty" || state == "orphaned" || state == "rebasing" || state == "held" || state == "taken" || state == "broken" {
+                assert unresolved && (r.changed & bit) == 0 && (r.rerunFixed & bit) == 0
+            }
+            if state == "missing" && (s.mode == "fix" || s.mode == "dry") {
+                assert unresolved && (r.changed & bit) == 0
+            }
+            bit *= 2
+        }
+        assert (r.exit == 0) == (r.healthy == 3)
+        assert (r.rerunExit == 0) == (r.rerunHealthy == 3)
+        if dry { assert r.changed == 0 && r.fixed == 0 } else { assert r.would == 0 }
+    }
+}
+
+test "a dry run predicts the real one" {
+    for s in scenarios() {
+        if s.mode == "dry" || s.mode == "dry-add" {
+            let real = scenario(s.alpha, s.beta, if s.mode == "dry" { "fix" } else { "add" }, "none", "none")
+            let preview = doctor(s)
+            let r = doctor(real)
+            assert preview.would == r.fixed && preview.unresolved == r.unresolved
+            assert preview.rerunFixed == r.fixed
+        }
+    }
+}
+
+test "a fault stays with its app and a rerun converges" {
+    for s in scenarios() {
+        let r = doctor(s)
+        let clean = doctor(scenario(s.alpha, s.beta, s.mode, "none", "none"))
+        if s.fault == "none" {
+            if s.mode == "fix" || s.mode == "add" { assert r.rerunFixed == 0 && r.rerunHealthy == r.healthy }
+        } else {
+            let other = if s.faultApp == "alpha" { 2u64 } else { 1u64 }
+            assert (r.fixed & other) == (clean.fixed & other)
+            assert (r.changed & other) == (clean.changed & other)
+            assert r.rerunHealthy == 3 && r.rerunExit == 0
+            // Work that took effect counts, whatever git said about it.
+            if s.fault == "checkout-after" || s.fault == "add-after" { assert r.fixed == clean.fixed && r.exit == 0 }
+            else { assert r.exit == 1 && (r.unresolved | other) == 3 }
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cases = scenarios()
+    std.sys.Stdio.write_out("[")?
+    let first = true
+    for s in cases {
+        let r = doctor(s)
+        if !first { std.sys.Stdio.write_out(",")? }
+        first = false
+        std.sys.Stdio.write_out("{\"alpha\":\"${s.alpha}\",\"beta\":\"${s.beta}\",\"mode\":\"${s.mode}\",\"fault\":\"${s.fault}\",\"faultApp\":\"${s.faultApp}\",")?
+        std.sys.Stdio.write_out("\"fixedMask\":${r.fixed},\"wouldMask\":${r.would},\"unresolvedMask\":${r.unresolved},\"changedMask\":${r.changed},\"healthyMask\":${r.healthy},\"exit\":${r.exit},")?
+        std.sys.Stdio.write_out("\"rerunFixedMask\":${r.rerunFixed},\"rerunHealthyMask\":${r.rerunHealthy},\"rerunExit\":${r.rerunExit}}")?
+    }
+    std.sys.Stdio.write_out("]\n")?
+}

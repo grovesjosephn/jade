@@ -171,12 +171,19 @@ describe("a failure nothing handled", () => {
 });
 
 describe("commands swallow nothing new, and still clean up", () => {
-  test("a hasOrigin failure ends `update`; a pull failure doesn't, bug or not", async () => {
+  test("`update` goes on to the next app when hasOrigin or a pull fails, bug or not", async () => {
     fx = await createHubFixture(["api", "web"]);
     const run = (over: object) =>
       makeUpdateCommand({ ...fx!.mock.git, ...over }).run!({ args: { hub: fx!.root } } as any);
-    await expect(withCapturedConsole(() => run({ hasOrigin: throwing(gitError) }) as Promise<void>)).rejects.toBe(gitError);
     for (const thrown of [gitError, bug]) {
+      const inspected: string[] = [];
+      const hasOrigin = async (path: string) => {
+        inspected.push(path);
+        throw thrown;
+      };
+      const printed = await withCapturedConsole(() => run({ hasOrigin }) as Promise<void>);
+      expect(inspected).toHaveLength(2);
+      expect(printed.join("\n")).toContain("2 failed");
       const pulled: string[] = [];
       const pullFF = async (path: string) => {
         pulled.push(path);

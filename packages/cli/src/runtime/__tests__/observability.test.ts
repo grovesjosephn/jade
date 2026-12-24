@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import * as Effect from "effect/Effect";
@@ -11,7 +11,11 @@ import { GitError, realGitProcessRunner } from "../../adapters/git-process.ts";
 import { exits, exitSaying, runProcess } from "../../adapters/process.ts";
 import { collectApps } from "../../core/health.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
+import type { GitBackend } from "../../adapters/git-backend.ts";
+import { doctorEffect } from "../../commands/doctor.ts";
+import { workspaceNewEffect } from "../../commands/workspace/new.ts";
 import { createLocalGitRepo, createTempDir, type TempDir } from "../../test/helpers.ts";
+import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { createMockGitBackend } from "../../test/mock-git-backend.ts";
 import { CommandFailed } from "../errors.ts";
 import type { LogSink } from "../observability.ts";
@@ -53,6 +57,12 @@ const processSpans = (spans: Tracer.NativeSpan[]) => spans.filter((s) => s.name.
 const nap = (app: string) => runProcess("sh", ["-c", `sleep ${0.09 - app.length * 0.02}; exit ${app.length}`]);
 
 describe("app and workspace", () => {
+  let fx: HubFixture | undefined;
+  afterEach(async () => {
+    await fx?.tempDir.cleanup();
+    fx = undefined;
+  });
+
   const apps = ["a", "bb", "ccc"];
   /** exit code = name length, so a line shows which app really ran it */
   const attributed = (lines: Line[]) =>
@@ -131,6 +141,32 @@ describe("app and workspace", () => {
     expect(calls.length).toBeGreaterThan(apps.length * 3);
     expect(calls.every((s) => apps.includes(s.attributes.get("jade.app") as string))).toBe(true);
     expect(calls.every((s) => s.attributes.get("jade.workspace") === "ws")).toBe(true);
+  });
+
+  test("doctor's repairs and new's recovery attribute every git call to its app", async () => {
+    fx = await createHubFixture(["api", "web"]);
+    for (const app of ["api", "web"]) fx.mock.getState(fx.barePath(app))!.worktrees.set(fx.appPath("main", app), "HEAD");
+    const worktreeAdd: GitBackend["worktreeAdd"] = async (...args) => {
+      await fx!.mock.git.worktreeAdd(...args);
+      throw new Error("after adding");
+    };
+    const { spans } = await observe(
+      Effect.gen(function* () {
+        const report = yield* doctorEffect({ hub: fx!.root, name: "main" });
+        expect(report.entries.map((e) => e.outcome.status)).toEqual(["fixed", "fixed"]);
+        yield* Effect.flip(workspaceNewEffect({ hub: fx!.root, name: "feat", all: true }));
+      }),
+      { backends: { git: { ...fx.mock.git, worktreeAdd } } }
+    );
+    const calls = spans.filter((s) => s.name.startsWith("git."));
+    for (const name of ["git.checkoutHazard", "git.checkout", "git.worktreeAdd", "git.worktreeList"]) {
+      const mine = calls.filter((s) => s.name === name).map((s) => s.attributes.get("jade.app"));
+      expect([...new Set(mine)].sort()).toEqual(["api", "web"]);
+    }
+    for (const span of calls) {
+      expect(span.attributes.get("jade.app")).toBeString();
+      expect(span.attributes.get("jade.workspace")).toBeOneOf(["main", "feat"]);
+    }
   });
 
   test("outside a run, inWork only calls the function", async () => {

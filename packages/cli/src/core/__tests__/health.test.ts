@@ -41,7 +41,7 @@ beforeAll(async () => {
 });
 afterAll(() => temp.cleanup());
 
-async function report(app: string, workspaceName = "main", detailed = true, present = true): Promise<AppReport> {
+async function report(app: string, workspaceName = "main", detailed = true, present = true, defaultBranch?: string): Promise<AppReport> {
   const path = join(hub, workspaceName === "main" ? "main" : `workspace/${workspaceName}`, app);
   const workspace: ResolvedWorkspace = {
     name: workspaceName,
@@ -50,7 +50,7 @@ async function report(app: string, workspaceName = "main", detailed = true, pres
     exists: true,
     apps: [{ name: app, path, present, repoPath: bare(app) }],
   };
-  return (await collectApps(hub, workspace, realGitBackend, realFileSystemBackend, { version: "1", apps: [] }, null, detailed))[0]!;
+  return (await collectApps(hub, workspace, realGitBackend, realFileSystemBackend, { version: "1", apps: defaultBranch ? [{ name: app, defaultBranch }] : [] }, null, detailed))[0]!;
 }
 
 /** The git subcommands `fn` starts */
@@ -110,11 +110,15 @@ describe("git processes per app", () => {
     ]);
   });
 
-  test("list takes one per worktree and two per app", async () => {
+  test("naming the default branch in jade.json saves one", async () => {
+    expect(await gitCalls(() => report("count", "main", true, true, "trunk"))).toEqual(["config", "rev-list", "status"]);
+  });
+
+  test("list takes one per worktree and one per app", async () => {
     await git(bare("count"), "worktree", "add", "-q", "-b", "feat", join(hub, "workspace", "feat", "count"));
     await git(bare("count"), "worktree", "add", "-q", "--detach", join(temp.path, "elsewhere"));
     const provider = (await resolveNavigation({ hub }, { apps: ["count"] }))!;
-    expect(await gitCalls(() => provider.listTargets())).toEqual(["rev-parse", "status", "status", "status", "worktree"]);
+    expect(await gitCalls(() => provider.listTargets())).toEqual(["status", "status", "status", "worktree"]);
   });
 
   test("working out what a clone is takes one", async () => {
@@ -152,12 +156,16 @@ describe("answers match the separate calls", () => {
     expect((await expectSameAsSeparateCalls("empty")).defaultBranch).toBe("empty-default");
   });
 
-  test("a branch sharing its name with a tag keeps git's longer name", async () => {
+  test("a branch sharing its name with a tag keeps its own name", async () => {
     await addApp("tagged");
     await git(bare("tagged"), "tag", "trunk", "refs/heads/trunk");
-    expect(await expectSameAsSeparateCalls("tagged")).toMatchObject({ branch: "heads/trunk", defaultBranch: "trunk" });
-    const targets = await (await resolveNavigation({ hub }, { apps: ["tagged"] }))!.listTargets();
-    expect(targets.find((t) => t.name === "main")!.apps[0]!.branch).toBe("heads/trunk");
+    expect(await expectSameAsSeparateCalls("tagged")).toMatchObject({
+      branch: "trunk", defaultBranch: "trunk", drift: false,
+    });
+    expect((await listedInMain("tagged")).branch).toBe("trunk");
+    // Git then abbreviates to refs/heads/trunk.
+    await git(bare("tagged"), "tag", "heads/trunk", "refs/heads/trunk");
+    expect((await expectSameAsSeparateCalls("tagged")).branch).toBe("trunk");
   });
 
   test("no origin, and a detached bare HEAD", async () => {
@@ -239,28 +247,28 @@ describe("answers match the separate calls", () => {
     expect((await expectSameAsSeparateCalls("broken")).error).toContain("git rev-parse --abbrev-ref HEAD failed");
   });
 
-  test("a separate clone's branch is named by its own tags, not the bare repo's", async () => {
-    for (const [app, tagged, name] of [["tag-in-bare", bare, "trunk"], ["tag-in-clone", main, "heads/trunk"]] as const) {
+  test("a separate clone's branch keeps its own name, whichever repo has the tag", async () => {
+    for (const [app, tagged] of [["tag-in-bare", bare], ["tag-in-clone", main]] as const) {
       await addApp(app);
       await git(bare(app), "worktree", "remove", main(app));
       await git(temp.path, "clone", "-q", source, main(app));
       await git(tagged(app), "tag", "trunk", "refs/heads/trunk");
-      expect(await expectSameAsSeparateCalls(app)).toMatchObject({ branch: name, defaultBranch: "trunk" });
-      expect(await listedInMain(app)).toMatchObject({ branch: name, detached: false });
+      expect(await expectSameAsSeparateCalls(app)).toMatchObject({ branch: "trunk", defaultBranch: "trunk" });
+      expect(await listedInMain(app)).toMatchObject({ branch: "trunk", detached: false });
     }
   });
 
   test("branches named like a detached HEAD or a ref of the worktree's own", async () => {
-    for (const [app, branch, ownRef, name] of [
-      ["parens", "(detached)", null, "(detached)"],
-      ["orig", "ORIG_HEAD", "ORIG_HEAD", "heads/ORIG_HEAD"],
-      ["bisect", "bisect/x", "refs/bisect/x", "heads/bisect/x"],
+    for (const [app, branch, ownRef] of [
+      ["parens", "(detached)", null],
+      ["orig", "ORIG_HEAD", "ORIG_HEAD"],
+      ["bisect", "bisect/x", "refs/bisect/x"],
     ] as const) {
       await addApp(app);
       await git(main(app), "checkout", "-q", "-b", branch);
       if (ownRef) await git(main(app), "update-ref", ownRef, "HEAD");
-      expect(await expectSameAsSeparateCalls(app)).toMatchObject({ branch: name, detached: false });
-      expect(await listedInMain(app)).toMatchObject({ branch: name, detached: false });
+      expect(await expectSameAsSeparateCalls(app)).toMatchObject({ branch, detached: false });
+      expect(await listedInMain(app)).toMatchObject({ branch, detached: false });
     }
   });
 

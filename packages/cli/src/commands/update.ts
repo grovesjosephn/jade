@@ -14,7 +14,7 @@ import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import { hubArgs } from "../core/hub.ts";
 import { withWork } from "../runtime/run-context.ts";
 
-const updateEffect = Effect.fn("jade.update")(function* (args: {
+export const updateEffect = Effect.fn("jade.update")(function* (args: {
   verbose?: boolean;
   hub?: unknown;
   workspace?: unknown;
@@ -49,7 +49,14 @@ const updateEffect = Effect.fn("jade.update")(function* (args: {
     const appWorktreePath = resolve(mainPath, appName);
 
     if (!(yield* files.pathExists(appWorktreePath))) continue;
-    if (!(yield* git.hasOrigin(bareRepoPath).pipe(withWork(work)))) {
+    const origin = yield* callResult(git.hasOrigin(bareRepoPath).pipe(withWork(work)));
+    if (Result.isFailure(origin)) {
+      const error = origin.failure;
+      if (verbose) log.warn(`${appName}: ${error}`);
+      failed.push({ name: appName, error });
+      continue;
+    }
+    if (!origin.success) {
       localOnly.push(appName);
       continue;
     }

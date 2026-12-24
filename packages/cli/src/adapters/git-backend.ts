@@ -31,7 +31,7 @@ export interface WorktreeRemoveOptions {
   force?: boolean;
 }
 
-import type { BaseComparison, BranchNames, CheckoutState } from "./git.ts";
+import type { BaseComparison, CheckoutHazard, CheckoutState } from "./git.ts";
 import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git-import.ts";
 
 export interface GitBackend {
@@ -55,11 +55,11 @@ export interface GitBackend {
   worktreeRemove(bareRepoPath: string, worktreePath: string, options?: WorktreeRemoveOptions): Promise<void>;
   checkout(cwd: string, branch: string, create?: boolean): Promise<void>;
   currentBranch(cwd: string): Promise<string>;
+  /** What checking out a branch at `cwd` would abandon, though its tree is clean */
+  checkoutHazard(cwd: string): Promise<CheckoutHazard>;
   status(cwd: string): Promise<WorktreeStatus>;
-  /** currentBranch and status in one call; null when that can't answer both, so ask them separately */
+  /** currentBranch and status in one call; what it leaves null has to be asked separately */
   checkoutState(cwd: string): Promise<CheckoutState | null>;
-  /** The bare repo's default branch and the names currentBranch gives `branches`, in one call; null when it can't tell */
-  branchNames(bareRepoPath: string, branches: string[]): Promise<BranchNames | null>;
   deleteBranch(cwd: string, branch: string, force?: boolean): Promise<void>;
   /** Whether the repo has a local branch named `branch` (remote-tracking ones don't count) */
   hasLocalBranch(bareRepoPath: string, branch: string): Promise<boolean>;
@@ -94,7 +94,6 @@ export interface GitBackend {
 }
 
 import {
-  gitBranchNames,
   gitCheckoutState,
   gitCloneBare,
   gitCloneRepo,
@@ -104,6 +103,7 @@ import {
   gitWorktreeRemove,
   gitCheckout,
   gitCurrentBranch,
+  gitCheckoutHazard,
   gitStatus,
   gitDeleteBranch,
   gitHasLocalBranch,
@@ -136,9 +136,9 @@ export const realGitBackend: GitBackend = {
   worktreeRemove: gitWorktreeRemove,
   checkout: gitCheckout,
   currentBranch: gitCurrentBranch,
+  checkoutHazard: gitCheckoutHazard,
   status: gitStatus,
   checkoutState: gitCheckoutState,
-  branchNames: gitBranchNames,
   deleteBranch: gitDeleteBranch,
   hasLocalBranch: gitHasLocalBranch,
   removeBareRepo: gitRemoveBareRepo,

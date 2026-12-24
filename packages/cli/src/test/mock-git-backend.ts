@@ -1,6 +1,6 @@
 import { mkdir, rm } from "fs/promises";
 import { join } from "path";
-import type { BaseComparison, BranchNames, CheckoutState } from "../adapters/git.ts";
+import type { BaseComparison, CheckoutHazard, CheckoutState } from "../adapters/git.ts";
 import type {
   GitBackend,
   WorktreeAddOptions,
@@ -39,6 +39,8 @@ export interface MockBareRepoState {
    * up to date, so tests only seed the worktrees they want behind.
    */
   baseComparisons: Map<string, BaseComparison | null>;
+  /** Map from worktree path -> what a checkout there would abandon. Paths absent from this map have nothing at risk. */
+  checkoutHazards: Map<string, CheckoutHazard>;
 }
 
 const CLEAN: WorktreeStatus = { staged: 0, unstaged: 0, untracked: 0 };
@@ -56,6 +58,7 @@ export function makeMockBareRepoState(overrides: Partial<MockBareRepoState> = {}
     hasOrigin: true,
     unpushed: new Set(overrides.unpushed),
     baseComparisons: new Map(overrides.baseComparisons),
+    checkoutHazards: new Map(overrides.checkoutHazards),
     ...overrides,
   };
 }
@@ -241,6 +244,15 @@ export function createMockGitBackend(): MockGitBackend {
       return "main";
     },
 
+    async checkoutHazard(cwd: string): Promise<CheckoutHazard> {
+      record("checkoutHazard", cwd);
+      for (const state of states.values()) {
+        const seeded = state.checkoutHazards.get(cwd);
+        if (seeded) return seeded;
+      }
+      return { operation: null, unreachable: 0 };
+    },
+
     /**
      * Return the seeded working-tree state for a worktree path, or clean.
      */
@@ -253,20 +265,12 @@ export function createMockGitBackend(): MockGitBackend {
       return { ...CLEAN };
     },
 
-    // The combined questions go through the single ones (on `this`, so a test
-    // that replaces one of those in a copy of the backend is still heard).
+    // Asks the two single questions (on `this`, so a test that replaces one of
+    // those in a copy of the backend is still heard).
     async checkoutState(cwd: string): Promise<CheckoutState | null> {
       record("checkoutState", cwd);
       const [branch, tree] = await Promise.all([this.currentBranch(cwd), this.status(cwd)]);
       return { branch: branch === "HEAD" ? null : branch, tree };
-    },
-
-    async branchNames(bareRepoPath: string, branches: string[]): Promise<BranchNames | null> {
-      record("branchNames", bareRepoPath, branches);
-      return {
-        defaultBranch: await this.getDefaultBranch(bareRepoPath),
-        names: new Map(branches.map((b) => [b, b])),
-      };
     },
 
     /**

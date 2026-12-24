@@ -1,0 +1,74 @@
+namespace jade_remove
+
+// Three ordered apps, --delete-branches, no --force. All branches are eligible.
+// A single fault can occur on either side of the Git filesystem mutation.
+struct Scenario { dirty: bool, fault: str, index: u64 }
+@derive(Copy) struct Workspace { removed: u64 = 0, branches: bool = true }
+
+fn scenarios() -> Vec<Scenario> {
+    let cases = Vec<Scenario>.new()
+    let faults = ["fail-before", "fail-after", "cancel-before", "cancel-after"]
+    let flags = [false, true]
+    for dirty in flags {
+        cases.push(Scenario { dirty, fault: "none", index: 0 })
+        for fault in faults {
+            for index in 0u64..3 {
+                cases.push(Scenario { dirty, fault: fault.clone(), index })
+            }
+        }
+    }
+    move cases
+}
+
+fn attempt(mut state: Workspace, s: Scenario) {
+    // Preflight visits even the last app before the first destructive call.
+    for app in state.removed..3 {
+        if s.dirty && app == 2 { return }
+    }
+    for app in state.removed..3 {
+        if app == s.index && (s.fault == "fail-before" || s.fault == "cancel-before") { return }
+        state.removed += 1
+        if app == s.index && (s.fault == "fail-after" || s.fault == "cancel-after") { return }
+    }
+    state.branches = false
+}
+
+fn retry(state: Workspace) -> bool {
+    let remaining = state
+    attempt(mut remaining, Scenario { dirty: false, fault: "none", index: 0 })
+    remaining.removed == 3 && !remaining.branches
+}
+
+test "dirty preflight, exact removal prefix, branch barrier and retry" {
+    let cases = scenarios()
+    assert cases.len() == 26
+    for s in cases {
+        let state = Workspace {}
+        attempt(mut state, s)
+        if s.dirty {
+            assert state.removed == 0 && state.branches
+        } else if s.fault == "none" {
+            assert state.removed == 3 && !state.branches
+        } else {
+            let delta = if s.fault.ends_with("after") { 1u64 } else { 0u64 }
+            assert state.removed == s.index + delta
+            assert state.branches
+            assert retry(state)
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cases = scenarios()
+    std.sys.Stdio.write_out("[")?
+    let first = true
+    for s in cases {
+        let state = Workspace {}
+        attempt(mut state, s)
+        let retried = !s.dirty && state.branches && retry(state)
+        if !first { std.sys.Stdio.write_out(",")? }
+        first = false
+        std.sys.Stdio.write_out("{\"dirty\":${s.dirty},\"fault\":\"${s.fault}\",\"index\":${s.index},\"removed\":${state.removed},\"branchesPreserved\":${state.branches},\"retryCompletes\":$retried}")?
+    }
+    std.sys.Stdio.write_out("]\n")?
+}

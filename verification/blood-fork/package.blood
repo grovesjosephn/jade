@@ -1,0 +1,5 @@
+Package {
+    name: "jade_fork"
+    version: "0.1.0"
+    entry: "jade_fork.main"
+}

@@ -7,6 +7,10 @@
   ],
   "scripts": {
     "test": "bun test",
+    "verify:generate": "bun verification/model.ts generate",
+    "verify:model": "bun verification/model.ts compare",
+    "verify:replay": "bun test packages/cli/src/commands/__tests__/{workspace-remove,workspace-new,workspace-fork,update,workspace-update,doctor}-replay.test.ts",
+    "verify": "bun run verify:model && bun run verify:replay",
     "typecheck": "bun run --filter '*' typecheck",
     "jade": "bun run --cwd packages/cli jade",
     "mcp": "bun packages/mcp/index.ts",

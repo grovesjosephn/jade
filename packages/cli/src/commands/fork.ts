@@ -67,7 +67,7 @@ function describe(app: ForkedApp): string {
  * is uninterruptible: Ctrl-C still reaches git, and the fork then rolls back or
  * says where the work is before jade stops.
  */
-const forkEffect = Effect.fn("jade.fork")(function* (
+export const forkEffect = Effect.fn("jade.fork")(function* (
   args: { name: string; all?: boolean; apps?: string; hub?: unknown; workspace?: unknown },
   deps: Pick<ForkDeps, "mover" | "selectRepos" | "cwd" | "requestCd"> = {}
 ) {
@@ -180,7 +180,7 @@ const forkEffect = Effect.fn("jade.fork")(function* (
               `  It's safe in the stash list: git -C ${app.source} stash apply --index ${w.stash}\n  ${w.error}`
           );
         } else if (w.kind === "not-moved") {
-          log.warn(`${app.name}: git wouldn't stash the uncommitted work, so it stays in ${app.source}.\n  ${w.error}`);
+          log.warn(`${app.name}: couldn't confirm whether Git stashed the uncommitted work. Check ${app.source} and run git -C ${app.source} stash list.\n  ${w.error}`);
         }
       }
       const moved = result.apps.filter((a) => a.work.kind === "moved");

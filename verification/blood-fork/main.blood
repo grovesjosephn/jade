@@ -1,0 +1,118 @@
+namespace jade_fork
+
+// Two selected apps, one bit per app. Each dirty checkout has one unit of
+// stashable work. Failed applications leave the target unchanged.
+struct Scenario { dirtyMask: u64, fault: str, index: u64 }
+@derive(Copy) struct Workspace {
+    created: u64 = 0, recorded: u64 = 0,
+    source: u64, dest: u64 = 0, stash: u64 = 0
+}
+
+fn scenarios() -> Vec<Scenario> {
+    let cases = Vec<Scenario>.new()
+    let faults = ["inspect", "empty", "operation", "branch", "add", "add-after", "wrong-head",
+                  "stash", "apply", "restore", "drop"]
+    for dirtyMask in 0u64..4 {
+        cases.push(Scenario { dirtyMask, fault: "none", index: 0 })
+        for fault in faults {
+            for index in 0u64..2 {
+                cases.push(Scenario { dirtyMask, fault: fault.clone(), index })
+            }
+        }
+    }
+    move cases
+}
+
+fn attempt(mut state: Workspace, s: Scenario) {
+    for app in 0u64..2 {
+        if app == s.index && (s.fault == "inspect" || s.fault == "empty" ||
+                              s.fault == "operation" || s.fault == "branch") { return }
+    }
+    let acknowledged = 0u64
+    for app in 0u64..2 {
+        let bit = 1u64 << app
+        let hit = app == s.index
+        if !(hit && s.fault == "add") {
+            state.created = state.created | bit
+            if !(hit && s.fault == "add-after") { acknowledged = acknowledged | bit }
+        }
+        // A wrong HEAD is detected after acknowledgement. An add that throws
+        // after mutation leaves an unacknowledged worktree outside rollback.
+        if hit && (s.fault == "add" || s.fault == "add-after" || s.fault == "wrong-head") {
+            state.created -= acknowledged
+            return
+        }
+    }
+    state.recorded = state.created
+    for app in 0u64..2 {
+        let bit = 1u64 << app
+        let hit = app == s.index
+        if (state.source & bit) == 0 || (hit && s.fault == "stash") { continue }
+        state.source -= bit
+        state.stash = state.stash | bit
+        if hit && (s.fault == "apply" || s.fault == "restore") {
+            if s.fault == "restore" { continue }
+            state.source = state.source | bit
+        } else {
+            state.dest = state.dest | bit
+            if hit && s.fault == "drop" { continue }
+        }
+        state.stash -= bit
+    }
+}
+
+fn work(state: Workspace, s: Scenario, app: u64) -> str {
+    let bit = 1u64 << app
+    if state.recorded == 0 { return "none" }
+    if (s.dirtyMask & bit) == 0 { return "clean" }
+    if (state.dest & bit) != 0 { return "moved" }
+    if (state.stash & bit) != 0 { return "stashed" }
+    if app == s.index && s.fault == "stash" { return "not-moved" }
+    "restored"
+}
+
+test "rollback, metadata barrier and recoverable work in every checkout" {
+    let cases = scenarios()
+    assert cases.len() == 92
+    for s in cases {
+        let state = Workspace { source: s.dirtyMask }
+        attempt(mut state, s)
+        let bit = 1u64 << s.index
+        assert (state.source | state.dest | state.stash) == s.dirtyMask
+        assert (state.source & state.dest) == 0
+        if s.fault == "none" || s.fault == "stash" || s.fault == "apply" ||
+           s.fault == "restore" || s.fault == "drop" {
+            assert state.recorded == 3 && state.created == 3
+            let affected = s.dirtyMask & bit
+            let retained = s.fault == "stash" || s.fault == "apply"
+            let backup = s.fault == "restore" || s.fault == "drop"
+            assert state.source == (if retained { affected } else { 0u64 })
+            assert state.stash == (if backup { affected } else { 0u64 })
+            let missing = if retained || s.fault == "restore" { affected } else { 0u64 }
+            assert state.dest == s.dirtyMask - missing
+        } else {
+            assert state.recorded == 0 && state.source == s.dirtyMask
+            assert state.dest == 0 && state.stash == 0
+            assert state.created == (if s.fault == "add-after" { bit } else { 0u64 })
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cases = scenarios()
+    std.sys.Stdio.write_out("[")?
+    let first = true
+    for s in cases {
+        let state = Workspace { source: s.dirtyMask }
+        attempt(mut state, s)
+        let ok = state.recorded == 3
+        let undone = state.created == 0
+        let alpha = work(state, s, 0)
+        let beta = work(state, s, 1)
+        if !first { std.sys.Stdio.write_out(",")? }
+        first = false
+        std.sys.Stdio.write_out("{\"dirtyMask\":${s.dirtyMask},\"fault\":\"${s.fault}\",\"index\":${s.index},\"ok\":$ok,\"undone\":$undone,")?
+        std.sys.Stdio.write_out("\"createdMask\":${state.created},\"recordedMask\":${state.recorded},\"sourceMask\":${state.source},\"destMask\":${state.dest},\"stashMask\":${state.stash},\"work\":[\"$alpha\",\"$beta\"]}")?
+    }
+    std.sys.Stdio.write_out("]\n")?
+}

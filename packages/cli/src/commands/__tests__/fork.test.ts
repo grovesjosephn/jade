@@ -265,7 +265,7 @@ describe("forkWorkspace failures", () => {
     return planned.plan;
   }
 
-  test("work that won't apply in the fork goes back to the source", async () => {
+  test.each([false, true])("work returns to the source when fork apply fails (drop throws %s)", async (dropThrows) => {
     tmp = await createTempDir();
     const api = await clone(tmp.path, "api");
     await makeWork(api);
@@ -273,6 +273,10 @@ describe("forkWorkspace failures", () => {
     const dest = p.apps[0]!.dest;
     const mover: MoveWorkBackend = {
       ...realMoveWorkBackend,
+      dropStash: async (checkout, stash) => {
+        if (dropThrows) throw new Error("cleanup failed");
+        return realMoveWorkBackend.dropStash(checkout, stash);
+      },
       applyStash: async (checkout, stash) => {
         if (checkout === dest) throw new Error("boom");
         return realMoveWorkBackend.applyStash(checkout, stash);
@@ -283,11 +287,13 @@ describe("forkWorkspace failures", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.apps[0]!.work).toMatchObject({ kind: "restored" });
-    // Back where it was, staged as staged, and no stash entry left.
+    // Back where it was, staged as staged, even if cleanup failed.
     expect(await out(api, "show", ":README.md")).toBe("staged");
     expect(readFileSync(join(api, "README.md"), "utf8")).toBe("staged\nunstaged\n");
     expect(existsSync(join(api, "src", "new.ts"))).toBe(true);
-    expect(await out(api, "stash", "list")).toBe("");
+    const stashes = await out(api, "stash", "list");
+    if (dropThrows) expect(stashes).toContain("jade fork login");
+    else expect(stashes).toBe("");
     expect(await out(dest, "status", "--porcelain")).toBe("");
   });
 

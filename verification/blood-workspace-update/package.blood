@@ -1,0 +1,5 @@
+Package {
+    name: "jade_workspace_update"
+    version: "0.1.0"
+    entry: "jade_workspace_update.main"
+}

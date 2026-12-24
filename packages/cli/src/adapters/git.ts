@@ -1,4 +1,4 @@
-import { fsRemove } from "./fs.ts";
+import { fsExists, fsRemove } from "./fs.ts";
 import { GitError, realGitProcessRunner } from "./git-process.ts";
 import { exitSaying, exits } from "./process.ts";
 import { detectDefaultBranch } from "./git-discovery.ts";
@@ -49,20 +49,12 @@ export function parseStatusPorcelain(output: string): WorktreeStatus {
 /** What one `git status` says about a worktree: where HEAD is, and its changes */
 export interface CheckoutState {
   /**
-   * The branch's full name under refs/heads/ (`gitBranchNames` shortens it as
-   * git does). Null when gitCurrentBranch has to say: on a detached HEAD, or a
-   * branch whose name status or the bare repo could misread.
+   * The branch, as gitCurrentBranch names it. Null when that has to say: on a
+   * detached HEAD, which status shows as "(detached)", also a legal branch name.
    */
   branch: string | null;
   tree: WorktreeStatus;
 }
-
-/**
- * Branch names only the worktree itself can shorten, because it may have a ref
- * of its own by that name (ORIG_HEAD, refs/bisect/bad); and "(detached)",
- * which is also how status shows a detached HEAD.
- */
-const ASK_THE_WORKTREE = /^(\(detached\)|[A-Z_-]+|(bisect|worktree|rewritten)\/.*)$/;
 
 /**
  * Parse `git status --porcelain=v2 --branch`. The counts are the ones
@@ -85,7 +77,7 @@ function parseCheckoutState(output: string): CheckoutState | null {
   }
 
   if (!head) return null;
-  return { branch: ASK_THE_WORKTREE.test(head) ? null : head, tree };
+  return { branch: head === "(detached)" ? null : head, tree };
 }
 
 /**
@@ -141,53 +133,24 @@ export async function gitGetDefaultBranch(repoPath: string): Promise<string> {
 }
 
 /**
- * One rev-parse for whether a repo is bare and which branch its HEAD is on,
- * plus the short names of `branches`. `head` is null when HEAD is detached or
- * its branch has no commits; `names` is null when a branch isn't in the repo.
+ * Whether a repo is bare and which branch its HEAD is on, in one call. `head`
+ * is null when HEAD is detached or its branch has no commits.
  */
-async function repoHead(
-  repoPath: string,
-  branches: string[] = []
-): Promise<{ isBare: boolean | null; head: string | null; names: string[] | null }> {
-  // Each option applies to the names after it: HEAD in full, the branches abbreviated.
-  const abbreviated = branches.length > 0 ? ["--abbrev-ref", ...branches.map((b) => `refs/heads/${b}`)] : [];
-  const { stdout, exitCode } = await realGitProcessRunner.run(
-    ["rev-parse", "--is-bare-repository", "--symbolic-full-name", "HEAD", ...abbreviated],
+async function repoHead(repoPath: string): Promise<{ isBare: boolean | null; head: string | null }> {
+  const { stdout } = await realGitProcessRunner.run(
+    ["rev-parse", "--is-bare-repository", "--symbolic-full-name", "HEAD"],
     {
       cwd: repoPath,
       nothrow: true,
-      // No such branch; or HEAD's has no commits, and then a bare repo's HEAD file is
-      // taken for a path, which no option may follow.
-      expected: exitSaying(128, /unknown revision|must come before non-option/),
+      // HEAD's branch has no commits.
+      expected: exitSaying(128, /unknown revision/),
     }
   );
-  const [bare, head, ...names] = stdout.split("\n").filter(Boolean);
+  const [bare, head] = stdout.split("\n");
   return {
     isBare: bare === "true" ? true : bare === "false" ? false : null,
     head: head?.startsWith("refs/heads/") ? head.slice("refs/heads/".length) : null,
-    names: exitCode === 0 && names.length === branches.length ? names : null,
   };
-}
-
-/** What a bare repo says about its branches, asked in one call */
-export interface BranchNames {
-  /** The branch HEAD is on; null when that takes more than one question (use getDefaultBranch) */
-  defaultBranch: string | null;
-  /**
-   * Each branch as `git rev-parse --abbrev-ref HEAD` prints it in a worktree
-   * on it: its name, or `heads/<name>` when a tag or remote has the same one.
-   */
-  names: Map<string, string>;
-}
-
-/**
- * The default branch of a bare repo and the short names of `branches`. Null
- * when it can't tell, e.g. because one of the branches isn't in this repo.
- */
-export async function gitBranchNames(bareRepoPath: string, branches: string[]): Promise<BranchNames | null> {
-  const { isBare, head, names } = await repoHead(bareRepoPath, branches);
-  if (!names) return null;
-  return { defaultBranch: isBare ? head : null, names: new Map(branches.map((b, i) => [b, names[i]!])) };
 }
 
 /** HEAD's branch, or a guess from the local branch list when HEAD names none */
@@ -551,7 +514,51 @@ export async function gitCheckout(
  */
 export async function gitCurrentBranch(cwd: string): Promise<string> {
   const { stdout } = await realGitProcessRunner.run(["rev-parse", "--abbrev-ref", "HEAD"], { cwd });
-  return stdout.trim();
+  const name = stdout.trim();
+  // Git says `heads/main` when a tag is also called `main` (and `refs/heads/main` when
+  // one is called `heads/main` too); read the exact ref then.
+  if (!/^(refs\/)?heads\//.test(name)) return name;
+  const { stdout: ref } = await realGitProcessRunner.run(["symbolic-ref", "HEAD"], { cwd });
+  return ref.trim().replace(/^refs\/heads\//, "");
+}
+
+/** What checking out a branch would abandon in a worktree whose tree is clean */
+export interface CheckoutHazard {
+  /** The git operation in progress ("rebase", "merge", ...), or null */
+  operation: string | null;
+  /** Commits on HEAD that no branch, tag or remote-tracking branch contains */
+  unreachable: number;
+}
+
+/** Files git keeps in the worktree's git directory while an operation is unfinished */
+const OPERATION_FILES = [
+  ["rebase-merge", "rebase"],
+  ["rebase-apply", "rebase"],
+  ["MERGE_HEAD", "merge"],
+  ["CHERRY_PICK_HEAD", "cherry-pick"],
+  ["REVERT_HEAD", "revert"],
+  ["sequencer", "cherry-pick or revert"],
+  ["BISECT_LOG", "bisect"],
+] as const;
+
+/** `git checkout <branch>` goes ahead in both cases, so callers have to ask first. */
+export async function gitCheckoutHazard(cwd: string): Promise<CheckoutHazard> {
+  const { stdout: paths } = await realGitProcessRunner.run(
+    ["rev-parse", "--path-format=absolute", ...OPERATION_FILES.flatMap(([file]) => ["--git-path", file])],
+    { cwd }
+  );
+  let operation: string | null = null;
+  for (const [i, path] of paths.trimEnd().split("\n").entries()) {
+    if (await fsExists(path)) {
+      operation = OPERATION_FILES[i]![1];
+      break;
+    }
+  }
+  const { stdout: count } = await realGitProcessRunner.run(
+    ["rev-list", "--count", "HEAD", "--not", "--branches", "--tags", "--remotes"],
+    { cwd }
+  );
+  return { operation, unreachable: Number(count.trim()) };
 }
 
 /**

@@ -3,7 +3,6 @@ import type { ResolvedWorkspace } from "./workspace.ts";
 import { getAppEnvSourcePath } from "./env.ts";
 import type { GitBackend, WorktreeStatus } from "../adapters/git-backend.ts";
 import type { BaseComparison } from "../adapters/git.ts";
-import { isWorktreeOf } from "../adapters/git-worktrees.ts";
 import { redactUrls } from "./redact.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import { getAppDefaultBranch, type JadeConfig } from "./config.ts";
@@ -79,36 +78,13 @@ async function resolveDefaultBranch(
 }
 
 /**
- * An app's branch, changes and default branch with as few git calls as they
- * take: one for the worktree and one for the bare repo. What they can't answer
- * (a detached HEAD, a branch with no commits, a separate clone) is left null, to be asked on its own.
- */
-async function readCheckout(
-  bareRepoPath: string,
-  path: string,
-  git: GitBackend,
-  fs: FileSystemBackend
-): Promise<{ branch: string | null; tree: WorktreeStatus | null; defaultBranch: string | null }> {
-  const state = await git.checkoutState(path).catch(() => null);
-  if (!state) return { branch: null, tree: null, defaultBranch: null };
-  // The bare repo's refs say nothing about a separate clone's branch.
-  const branch = state.branch && (await isWorktreeOf(bareRepoPath, path, fs)) ? state.branch : null;
-  const known = await git.branchNames(bareRepoPath, branch ? [branch] : []).catch(() => null);
-  return {
-    branch: branch && (known?.names.get(branch) ?? null),
-    tree: state.tree,
-    defaultBranch: known?.defaultBranch ?? null,
-  };
-}
-
-/**
  * Gather per-app state for one workspace. Runs the apps concurrently: this is
  * the only view that makes git calls, so per-app latency is what the user feels.
  *
  * `detailed` gates the work the terse text view never renders — the
  * working-tree state, two stats and the origin URL per app. The terse view still
  * reads the branch and compares it with the default branch (that's what its
- * `[behind]` marker shows). Either way it costs three or four local git calls per
+ * `[behind]` marker shows). Either way it costs two to four local git calls per
  * app and no network; health.test.ts holds it to that.
  */
 export async function collectApps(
@@ -152,21 +128,20 @@ export async function collectApps(
           sourceAvailable: await fs.pathExists(getAppEnvSourcePath(hub, app.name)),
         }
       : null;
-    const [checkout, { published, rawOrigin }] = await Promise.all([
-      detailed ? readCheckout(bareRepoPath, app.path, git, fs) : { branch: null, tree: null, defaultBranch: null },
+    const [checkout, { published, rawOrigin }, defaultBranch] = await Promise.all([
+      // Branch and changes in one call. What it can't say (a detached HEAD, a
+      // branch with no commits) is asked on its own below.
+      detailed ? git.checkoutState(app.path).catch(() => null) : null,
       detailed
         ? git.origin(bareRepoPath).then(
             (origin) => ({ published: origin !== null, rawOrigin: origin?.url ?? null }),
             () => ({ published: null, rawOrigin: null })
           )
         : { published: null, rawOrigin: null },
+      resolveDefaultBranch(hub, app.name, git, config),
     ]);
     const originUrl = rawOrigin === null ? null : redactUrls(rawOrigin);
 
-    const defaultBranch =
-      getAppDefaultBranch(config, app.name) ||
-      checkout.defaultBranch ||
-      (await resolveDefaultBranch(hub, app.name, git, config));
     const expected = workspace.isMain ? defaultBranch : metaBranch;
     // The base comparison is advisory: failing to read it must not mark the
     // whole app as broken, so it gets its own guard apart from the catch below.
@@ -174,8 +149,8 @@ export async function collectApps(
 
     try {
       // In this order, so a worktree git can't read at all always reports the same error.
-      const branch = checkout.branch ?? (await git.currentBranch(app.path));
-      const tree = detailed ? (checkout.tree ?? (await git.status(app.path))) : null;
+      const branch = checkout?.branch ?? (await git.currentBranch(app.path));
+      const tree = detailed ? (checkout?.tree ?? (await git.status(app.path))) : null;
 
       // `rev-parse --abbrev-ref HEAD` reports the literal "HEAD" when detached;
       // that isn't branch drift, it's a different problem worth naming.
