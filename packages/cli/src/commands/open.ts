@@ -26,9 +26,10 @@ import {
 import { hubArgs } from "../core/hub.ts";
 import { requireHub, requireWorkspace } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { callResult, catchCall, mapCallError } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, Files, HerdrTui } from "../runtime/services.ts";
+import { Config, Files, HerdrTui, core } from "../runtime/services.ts";
+import { withWork } from "../runtime/run-context.ts";
 
 export type { HerdrTuiRunner, TmuxRunner, TmuxAttacher, RexRunner };
 
@@ -97,9 +98,9 @@ const openWithTmux = Effect.fn("jade.open.tmux")(function* (
 ) {
   const attachedToTmux = Boolean(process.env.TMUX);
   const inHerdrTui = process.env.HERDR_ENV === "1";
-  const tmux = (args: string[]) => attempt("tmux", () => runTmux(args));
+  const tmux = (args: string[]) => core("tmux", () => runTmux(args));
 
-  const existed = yield* attempt("tmux.hasSession", () => tmuxSessionExists(runTmux, workspace));
+  const existed = yield* core("tmux.hasSession", () => tmuxSessionExists(runTmux, workspace));
 
   if (!existed) {
     const created = yield* tmux(["new-session", "-d", "-s", workspace, "-n", workspace, "-c", workspacePath]);
@@ -113,7 +114,9 @@ const openWithTmux = Effect.fn("jade.open.tmux")(function* (
       // Trailing colon forces a session-only target — the root window shares
       // its name with the session, so a bare `-t workspace` is ambiguous and tmux
       // resolves it to that window instead of "append to this session".
-      yield* tmux(["new-window", "-t", `${workspace}:`, "-n", app, "-c", resolve(workspacePath, app)]);
+      yield* tmux(["new-window", "-t", `${workspace}:`, "-n", app, "-c", resolve(workspacePath, app)]).pipe(
+        withWork({ app })
+      );
     }
 
     // Creating windows leaves the last one selected; bring focus back to root.
@@ -175,7 +178,7 @@ const openWithRex = Effect.fn("jade.open.rex")(function* (
   workspacePath: string,
   apps: string[]
 ) {
-  const rex = (args: string[]) => attempt("rex", () => runRex(args));
+  const rex = (args: string[]) => core("rex", () => runRex(args));
   let sessionId = findRexSessionByLabel(yield* rex(["ls", "--json"]), workspace);
   let rootWindowId: string | null = null;
   const existed = sessionId !== null;
@@ -201,7 +204,7 @@ const openWithRex = Effect.fn("jade.open.rex")(function* (
         resolve(workspacePath, app),
         "--focus=false",
         "--json",
-      ]);
+      ]).pipe(withWork({ app }));
     }
 
     if (apps.length > 0) {
@@ -217,13 +220,13 @@ const openWithRex = Effect.fn("jade.open.rex")(function* (
   let switchError: string | null = null;
   const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
   const clientArgs = ["client", "ls", "--json", ...(process.env.REX_BLOCK ? ["-s", process.env.REX_BLOCK] : [])];
-  const clients = yield* Effect.result(rex(clientArgs));
-  if (Result.isFailure(clients)) switchError = reason(clients.failure.cause);
+  const clients = yield* callResult(rex(clientArgs));
+  if (Result.isFailure(clients)) switchError = reason(clients.failure);
   else {
     for (const clientId of rexAppClientIds(clients.success)) {
-      const selected = yield* Effect.result(rex(["-C", clientId, "do", "session.select", ...selectArgs]));
+      const selected = yield* callResult(rex(["-C", clientId, "do", "session.select", ...selectArgs]));
       if (Result.isSuccess(selected)) switched = true;
-      else switchError = reason(selected.failure.cause);
+      else switchError = reason(selected.failure);
     }
   }
 
@@ -275,15 +278,15 @@ const openEffect = Effect.fn("jade.open")(function* (
   const workspacePath = getWorkspacePath(hub, workspace);
 
   // Which apps are physically present in this workspace.
-  const bareRepos = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, files.backend));
+  const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
   const present = new Set<string>();
   for (const app of bareRepos) {
-    if (yield* orDieWithCause(files.pathExists(resolve(workspacePath, app)))) present.add(app);
+    if (yield* files.pathExists(resolve(workspacePath, app))) present.add(app);
   }
 
   // Order tabs by jade.json (the order apps were added) for a stable, intuitive
   // layout; append any present-but-unlisted apps alphabetically as a fallback.
-  const configOrder = getAppNames(yield* orDieWithCause(config.readConfig(hub)));
+  const configOrder = getAppNames(yield* config.readConfig(hub));
   const apps = [
     ...configOrder.filter((app) => present.has(app)),
     ...[...present].filter((app) => !configOrder.includes(app)).sort(),
@@ -293,10 +296,9 @@ const openEffect = Effect.fn("jade.open")(function* (
 
   if (multiplexer === "rex") {
     return yield* openWithRex(runRex, workspace, workspacePath, apps).pipe(
-      Effect.catchTag("BackendError", (e) =>
-        Effect.fail(
-          new CommandFailed({ message: `Failed to drive Rex: ${e.cause instanceof Error ? e.cause.message : e.cause}` })
-        )
+      withWork({ workspace }),
+      mapCallError(
+        (error) => new CommandFailed({ message: `Failed to drive Rex: ${error instanceof Error ? error.message : error}` })
       )
     );
   }
@@ -305,7 +307,8 @@ const openEffect = Effect.fn("jade.open")(function* (
     const driveFailed = (cause: unknown) =>
       Effect.fail(new CommandFailed({ message: `Failed to drive tmux: ${cause}` }));
     const exitCode = yield* openWithTmux(runTmux, attachTmux, workspace, workspacePath, apps).pipe(
-      Effect.catchTag("BackendError", (e) => driveFailed(e.cause)),
+      withWork({ workspace }),
+      catchCall(driveFailed),
       // The attacher itself failing to start the client.
       Effect.catchDefect(driveFailed)
     );
@@ -351,13 +354,12 @@ const openEffect = Effect.fn("jade.open")(function* (
         "--label",
         app,
         "--no-focus",
-      ]);
+      ]).pipe(withWork({ app }));
     }
     return false;
   }).pipe(
-    Effect.catchTag("BackendError", (e) =>
-      Effect.fail(new CommandFailed({ message: `Failed to drive herdr-tui: ${e.cause}` }))
-    )
+    withWork({ workspace }),
+    mapCallError((error) => new CommandFailed({ message: `Failed to drive herdr-tui: ${error}` }))
   );
   if (focused) return;
 

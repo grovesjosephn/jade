@@ -2,9 +2,9 @@ import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import { requireHub } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { catchCall } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, Files, Git } from "../runtime/services.ts";
+import { Files, Git, core } from "../runtime/services.ts";
 import { basename, relative, resolve } from "path";
 import { intro, outro, log, spinner, setJsonMode } from "../adapters/ui.ts";
 import { directCheckoutProblem, getBarePath, getWorkspacePath, isUsableName } from "../core/layout.ts";
@@ -17,6 +17,7 @@ import { type CarriedWork, type ImportCheck, type ImportSource, originOf } from 
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { ConfigBackend } from "../core/config-backend.ts";
 import { hubArgs } from "../core/hub.ts";
+import { inWork, withWork } from "../runtime/run-context.ts";
 
 /** Where the source's checked-out work goes: a feature workspace, or nowhere */
 export type ImportPlan =
@@ -117,16 +118,13 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
   const hub = yield* requireHub(args);
   const git = yield* Git;
   const files = yield* Files;
-  const configService = yield* Config;
-  const fs = files.backend;
-  const config = configService.backend;
   const refuse = (message: string) => new CommandFailed({ message });
   /** A failed check has already printed its report; only the exit code is left */
   const reported = () => new CommandFailed({ message: "", silent: true });
-  const exists = (path: string) => orDieWithCause(files.pathExists(path));
+  const exists = files.pathExists;
 
   const sourcePath = resolve(args.path as string);
-  const source = yield* orDieWithCause(git.inspectImportSource(sourcePath));
+  const source = yield* git.inspectImportSource(sourcePath);
   if (!source) {
     return yield* refuse(`${sourcePath} isn't inside a git working copy`);
   }
@@ -145,11 +143,11 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
       return yield* refuse(`No app '${appName}' in .bare/ to compare ${source.root} with; pass --name <app>`);
     }
     intro(`Comparing ${source.root} with ${appName}`);
-    const check = yield* orDieWithCause(git.checkImport(source.root, bare));
+    const check = yield* git.checkImport(source.root, bare).pipe(withWork({ app: appName }));
     const safe = reportCheck(check);
     const removing = Boolean(args["remove-source"]);
     if (asJson) {
-      if (removing && safe) yield* orDieWithCause(files.remove(source.root));
+      if (removing && safe) yield* files.remove(source.root);
       console.log(
         JSON.stringify({
           mode: removing ? "remove-source" : "check",
@@ -178,7 +176,7 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
       );
       return;
     }
-    yield* orDieWithCause(files.remove(source.root));
+    yield* files.remove(source.root);
     outro(`Removed ${source.root}`);
     return;
   }
@@ -199,7 +197,7 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
   if (!defaultBranch) {
     return yield* refuse(`Could not tell the default branch; pass --branch <name>`);
   }
-  if (!(yield* orDieWithCause(git.sourceHasBranch(source.root, defaultBranch)))) {
+  if (!(yield* git.sourceHasBranch(source.root, defaultBranch).pipe(withWork({ app: appName })))) {
     return yield* refuse(`${source.root} has no branch '${defaultBranch}'; pass --branch <name>`);
   }
 
@@ -207,12 +205,12 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
   if ("error" in plan) {
     return yield* refuse(`Can't place the current work: ${plan.error}`);
   }
-  if (plan.workspace && plan.newBranch && (yield* orDieWithCause(git.sourceHasBranch(source.root, plan.branch)))) {
+  if (plan.workspace && plan.newBranch && (yield* git.sourceHasBranch(source.root, plan.branch).pipe(withWork({ app: appName })))) {
     return yield* refuse(`Branch '${plan.branch}' already exists in ${source.root}; pick another --group`);
   }
 
   for (const name of plan.workspace ? ["main", plan.workspace] : ["main"]) {
-    const blocked = yield* attemptOrDie("directCheckoutProblem", () => directCheckoutProblem(hub, name, fs));
+    const blocked = yield* core("directCheckoutProblem", (b) => directCheckoutProblem(hub, name, b.fs));
     if (blocked) return yield* refuse(`Can't import into it: ${blocked}`);
   }
 
@@ -222,7 +220,7 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
   const workspaceExisted = workspacePath ? yield* exists(workspacePath) : false;
   const workspaceMeta =
     workspacePath && workspaceExisted
-      ? yield* attemptOrDie("readWorkspaceMeta", () => readWorkspaceMeta(workspacePath, fs))
+      ? yield* core("readWorkspaceMeta", (b) => readWorkspaceMeta(workspacePath, b.fs))
       : null;
   if (plan.workspace && workspacePath) {
     if (yield* exists(resolve(workspacePath, appName))) {
@@ -242,50 +240,48 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
       const s = spinner();
       const mainPath = resolve(getWorkspacePath(hub, "main"), appName);
       const workspaceAppPath = workspacePath ? resolve(workspacePath, appName) : null;
-      const carried = yield* attempt("importApp", async () => {
+      const carried = yield* core("importApp", async (b) => {
         let carried: CarriedWork | null = null;
-        const backend = git.backend;
         s.start(`Copying branches and tags into .bare/${appName}`);
-        await backend.importBare(source.root, bareRepoPath, defaultBranch, source.remotes);
+        await b.git.importBare(source.root, bareRepoPath, defaultBranch, source.remotes);
 
         s.message(`Creating main/${appName}`);
-        await fs.mkdirp(getWorkspacePath(hub, "main"));
-        await backend.worktreeAdd(bareRepoPath, mainPath, defaultBranch);
+        await b.fs.mkdirp(getWorkspacePath(hub, "main"));
+        await inWork({ workspace: "main" }, () => b.git.worktreeAdd(bareRepoPath, mainPath, defaultBranch));
 
         if (plan.workspace && workspacePath && workspaceAppPath) {
           s.message(`Creating workspace/${plan.workspace}/${appName}`);
-          await fs.mkdirp(workspacePath);
-          const actual = await backend.worktreeAdd(
-            bareRepoPath,
-            workspaceAppPath,
-            plan.branch,
-            plan.newBranch ? { from: source.head } : undefined
+          await b.fs.mkdirp(workspacePath);
+          const work = { workspace: plan.workspace };
+          const from = plan.newBranch ? { from: source.head } : undefined;
+          const actual = await inWork(work, () =>
+            b.git.worktreeAdd(bareRepoPath, workspaceAppPath, plan.branch, from)
           );
           if (actual !== plan.branch) {
             throw new Error(`expected branch '${plan.branch}' in workspace/${plan.workspace}/, got '${actual}'`);
           }
           if (source.dirty) {
             s.message(`Moving uncommitted work`);
-            carried = await backend.carryWork(source.root, bareRepoPath, workspaceAppPath);
+            carried = await inWork(work, () => b.git.carryWork(source.root, bareRepoPath, workspaceAppPath));
           }
         }
         return carried;
       }).pipe(
-        Effect.catchTag("BackendError", (e) =>
+        catchCall((error) =>
           Effect.gen(function* () {
             s.stop(`Import failed; undoing`);
-            if (workspaceAppPath) yield* orDieWithCause(files.remove(workspaceAppPath));
-            if (workspacePath && !workspaceExisted) yield* orDieWithCause(files.remove(workspacePath));
-            yield* orDieWithCause(files.remove(mainPath));
-            yield* orDieWithCause(git.removeBareRepo(bareRepoPath));
-            return yield* refuse(`${e.cause}\n  ${source.root} was not changed.`);
+            if (workspaceAppPath) yield* files.remove(workspaceAppPath);
+            if (workspacePath && !workspaceExisted) yield* files.remove(workspacePath);
+            yield* files.remove(mainPath);
+            yield* git.removeBareRepo(bareRepoPath);
+            return yield* refuse(`${error}\n  ${source.root} was not changed.`);
           })
         )
       );
       s.stop(`Imported ${appName}`);
 
-      yield* attemptOrDie("addAppToConfig", () =>
-        addAppToConfig(config, hub, appName, defaultBranch === "main" ? undefined : defaultBranch)
+      yield* core("addAppToConfig", (b) =>
+        addAppToConfig(b.config, hub, appName, defaultBranch === "main" ? undefined : defaultBranch)
       );
 
       if (plan.workspace && workspacePath) {
@@ -293,22 +289,22 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
         // existing plain workspace was refused above.
         const workspaceName = plan.workspace;
         const branch = plan.branch;
-        const recorded = yield* attemptOrDie("recordAppBranch", () =>
-          recordAppBranch(workspacePath, workspaceName, appName, branch, fs)
+        const recorded = yield* core("recordAppBranch", (b) =>
+          recordAppBranch(workspacePath, workspaceName, appName, branch, b.fs)
         );
         if (recorded === "mismatch") {
-          yield* attemptOrDie("writeWorkspaceMeta", () =>
-            writeWorkspaceMeta(workspacePath, { kind: "import", branches: { [appName]: branch } }, fs)
+          yield* core("writeWorkspaceMeta", (b) =>
+            writeWorkspaceMeta(workspacePath, { kind: "import", branches: { [appName]: branch } }, b.fs)
           );
         }
       }
 
       // .env is gitignored, so it isn't part of the carried work.
-      if (yield* attemptOrDie("adoptEnv", () => adoptEnv(hub, appName, source.root, fs))) {
+      if (yield* core("adoptEnv", (b) => adoptEnv(hub, appName, source.root, b.fs))) {
         log.success(`Stored ${appName}'s .env in .env/${appName}/`);
       }
       for (const path of [mainPath, workspaceAppPath]) {
-        if (path) yield* attemptOrDie("copyEnvToWorktree", () => copyEnvToWorktree(hub, appName, path, fs));
+        if (path) yield* core("copyEnvToWorktree", (b) => copyEnvToWorktree(hub, appName, path, b.fs));
       }
 
       log.success(`main/${appName} on '${defaultBranch}'`);
@@ -332,7 +328,7 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
       }
 
       // Same comparison as --check, so the source's leftovers are listed now.
-      const check = yield* orDieWithCause(git.checkImport(source.root, bareRepoPath));
+      const check = yield* git.checkImport(source.root, bareRepoPath);
       const safe = reportCheck(check);
       if (asJson) {
         const workspaceJson =
@@ -370,7 +366,7 @@ const importEffect = Effect.fn("jade.import")(function* (args: ImportArgs) {
           ? `${source.root} is unchanged. Once the import builds, delete it with: ${removeCommand(source.root, appName)}${next}`
           : `${source.root} is unchanged, and has work the import doesn't (listed above): keep it until that's dealt with.${next}`
       );
-    })
+    }).pipe(withWork({ app: appName }))
   );
 });
 

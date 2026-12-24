@@ -31,7 +31,7 @@ export interface WorktreeRemoveOptions {
   force?: boolean;
 }
 
-import type { BaseComparison } from "./git.ts";
+import type { BaseComparison, BranchNames, CheckoutState } from "./git.ts";
 import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git-import.ts";
 
 export interface GitBackend {
@@ -56,6 +56,10 @@ export interface GitBackend {
   checkout(cwd: string, branch: string, create?: boolean): Promise<void>;
   currentBranch(cwd: string): Promise<string>;
   status(cwd: string): Promise<WorktreeStatus>;
+  /** currentBranch and status in one call; null when that can't answer both, so ask them separately */
+  checkoutState(cwd: string): Promise<CheckoutState | null>;
+  /** The bare repo's default branch and the names currentBranch gives `branches`, in one call; null when it can't tell */
+  branchNames(bareRepoPath: string, branches: string[]): Promise<BranchNames | null>;
   deleteBranch(cwd: string, branch: string, force?: boolean): Promise<void>;
   /** Whether the repo has a local branch named `branch` (remote-tracking ones don't count) */
   hasLocalBranch(bareRepoPath: string, branch: string): Promise<boolean>;
@@ -67,6 +71,8 @@ export interface GitBackend {
   initRepo(bareRepoPath: string, worktreePath: string, branch: string): Promise<void>;
   /** Whether the repo has an `origin` remote (false for apps never published) */
   hasOrigin(bareRepoPath: string): Promise<boolean>;
+  /** hasOrigin and originUrl in one call: null when there's no origin remote */
+  origin(bareRepoPath: string): Promise<{ url: string | null } | null>;
   /** The URL `origin` points at; null when there's no origin remote */
   originUrl(bareRepoPath: string): Promise<string | null>;
   /** HEAD of the worktree at `cwd` against `baseBranch`, from the last fetch; null when there's nothing to compare */
@@ -88,6 +94,8 @@ export interface GitBackend {
 }
 
 import {
+  gitBranchNames,
+  gitCheckoutState,
   gitCloneBare,
   gitCloneRepo,
   gitGetDefaultBranch,
@@ -107,6 +115,7 @@ import {
   gitFastForwardToOrigin,
   gitInitRepo,
   gitHasOrigin,
+  gitOrigin,
   gitCompareToBase,
   gitOriginUrl,
   gitUnpushedBranches,
@@ -128,6 +137,8 @@ export const realGitBackend: GitBackend = {
   checkout: gitCheckout,
   currentBranch: gitCurrentBranch,
   status: gitStatus,
+  checkoutState: gitCheckoutState,
+  branchNames: gitBranchNames,
   deleteBranch: gitDeleteBranch,
   hasLocalBranch: gitHasLocalBranch,
   removeBareRepo: gitRemoveBareRepo,
@@ -138,6 +149,7 @@ export const realGitBackend: GitBackend = {
   fastForwardToOrigin: gitFastForwardToOrigin,
   initRepo: gitInitRepo,
   hasOrigin: gitHasOrigin,
+  origin: gitOrigin,
   compareToBase: gitCompareToBase,
   originUrl: gitOriginUrl,
   unpushedBranches: gitUnpushedBranches,

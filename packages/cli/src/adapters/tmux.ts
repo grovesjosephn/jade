@@ -1,5 +1,5 @@
 import { killOnAbort } from "./foreground.ts";
-import { runProcess } from "./process.ts";
+import { exits, runProcess } from "./process.ts";
 
 /**
  * Runs a tmux CLI invocation and returns its exit code plus captured
@@ -14,7 +14,8 @@ export type TmuxRunner = (args: string[]) => Promise<{ stdout: string; stderr: s
 
 export const defaultRunTmux: TmuxRunner = async (args) => {
   const bin = process.env.TMUX_BIN_PATH || "tmux";
-  return await runProcess(bin, args);
+  // `has-session` answers "no" with 1 (no such session, or no server running).
+  return await runProcess(bin, args, { expected: args[0] === "has-session" ? exits(1) : undefined });
 };
 
 /** True when a tmux session named `name` already exists. */

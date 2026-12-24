@@ -6,6 +6,7 @@ import { type Home, type PreHubContext, type StandaloneWorkspace, isHomeClone } 
 import { isSafeGitOperand, isUsableName } from "./layout.ts";
 import { deriveAppName, isRepoUrl } from "./repo-url.ts";
 import { type StandaloneAppResult, createStandaloneWorkspace, planStandaloneWorkspace } from "./workspace-standalone.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * `jade add <repo>` before a hub: bring another repo into the current jade
@@ -144,7 +145,8 @@ export async function addToStandaloneWorkspace(
   let cloned = false;
   if (plan.url !== null) {
     try {
-      await deps.git.cloneRepo(plan.url, plan.home);
+      const { url } = plan;
+      await inWork({ app: plan.name }, () => deps.git.cloneRepo(url, plan.home));
     } catch (error) {
       return { ok: false, reason: `Couldn't clone: ${error instanceof Error ? error.message : String(error)}`, cloned };
     }
@@ -152,7 +154,8 @@ export async function addToStandaloneWorkspace(
     onCloned();
   }
 
-  const home: Home = { name: plan.name, path: plan.home, defaultBranch: await deps.discovery.defaultBranch(plan.home) };
+  const defaultBranch = await inWork({ app: plan.name }, () => deps.discovery.defaultBranch(plan.home));
+  const home: Home = { name: plan.name, path: plan.home, defaultBranch };
   if (!home.defaultBranch) {
     return {
       ok: false,

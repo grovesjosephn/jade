@@ -413,7 +413,8 @@ bun run bench           # time a cold start of the CLI, from source and compiled
 
 Commands run on [Effect](https://effect.website) v4 (`packages/cli/src/runtime/`), which
 handles cancellation, typed failures and optional telemetry: `JADE_LOG_LEVEL=debug` logs
-JSON to stderr, and `JADE_OTLP_ENDPOINT` exports traces and metrics. Each command is loaded
+JSON to stderr, and `JADE_OTLP_ENDPOINT` exports traces and metrics
+([what they contain](docs/observability.md)). Each command is loaded
 only when it's used, so register new ones in `packages/cli/commands.ts`. The reasoning is in
 [`docs/decisions/`](docs/decisions).
 

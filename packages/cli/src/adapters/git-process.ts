@@ -1,5 +1,5 @@
 import { redactUrls } from "../core/redact.ts";
-import { resolveBin, runProcess } from "./process.ts";
+import { type ExpectedExit, resolveBin, runProcess } from "./process.ts";
 
 export interface GitProcessResult {
   stdout: string;
@@ -16,6 +16,8 @@ interface GitRunOptions {
    * hooks), so override those, and don't let git write to it.
    */
   untrusted?: boolean;
+  /** Non-zero exits that are answers (process.ts); a call without `nothrow` still throws on them */
+  expected?: ExpectedExit;
 }
 
 /**
@@ -76,6 +78,7 @@ export const realGitProcessRunner: GitProcessRunner = {
     const result = await runProcess(resolveBin("git", "JADE_GIT_BIN"), fullArgs, {
       cwd: opts?.cwd,
       env: opts?.untrusted ? { ...GIT_ENV, GIT_OPTIONAL_LOCKS: "0" } : GIT_ENV,
+      expected: opts?.expected,
     });
     const { stdout, stderr } = result;
 

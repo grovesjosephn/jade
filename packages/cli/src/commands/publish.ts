@@ -2,9 +2,9 @@ import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import { requireHub } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie } from "../runtime/instrument.ts";
+import { mapCallError } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, Files, Git } from "../runtime/services.ts";
+import { core } from "../runtime/services.ts";
 import { intro, outro, log, spinner } from "../adapters/ui.ts";
 import { isSafeGitOperand, listBareRepos } from "../core/layout.ts";
 import { redactUrls } from "../core/redact.ts";
@@ -26,9 +26,6 @@ export interface PublishArgs {
 
 const publishEffect = Effect.fn("jade.publish")(function* (args: PublishArgs, runGh: GhRunner = defaultRunGh) {
   const hub = yield* requireHub(args);
-  const git = yield* Git;
-  const files = yield* Files;
-  const config = yield* Config;
 
   const publishUrl = args.url;
   if (publishUrl !== undefined && !isSafeGitOperand(publishUrl)) {
@@ -36,7 +33,7 @@ const publishEffect = Effect.fn("jade.publish")(function* (args: PublishArgs, ru
   }
 
   const appName = args.name;
-  const bareRepos = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, files.backend));
+  const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
   if (!bareRepos.includes(appName)) {
     return yield* new CommandFailed({ message: `App '${appName}' not found in .bare/` });
   }
@@ -47,16 +44,16 @@ const publishEffect = Effect.fn("jade.publish")(function* (args: PublishArgs, ru
   // Not cut short between creating the remote and pushing to it: Ctrl-C reaches
   // git/gh directly, and publishApp's error then says how to retry.
   const result = yield* Effect.uninterruptible(
-    attempt("publishApp", async () =>
-      publishApp(hub, appName, await config.backend.readConfig(hub), git.backend, runGh, {
+    core("publishApp", async (b) =>
+      publishApp(hub, appName, await b.config.readConfig(hub), b.git, runGh, {
         url: args.url,
         visibility: args.public ? "public" : "private",
         allBranches: Boolean(args.allBranches),
       })
     ).pipe(
-      Effect.mapError((e) => {
+      mapCallError((error) => {
         s.stop(`Publish failed`);
-        return new CommandFailed({ message: e.cause instanceof Error ? e.cause.message : String(e.cause) });
+        return new CommandFailed({ message: error instanceof Error ? error.message : String(error) });
       })
     )
   );

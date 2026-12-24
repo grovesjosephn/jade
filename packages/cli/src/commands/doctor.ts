@@ -7,16 +7,16 @@ import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { ConfigBackend } from "../core/config-backend.ts";
-import { CommandFailed } from "../runtime/errors.ts";
-import { attemptOrDie } from "../runtime/instrument.ts";
+import { CommandFailed, HubNotFound } from "../runtime/errors.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, CurrentDirectory, Files, Git } from "../runtime/services.ts";
+import { Config, CurrentDirectory, core } from "../runtime/services.ts";
 import { readWorkspaceMeta } from "../core/workspace-meta.ts";
 import { planAdoption, writeAdoption } from "../core/workspace-adopt.ts";
 import { copyEnvToWorktree } from "../core/env.ts";
 import { buildAttention, collectApps, type AppReport, type Attention } from "../core/health.ts";
 import type { JadeConfig } from "../core/config.ts";
 import { hubArgs, resolveHub } from "../core/hub.ts";
+import { inWork, spanNames, withWork } from "../runtime/run-context.ts";
 
 type FixOutcome =
   | { status: "fixed"; detail: string }
@@ -148,17 +148,18 @@ export async function doctorWorkspace(
     // choice or a fact, not a fault doctor should keep failing on.
     if (item.kind === "unpublished" || item.kind === "behind-default") continue;
     const app = apps.find((a) => a.name === item.app)!;
+    const work = { workspace: workspaceName, app: item.app };
     let outcome: FixOutcome;
     switch (item.kind) {
       case "branch-drift":
       case "detached-head":
-        outcome = await fixBranch(ctx, app);
+        outcome = await inWork(work, () => fixBranch(ctx, app));
         break;
       case "missing-worktree":
-        outcome = await fixMissingWorktree(ctx, app);
+        outcome = await inWork(work, () => fixMissingWorktree(ctx, app));
         break;
       case "missing-env":
-        outcome = await fixMissingEnv(ctx, app);
+        outcome = await inWork(work, () => fixMissingEnv(ctx, app));
         break;
       case "git-error":
         outcome = { status: "skipped", detail: "inspect the worktree by hand" };
@@ -198,7 +199,7 @@ export interface DoctorReport {
 /**
  * `jade doctor` as an Effect: find the hub and the workspaces to check, then
  * diagnose and fix each one (a `jade.doctor.workspace` span apiece, its git
- * calls nested under it). Refusals are `CommandFailed`. `onStart` runs once
+ * calls nested under it). Refusals are `CommandFailed` or `HubNotFound`. `onStart` runs once
  * the targets are known, before any fix (the command prints its intro there).
  *
  * @public
@@ -207,20 +208,18 @@ export const doctorEffect = Effect.fn("jade.doctor.report")(function* (
   args: DoctorArgs,
   onStart: () => void = () => {}
 ) {
-  const git = yield* Git;
-  const files = yield* Files;
   const config = yield* Config;
   const cwd = yield* CurrentDirectory;
-  const hub = yield* attemptOrDie("resolveHub", () => resolveHub(args, files.backend, cwd));
-  if (!hub) return yield* new CommandFailed({ message: `Not in a jade hub. Run 'jade init' first.` });
+  const hub = yield* core("resolveHub", (b) => resolveHub(args, b.fs, cwd));
+  if (!hub) return yield* new HubNotFound({ message: `Not in a jade hub. Run 'jade init' first.` });
 
-  const allWorkspaces = yield* attemptOrDie("listWorktreeDirs", () => listWorktreeDirs(hub, files.backend));
+  const allWorkspaces = yield* core("listWorktreeDirs", (b) => listWorktreeDirs(hub, b.fs));
   const explicit = args.name as string | undefined;
-  const current = yield* attemptOrDie("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, files.backend));
+  const current = yield* core("currentHubWorkspace", (b) => currentHubWorkspace(hub, cwd, b.fs));
   // Checking every workspace is harmless from anywhere; repairing them all isn't
   // what someone inside a checkout of their own asked for.
   if (!explicit && !current && !args.dryRun) {
-    const checkout = yield* attemptOrDie("findUnmanagedCheckout", () => findUnmanagedCheckout(hub, cwd, files.backend));
+    const checkout = yield* core("findUnmanagedCheckout", (b) => findUnmanagedCheckout(hub, cwd, b.fs));
     if (checkout) {
       return yield* new CommandFailed({
         message: insideUnmanaged(checkout, "Name one: jade doctor <workspace>, or check them all with --dry-run."),
@@ -236,14 +235,15 @@ export const doctorEffect = Effect.fn("jade.doctor.report")(function* (
   }
 
   const opts = { dryRun: Boolean(args.dryRun), addMissing: Boolean(args.addMissing), adopt: Boolean(args.adopt) };
-  const jadeConfig = yield* attemptOrDie("readConfig", () => config.backend.readConfig(hub));
+  const jadeConfig = yield* config.readConfig(hub);
   onStart();
 
   const entries: DoctorEntry[] = [];
   for (const name of targets) {
-    const found = yield* attemptOrDie("doctorWorkspace", () =>
-      doctorWorkspace(hub, name, git.backend, files.backend, jadeConfig, opts)
-    ).pipe(Effect.withSpan("jade.doctor.workspace", { attributes: { "jade.workspace": name } }));
+    const found = yield* core("doctorWorkspace", (b) => doctorWorkspace(hub, name, b.git, b.fs, jadeConfig, opts)).pipe(
+      withWork({ workspace: name }),
+      Effect.withSpan("jade.doctor.workspace", { attributes: spanNames({ workspace: name }) })
+    );
     entries.push(...found);
   }
   return { hub, root: hub, workspaces: targets, groups: targets, dryRun: opts.dryRun, entries } satisfies DoctorReport;

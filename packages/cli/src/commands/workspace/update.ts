@@ -2,9 +2,9 @@ import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { requireHub, requireWorkspace } from "../../core/require-hub.ts";
-import { attemptOrDie, orDieWithCause } from "../../runtime/instrument.ts";
+import { callResult } from "../../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
-import { Config, Files, Git } from "../../runtime/services.ts";
+import { Config, Files, Git, core } from "../../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, log, spinner } from "../../adapters/ui.ts";
 import { getBarePath, getWorkspacePath, listBareRepos } from "../../core/layout.ts";
@@ -13,6 +13,7 @@ import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
 import { getAppDefaultBranch } from "../../core/config.ts";
 import type { ConfigBackend } from "../../core/config-backend.ts";
 import { hubArgs } from "../../core/hub.ts";
+import { withWork } from "../../runtime/run-context.ts";
 
 const workspaceUpdateEffect = Effect.fn("jade.workspace.update")(function* (args: {
   group?: string;
@@ -27,8 +28,8 @@ const workspaceUpdateEffect = Effect.fn("jade.workspace.update")(function* (args
   const workspace = yield* requireWorkspace(hub, args.group, "Name one: jade workspace update <workspace>.");
   const workspacePath = getWorkspacePath(hub, workspace);
   const barePath = getBarePath(hub);
-  const bareRepos = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, files.backend));
-  const jadeConfig = yield* orDieWithCause(config.readConfig(hub));
+  const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
+  const jadeConfig = yield* config.readConfig(hub);
 
   intro(`Updating workspace '${workspace}'`);
 
@@ -40,10 +41,10 @@ const workspaceUpdateEffect = Effect.fn("jade.workspace.update")(function* (args
 
   for (const appName of bareRepos) {
     const appWorktreePath = resolve(workspacePath, appName);
-    if (!(yield* orDieWithCause(files.pathExists(appWorktreePath)))) continue;
+    if (!(yield* files.pathExists(appWorktreePath))) continue;
 
     s.start(`Updating ${appName}`);
-    const outcome = yield* Effect.result(
+    const outcome = yield* callResult(
       Effect.gen(function* () {
         const bareRepoPath = resolve(barePath, appName);
         if (!(yield* git.hasOrigin(bareRepoPath))) {
@@ -65,10 +66,10 @@ const workspaceUpdateEffect = Effect.fn("jade.workspace.update")(function* (args
           merged.push(appName);
           s.stop(`${appName}: merged latest ${defaultBranch}`);
         }
-      })
+      }).pipe(withWork({ workspace, app: appName }))
     );
     if (Result.isFailure(outcome)) {
-      const error = outcome.failure.cause;
+      const error = outcome.failure;
       s.stop(`${appName}: failed`);
       log.warn(`${appName}: merge failed — resolve manually in ${appWorktreePath}\n  ${error}`);
       failed.push({ name: appName, error });

@@ -3,15 +3,16 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { requireHub } from "../../core/require-hub.ts";
 import { CommandFailed } from "../../runtime/errors.ts";
-import { attempt } from "../../runtime/instrument.ts";
+import { callResult, mapCallError } from "../../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
-import { Files, Git } from "../../runtime/services.ts";
+import { Files, Git, core } from "../../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, log, setJsonMode } from "../../adapters/ui.ts";
 import { getWorkspacePath, listBareRepos, listWorktreeDirs } from "../../core/layout.ts";
 import type { GitBackend } from "../../adapters/git-backend.ts";
 import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
 import { hubArgs } from "../../core/hub.ts";
+import { withWork } from "../../runtime/run-context.ts";
 
 const workspaceListEffect = Effect.fn("jade.workspace.list")(function* (args: {
   json?: boolean;
@@ -24,8 +25,8 @@ const workspaceListEffect = Effect.fn("jade.workspace.list")(function* (args: {
   const files = yield* Files;
 
   yield* Effect.gen(function* () {
-    const worktreeDirs = yield* attempt("listWorktreeDirs", () => listWorktreeDirs(hub, files.backend));
-    const bareRepos = yield* attempt("listBareRepos", () => listBareRepos(hub, files.backend));
+    const worktreeDirs = yield* core("listWorktreeDirs", (b) => listWorktreeDirs(hub, b.fs));
+    const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
 
     if (worktreeDirs.length === 0) {
       if (asJson) {
@@ -44,7 +45,9 @@ const workspaceListEffect = Effect.fn("jade.workspace.list")(function* (args: {
       for (const appName of bareRepos) {
         const appPath = resolve(getWorkspacePath(hub, dirName), appName);
         if (yield* files.pathExists(appPath)) {
-          const current = yield* Effect.result(git.currentBranch(appPath));
+          const current = yield* callResult(
+            git.currentBranch(appPath).pipe(withWork({ workspace: dirName, app: appName }))
+          );
           const branch = Result.isSuccess(current) ? current.success : "";
           lines.push(`${appName.padEnd(30)} (${Result.isSuccess(current) ? branch : "error reading branch"})`);
           apps.push({ name: appName, branch });
@@ -68,9 +71,7 @@ const workspaceListEffect = Effect.fn("jade.workspace.list")(function* (args: {
       outro(`Done`);
     }
   }).pipe(
-    Effect.catchTag("BackendError", (e) =>
-      Effect.fail(new CommandFailed({ message: `Failed to list workspaces: ${e.cause}` }))
-    )
+    mapCallError((error) => new CommandFailed({ message: `Failed to list workspaces: ${error}` }))
   );
 });
 

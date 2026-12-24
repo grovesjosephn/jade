@@ -1,5 +1,4 @@
 import * as Cause from "effect/Cause";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -8,10 +7,10 @@ import * as Option from "effect/Option";
 import { endBySignal, type ForegroundSignal } from "../adapters/foreground.ts";
 import { cancel, fail } from "../adapters/ui.ts";
 import type { JadeDiagnostic } from "../core/diagnostics.ts";
-import { withAmbient } from "./ambient.ts";
-import { isCleanStop, type JadeError } from "./errors.ts";
+import { type CommandFailed, type HubNotFound, isCallError, isCleanStop, type JadeError } from "./errors.ts";
 import { Instrumented } from "./instrument.ts";
 import { metrics, observabilityLayer, telemetryEnabled } from "./observability.ts";
+import { CurrentRun, type RunTally } from "./run-context.ts";
 import { servicesLayer, type JadeBackends, type JadeServices } from "./services.ts";
 
 /**
@@ -63,9 +62,10 @@ export function runJadeExit<A, E>(
 }
 
 /**
- * Run a jade program; resolves with its value, rejects with its typed error
- * (a `JadeError`, matchable on `_tag`), or with the defect or an AbortError
- * when it was cancelled.
+ * Run a jade program; resolves with its value, rejects with `CommandFailed` or
+ * `HubNotFound` when jade refused, with the original error when a call or the
+ * program threw (a `GitError`, say), or with an AbortError when it was
+ * cancelled. `runJadeExit` keeps the typed failure.
  */
 export async function runJade<A, E>(program: Effect.Effect<A, E, JadeServices>, options: RunOptions = {}): Promise<A> {
   const exit = await runJadeExit(program, options);
@@ -74,28 +74,64 @@ export async function runJade<A, E>(program: Effect.Effect<A, E, JadeServices>, 
 }
 
 function causeToThrowable(cause: Cause.Cause<unknown>): unknown {
-  const failure = Cause.findErrorOption(cause);
-  if (Option.isSome(failure)) return failure.value;
   if (Cause.hasInterruptsOnly(cause)) {
     const e = new Error("jade: cancelled");
     e.name = "AbortError";
     return e;
   }
-  return Cause.squash(cause);
+  return original(Cause.squash(cause));
 }
 
+/** The error as it was thrown, for whoever isn't an Effect program */
+const original = (error: unknown): unknown => (isCallError(error) ? error.cause : error);
+
 /**
- * Run a Promise-based body (a command not yet written as an Effect) inside
- * the runtime: its git and other child processes are traced under the
- * current span and killed on interruption. A rejection becomes a defect
- * carrying the original error.
+ * Measure a program as one run of `name` (a command, or "mcp <tool>"): its
+ * duration, how it ended, and the programs it started, as metrics and one
+ * "command finished" log line. The exit is passed through untouched.
  */
-export function fromPromise<A>(body: () => Promise<A>): Effect.Effect<A> {
-  return Effect.gen(function* () {
-    const context = yield* Effect.context<never>();
-    const span = Option.getOrUndefined(yield* Effect.option(Effect.currentSpan));
-    const instrument = Context.get(context, Instrumented);
-    return yield* Effect.promise((signal) => withAmbient({ context, span, signal, instrument }, body));
+export function observeRun<A, E, R>(name: string, program: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> {
+  return Effect.suspend(() => {
+    const started = Date.now();
+    const run: RunTally = { command: name, processes: 0, unexpected: 0, processMs: 0 };
+    // A clean stop is classified in place rather than caught: catching would
+    // run a handler in a fiber a signal has already interrupted, turning "git
+    // failed because of the Ctrl-C" into a bare interruption.
+    return program.pipe(
+      Effect.onExit((exit) => {
+        const failure = Exit.isFailure(exit) ? Cause.findErrorOption(exit.cause) : Option.none();
+        const cleanStop = Option.isSome(failure) && isCleanStop(failure.value);
+        const outcome =
+          Exit.isSuccess(exit) || cleanStop
+            ? "ok"
+            : Cause.hasInterruptsOnly(exit.cause)
+              ? "interrupted"
+              : Option.isSome(failure)
+                ? "failed"
+                : "error";
+        const elapsed = Date.now() - started;
+        // Only the tag: a failure's message can hold git's stderr and argv.
+        const tag =
+          Option.isSome(failure) && !cleanStop ? ((failure.value as { _tag?: string })._tag ?? "unknown") : undefined;
+        const counted = tag ?? (outcome === "error" ? "Defect" : undefined);
+        return Effect.all([
+          Metric.update(Metric.withAttributes(metrics.commandDuration, { command: name, outcome }), elapsed),
+          counted ? Metric.update(Metric.withAttributes(metrics.errors, { command: name, tag: counted }), 1) : Effect.void,
+          Effect.logInfo("command finished").pipe(
+            Effect.annotateLogs({
+              outcome,
+              duration_ms: elapsed,
+              processes: run.processes,
+              unexpected_failures: run.unexpected,
+              process_ms: run.processMs,
+              ...(tag ? { error_tag: tag } : {}),
+            })
+          ),
+        ]);
+      }),
+      Effect.annotateLogs({ command: name }),
+      Effect.provideService(CurrentRun, run)
+    );
   });
 }
 
@@ -132,8 +168,8 @@ export const signalEnding: { end: (signal: ForegroundSignal) => unknown } = { en
  * mode) and `process.exit(code)` on failure. The exit comes last, after the
  * program's finalizers, spans, metrics and OTLP flush.
  *
- * A defect (an unexpected throw) is rethrown unchanged, as citty's own runner
- * expects and tests that stub `process.exit` rely on.
+ * A failed call that no one handled, and a defect, are rethrown as they were
+ * first thrown: citty prints the error and exits 1.
  */
 export async function runCommand<E extends JadeError>(
   program: Effect.Effect<void, E, JadeServices>,
@@ -159,41 +195,8 @@ export async function runCommand<E extends JadeError>(
     }
   }
 
-  const started = Date.now();
-  // A clean stop is classified in place rather than caught: catching would
-  // run a handler in a fiber a signal has already interrupted, turning "git
-  // failed because of the Ctrl-C" into a bare interruption.
-  const traced = program.pipe(
-    Effect.onExit((exit) => {
-      const failure = Exit.isFailure(exit) ? Cause.findErrorOption(exit.cause) : Option.none();
-      const cleanStop = Option.isSome(failure) && isCleanStop(failure.value);
-      const outcome =
-        Exit.isSuccess(exit) || cleanStop
-          ? "ok"
-          : Cause.hasInterruptsOnly(exit.cause)
-            ? "interrupted"
-            : Option.isSome(failure)
-              ? "failed"
-              : "error";
-      return Effect.all([
-        Metric.update(Metric.withAttributes(metrics.commands, { command: options.name, outcome }), 1),
-        Metric.update(
-          Metric.withAttributes(metrics.commandDuration, { command: options.name }),
-          Date.now() - started
-        ),
-        Effect.logInfo("command finished").pipe(
-          Effect.annotateLogs({
-            command: options.name,
-            outcome,
-            duration_ms: Date.now() - started,
-            // Only the tag: a failure's message can hold git's stderr and argv.
-            ...(Option.isSome(failure) && !cleanStop ? { error_tag: (failure.value as { _tag?: string })._tag ?? "unknown" } : {}),
-          })
-        ),
-      ]);
-    }),
+  const traced = observeRun(options.name, program).pipe(
     Effect.withSpan(`jade ${options.name}`, { kind: "server", attributes: { "jade.command": options.name } }),
-    Effect.annotateLogs({ command: options.name }),
     // With logging and OTLP off nothing can see a span or metric once the
     // process exits, so only the root span and command metrics above are
     // kept: each git call is then a plain spawn (still killed on Ctrl-C),
@@ -209,11 +212,10 @@ export async function runCommand<E extends JadeError>(
   }
   if (Exit.isSuccess(exit)) return;
 
-  const failure = Cause.findErrorOption(exit.cause);
-  if (Option.isSome(failure)) {
-    const error = failure.value as JadeError;
-    report(error);
-    process.exit(error._tag === "CommandFailed" ? (error.exitCode ?? 1) : 1);
+  const failure = Cause.findErrorOption<JadeError>(exit.cause);
+  if (Option.isSome(failure) && !isCallError(failure.value)) {
+    report(failure.value);
+    process.exit(failure.value._tag === "CommandFailed" ? (failure.value.exitCode ?? 1) : 1);
   }
   if (Cause.hasInterruptsOnly(exit.cause)) {
     cancel("Cancelled");
@@ -225,16 +227,17 @@ export async function runCommand<E extends JadeError>(
     }
     process.exit(130);
   }
-  throw Cause.squash(exit.cause);
+  throw original(Cause.squash(exit.cause));
 }
 
 /** Print a refusal the way jade always has */
-function report(error: JadeError): void {
+function report(error: CommandFailed | HubNotFound): void {
   if (error._tag === "CommandFailed" && error.silent) return; // already reported by the command
-  if (error._tag === "CommandFailed" && error.raw) console.error(error.message);
+  if (error.raw) console.error(error.message);
   else if (error._tag === "CommandFailed" && error.diagnostics && error.diagnostics.length > 0) {
     fail(error.diagnostics as JadeDiagnostic[], error.footer);
   } else cancel(error.message);
 }
 
 export { effectCommand } from "./command-tree.ts";
+export { fromPromise } from "./instrument.ts";

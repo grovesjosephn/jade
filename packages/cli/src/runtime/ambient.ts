@@ -16,7 +16,8 @@ import type * as Tracer from "effect/Tracer";
  * - `span`: the span the call belongs to, so an instrumented backend method
  *   called from deep inside Promise code still opens its span under the
  *   command's (`jade list` → `git.worktreeList` → `process git`).
- * - `context`: the services (tracer, logger, metrics) to run that span with.
+ * - `context`: the services (tracer, logger, metrics) to run that span with,
+ *   and the app and workspace being worked on (run-context.ts).
  * - `instrument`: false when nothing can observe spans or metrics (a CLI run
  *   with logging and OTLP off): backends and `runProcess` then skip their
  *   per-call span and count and only pass `signal` down.

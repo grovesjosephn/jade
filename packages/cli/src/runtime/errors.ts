@@ -1,58 +1,119 @@
 import * as Data from "effect/Data";
+import { GitError } from "../adapters/git-process.ts";
 import { redactUrls } from "../core/redact.ts";
 
 /**
  * jade's typed failures. Each is a `Data.TaggedError`: an Effect program names
- * what it can fail with in its type, and callers branch on `_tag`
- * (`Effect.catchTag("BackendError", ...)`) instead of `instanceof` or message
- * matching. (Data, not Schema: these never cross a serialization boundary, and
- * loading Schema would cost every jade invocation ~20ms of startup.)
+ * what it can fail with in its type, and telemetry counts the `_tag`. (Data,
+ * not Schema: these never cross a serialization boundary, and loading Schema
+ * would cost every jade invocation ~20ms of startup.)
  *
- * Messages go through `redactUrls`: a git remote can carry a token, and these
- * messages reach the terminal and `--json` stderr. They are never put in logs
- * or exported spans (see observability.ts): only `_tag` is.
+ * Two kinds:
+ * - A `CallError` is a call into Promise code (core/, adapters/) that threw.
+ *   `callError` picks its tag, once, where the call becomes an Effect. `cause`
+ *   is the error as thrown, which is what the user or a Promise caller sees in
+ *   the end (runtime.ts), so a `GitError` stays a `GitError`.
+ * - `HubNotFound` and `CommandFailed` are jade stopping on purpose, with a
+ *   message for the user.
+ *
+ * Messages go through `redactUrls`: a git remote can carry a token. They are
+ * never put in logs or exported spans (see observability.ts): only `_tag` is.
  */
 
-/** A program jade ran exited non-zero (git, gh, herdr-tui, hc, tmux, Rex) */
-export class ProcessFailed extends Data.TaggedError("ProcessFailed")<{
-  /** The program, e.g. "git" */
-  readonly program: string;
-  readonly args: ReadonlyArray<string>;
-  readonly cwd?: string;
-  readonly exitCode: number;
-  readonly stderr: string;
-}> {
+interface Call {
+  /** The service called (`git`, `fs`, ...), or `core` for a core function */
+  readonly service: string;
+  /** Its method or function; `<service>.<method>` is also the span's name */
+  readonly method: string;
+  /** What was thrown */
+  readonly cause: unknown;
+}
+
+/** git exited non-zero, or couldn't be started (127) */
+export class ProcessFailed extends Data.TaggedError("ProcessFailed")<
+  Call & { readonly program: string; readonly exitCode: number }
+> {
   override get message(): string {
-    return redactUrls(`${this.program} ${this.args.join(" ")} failed (${this.exitCode}): ${this.stderr.trim()}`);
+    return errorMessage(this.cause);
   }
 }
 
 /**
- * A call into one of jade's backends (git, filesystem, config, herdr) threw.
- * `service` and `method` say which (`git.worktreeRemove`); `cause` is what was
- * thrown, kept so the boundary can hand the original error back to Promise
- * callers unchanged (a `GitError` stays a `GitError`).
+ * The operating system refused a file operation (`EACCES`, `ENOENT`, `ENOSPC`...)
+ * @public
  */
-export class BackendError extends Data.TaggedError("BackendError")<{
-  readonly service: string;
-  readonly method: string;
-  readonly cause: unknown;
-}> {
+export class FileError extends Data.TaggedError("FileError")<Call & { readonly code: string }> {
   override get message(): string {
-    const c = this.cause;
-    return redactUrls(c instanceof Error ? c.message : String(c));
+    return errorMessage(this.cause);
   }
+}
+
+/**
+ * jade.json isn't valid JSON
+ * @public
+ */
+export class ConfigError extends Data.TaggedError("ConfigError")<Call> {
+  override get message(): string {
+    return errorMessage(this.cause);
+  }
+}
+
+/**
+ * Any other failure of a call: core or an adapter gave up with a plain `Error`
+ * @public
+ */
+export class BackendError extends Data.TaggedError("BackendError")<Call> {
+  override get message(): string {
+    return errorMessage(this.cause);
+  }
+}
+
+/** A call into Promise code that failed, whichever way */
+export type CallError = ProcessFailed | FileError | ConfigError | BackendError;
+
+export function isCallError(error: unknown): error is CallError {
+  return (
+    error instanceof ProcessFailed ||
+    error instanceof FileError ||
+    error instanceof ConfigError ||
+    error instanceof BackendError
+  );
+}
+
+/** Errors only a mistake in the code throws */
+const isBug = (error: unknown): error is Error =>
+  error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError;
+
+const callBugs = new WeakSet<object>();
+
+/** Whether a defect is a bug that `callError` found in a call, as opposed to one in the program around it */
+export const isCallBug = (defect: unknown): boolean =>
+  typeof defect === "object" && defect !== null && callBugs.has(defect);
+
+/**
+ * The typed failure for what a call threw. A bug is thrown on unchanged, which
+ * makes it a defect (`Effect.tryPromise` dies when its `catch` throws).
+ */
+export function callError(service: string, method: string, cause: unknown): CallError {
+  if (isBug(cause)) {
+    callBugs.add(cause);
+    throw cause;
+  }
+  const call = { service, method, cause };
+  if (cause instanceof GitError) return new ProcessFailed({ ...call, program: "git", exitCode: cause.exitCode });
+  // jade.json is the only JSON that config and core code read without handling a parse error themselves.
+  if (cause instanceof SyntaxError && (service === "config" || service === "core")) return new ConfigError(call);
+  const code = cause instanceof Error ? (cause as NodeJS.ErrnoException).code : undefined;
+  if (typeof code === "string" && /^E[A-Z0-9]+$/.test(code)) return new FileError({ ...call, code });
+  return new BackendError(call);
 }
 
 /** Not in a hub, a clone, or a folder of clones (or no hub where one is needed) */
-export class HubNotFound extends Data.TaggedError("HubNotFound")<{ readonly message: string }> {}
-
-/**
- * jade.json is missing or unreadable
- *
- * @public
- */
-export class ConfigError extends Data.TaggedError("ConfigError")<{ readonly hub: string; readonly message: string }> {}
+export class HubNotFound extends Data.TaggedError("HubNotFound")<{
+  readonly message: string;
+  /** As on `CommandFailed` */
+  readonly raw?: boolean;
+}> {}
 
 /**
  * A refusal: the command stops, prints `message` (or `diagnostics`, rendered
@@ -78,7 +139,7 @@ export class CommandFailed extends Data.TaggedError("CommandFailed")<{
 }> {}
 
 /** Every failure jade's Effect programs declare */
-export type JadeError = ProcessFailed | BackendError | HubNotFound | ConfigError | CommandFailed;
+export type JadeError = CallError | HubNotFound | CommandFailed;
 
 /** The text of anything thrown or failed, URLs redacted */
 export function errorMessage(error: unknown): string {

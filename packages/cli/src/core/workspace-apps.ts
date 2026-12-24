@@ -5,6 +5,7 @@ import { copyEnvToWorktree } from "./env.ts";
 import { hubArgs } from "./hub.ts";
 import { getBarePath, getWorkspacePath } from "./layout.ts";
 import { expectedBranch, readWorkspaceMeta, recordAppBranch, writeWorkspaceMeta } from "./workspace-meta.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * The flags of `jade workspace new` (and so of `jade new`). Defined here, beside
@@ -109,11 +110,13 @@ export async function addAppToWorkspace(
 ): Promise<AddedToWorkspace> {
   const workspacePath = getWorkspacePath(hub, workspace);
   const appPath = resolve(workspacePath, app);
-  if (await fs.pathExists(appPath)) return { status: "present" };
+  return inWork({ workspace, app }, async () => {
+    if (await fs.pathExists(appPath)) return { status: "present" };
 
-  const wanted = expectedBranch(workspace, app, await readWorkspaceMeta(workspacePath, fs)) ?? workspace;
-  const branch = (await git.worktreeAdd(resolve(getBarePath(hub), app), appPath, wanted)) ?? wanted;
-  await recordAppBranch(workspacePath, workspace, app, branch, fs);
-  const envCopied = await copyEnvToWorktree(hub, app, appPath, fs);
-  return { status: "added", branch, envCopied };
+    const wanted = expectedBranch(workspace, app, await readWorkspaceMeta(workspacePath, fs)) ?? workspace;
+    const branch = (await git.worktreeAdd(resolve(getBarePath(hub), app), appPath, wanted)) ?? wanted;
+    await recordAppBranch(workspacePath, workspace, app, branch, fs);
+    const envCopied = await copyEnvToWorktree(hub, app, appPath, fs);
+    return { status: "added", branch, envCopied };
+  });
 }

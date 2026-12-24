@@ -2,12 +2,14 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import type * as Tracer from "effect/Tracer";
 import { GitError } from "../cli/src/adapters/git-process.ts";
 import { runProcess } from "../cli/src/adapters/process.ts";
-import { BackendError, HubNotFound, ProcessFailed } from "../cli/src/runtime/index.ts";
-import { toToolError } from "./errors.ts";
+import { requestError } from "./errors.ts";
 import { makeRuntime, runTool } from "./runtime.ts";
 import { Jade, jadeOperations, type JadeOperations } from "./service.ts";
 
@@ -98,27 +100,28 @@ test("a request cancelled before it runs never starts", async () => {
   await runtime.dispose();
 });
 
-test("failures are typed and redacted, and defects stay tool errors", async () => {
+test("failures are typed and redacted, bugs stay defects, and all are tool errors", async () => {
   const secret = "failed for https://me:token@example.org/repo";
-  const git = toToolError(new GitError(["fetch"], undefined, 128, secret));
-  expect(git).toMatchObject({ _tag: "GitFailure", exitCode: 128 });
-  expect(git.message).not.toContain("token");
-  expect(toToolError(new Error(secret))).toMatchObject({ _tag: "OperationFailed" });
-  const exited = new ProcessFailed({ program: "git", args: ["fetch"], exitCode: 1, stderr: secret });
-  const wrapped = toToolError(new BackendError({ service: "git", method: "fetch", cause: exited }));
-  expect(wrapped).toMatchObject({ _tag: "GitFailure", exitCode: 1 });
-  expect(wrapped.message).not.toContain("token");
-  expect(toToolError(new HubNotFound({ message: "no hub" }))).toMatchObject({ _tag: "RequestError" });
-
-  const runtime = fake({ async list() { throw new Error(secret); } });
-  for (const operation of [Jade.use((jade) => jade.list()), Effect.die(new Error(secret))]) {
-    const result = await runTool(runtime, "jade_list", operation, request());
-    expect(result).toEqual({
-      isError: true,
-      content: [{ type: "text", text: "failed for https://***@example.org/repo" }],
-    });
+  const list = Jade.use((jade) => jade.list());
+  for (const [thrown, tag, shown = secret] of [
+    [new GitError(["fetch"], undefined, 128, secret), "ProcessFailed", `git fetch failed (128): ${secret}`],
+    [new Error(secret), "BackendError"],
+    [requestError(secret), "RequestError"],
+    [new TypeError(secret), undefined],
+  ] as const) {
+    const runtime = fake({ async list() { throw thrown; } });
+    const exit = await runtime.runPromiseExit(list);
+    if (Exit.isSuccess(exit)) throw new Error("expected a failure");
+    expect(Option.getOrUndefined(Cause.findErrorOption(exit.cause))?._tag).toBe(tag);
+    if (!tag) expect(Cause.squash(exit.cause)).toBe(thrown);
+    for (const operation of [list, Effect.die(thrown)]) {
+      expect(await runTool(runtime, "jade_list", operation, request())).toEqual({
+        isError: true,
+        content: [{ type: "text", text: shown.replace("me:token", "***") }],
+      });
+    }
+    await runtime.dispose();
   }
-  await runtime.dispose();
 });
 
 test("cancelling a read kills the program it started", async () => {

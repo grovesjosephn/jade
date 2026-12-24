@@ -3,9 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { requireHub } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { callResult, mapCallError } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, CurrentDirectory, Files, Git, Worktrees } from "../runtime/services.ts";
+import { CurrentDirectory, Git, Worktrees, core } from "../runtime/services.ts";
 import { realpath } from "fs/promises";
 import { resolve } from "path";
 import { intro, outro, log, spinner } from "../adapters/ui.ts";
@@ -17,6 +17,7 @@ import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { WorktreeLister } from "../adapters/git-worktrees.ts";
 import type { ConfigBackend } from "../core/config-backend.ts";
 import { hubArgs } from "../core/hub.ts";
+import { withWork } from "../runtime/run-context.ts";
 
 export const REMOVE_APP_CHANGING =
   "warn jade remove <app> removes the app from the whole hub today. At 1.0, run inside a workspace, " +
@@ -25,9 +26,9 @@ export const REMOVE_APP_CHANGING =
 /** Every worktree of an app, detached ones included (GitBackend.worktreeList leaves those out) */
 const listAppWorktrees = Effect.fn("jade.remove.worktrees")(function* (bareRepoPath: string) {
   const git = yield* Git;
-  const { lister } = yield* Worktrees;
+  const worktrees = yield* Worktrees;
   const paths = new Set((yield* git.worktreeList(bareRepoPath)).map((wt) => wt.path));
-  for (const wt of yield* attempt("listWorktrees", () => lister(bareRepoPath))) {
+  for (const wt of yield* worktrees.run(bareRepoPath)) {
     if (!wt.bare && !wt.prunable) paths.add(wt.path);
   }
   return [...paths];
@@ -42,20 +43,19 @@ const listAppWorktrees = Effect.fn("jade.remove.worktrees")(function* (bareRepoP
 const findUnsavedWork = Effect.fn("jade.remove.check")(function* (hub: string, appName: string, bareRepoPath: string) {
   const git = yield* Git;
   const risks: string[] = [];
-  if (!(yield* orDieWithCause(git.hasOrigin(bareRepoPath)))) {
+  if (!(yield* git.hasOrigin(bareRepoPath))) {
     risks.push(`never published: .bare/ is the only copy (see 'jade publish')`);
   } else {
-    const unpushed = yield* orDieWithCause(git.unpushedBranches(bareRepoPath));
+    const unpushed = yield* git.unpushedBranches(bareRepoPath);
     if (unpushed.length > 0) risks.push(`unpushed commits on: ${unpushed.join(", ")}`);
   }
-  const { backend: fs } = yield* Files;
-  const workspaces = yield* attemptOrDie("listWorktreeDirs", () => listWorktreeDirs(hub, fs));
+  const workspaces = yield* core("listWorktreeDirs", (b) => listWorktreeDirs(hub, b.fs));
   const hubSpellings = [hub, yield* Effect.promise(() => realpath(hub).catch(() => hub))];
-  for (const path of yield* orDieWithCause(listAppWorktrees(bareRepoPath))) {
+  for (const path of yield* listAppWorktrees(bareRepoPath)) {
     if (!isManagedWorktreePath(hubSpellings, appName, path, workspaces)) {
       risks.push(`a worktree made outside jade's layout: ${path}`);
     }
-    const st = yield* Effect.result(git.status(path));
+    const st = yield* callResult(git.status(path));
     // A worktree git can't read is reported by `jade status`; don't block on it.
     if (Result.isFailure(st)) continue;
     if (st.success.staged + st.success.unstaged + st.success.untracked > 0) {
@@ -75,20 +75,18 @@ export interface RemoveArgs {
 const removeEffect = Effect.fn("jade.remove")(function* (args: RemoveArgs) {
   const hub = yield* requireHub(args);
   const git = yield* Git;
-  const files = yield* Files;
-  const config = yield* Config;
 
   // Phase 1 of the verb rename: behaviour is unchanged, but say what changes. Stderr, so stdout stays clean.
   // Naming the hub explicitly already means what it will mean at 1.0.
   const cwd = yield* CurrentDirectory;
-  const current = yield* attemptOrDie("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, files.backend));
+  const current = yield* core("currentHubWorkspace", (b) => currentHubWorkspace(hub, cwd, b.fs));
   if (current && current !== "main" && !args.hub && !args.workspace) process.stderr.write(REMOVE_APP_CHANGING);
 
   const appName = args.name;
   const barePath = getBarePath(hub);
   const bareRepoPath = resolve(barePath, appName);
 
-  const bareRepos = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, files.backend));
+  const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
   if (!bareRepos.includes(appName)) {
     const hint = bareRepos.length > 0 ? `\nAvailable apps: ${bareRepos.join(", ")}` : "";
     return yield* new CommandFailed({ message: `App '${appName}' not found in .bare/${hint}` });
@@ -97,7 +95,7 @@ const removeEffect = Effect.fn("jade.remove")(function* (args: RemoveArgs) {
   // Removing deletes the bare repo and force-removes every worktree, so
   // anything not on a remote is gone for good. Check before touching it.
   if (!args.force) {
-    const risks = yield* findUnsavedWork(hub, appName, bareRepoPath);
+    const risks = yield* findUnsavedWork(hub, appName, bareRepoPath).pipe(withWork({ app: appName }));
     if (risks.length > 0) {
       return yield* new CommandFailed({
         message:
@@ -114,9 +112,9 @@ const removeEffect = Effect.fn("jade.remove")(function* (args: RemoveArgs) {
 
     for (const path of yield* listAppWorktrees(bareRepoPath)) {
       // Already checked above (or overridden with --force): remove it whatever its state.
-      const removed = yield* Effect.result(git.worktreeRemove(bareRepoPath, path, { force: true }));
+      const removed = yield* callResult(git.worktreeRemove(bareRepoPath, path, { force: true }));
       if (Result.isSuccess(removed)) s.message(`Cleaned up ${path}`);
-      else log.warn(`Could not clean up ${path}: ${removed.failure.cause}`);
+      else log.warn(`Could not clean up ${path}: ${removed.failure}`);
     }
 
     // The repo and its jade.json entry go together, or not at all on Ctrl-C.
@@ -125,16 +123,15 @@ const removeEffect = Effect.fn("jade.remove")(function* (args: RemoveArgs) {
         yield* git.removeBareRepo(bareRepoPath);
         s.stop(`Removed bare repository from .bare/${appName}`);
 
-        yield* attempt("removeAppFromConfig", () => removeAppFromConfig(config.backend, hub, appName));
+        yield* core("removeAppFromConfig", (b) => removeAppFromConfig(b.config, hub, appName));
         log.success(`Updated jade.json config`);
       })
     );
 
     outro(`Successfully removed ${appName}!`);
   }).pipe(
-    Effect.catchTag("BackendError", (e) =>
-      Effect.fail(new CommandFailed({ message: `Failed to remove repository: ${e.cause}` }))
-    ),
+    withWork({ app: appName }),
+    mapCallError((error) => new CommandFailed({ message: `Failed to remove repository: ${error}` })),
     Effect.onInterrupt(() => Effect.sync(() => s.stop(`Stopped removing ${appName}`)))
   );
 });

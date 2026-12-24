@@ -73,7 +73,8 @@ names, Git checkouts and symbolic links are errors.
 Each call runs in its own Effect scope with a `jade.mcp/<tool>` span. Logs and
 tracing are off unless `JADE_LOG_LEVEL`, `JADE_OTLP_ENDPOINT` or
 `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Logs go to stderr because stdout carries
-the protocol.
+the protocol. [What they contain](../../docs/observability.md); a tool call is
+measured as the command `mcp <tool>`.
 
 Cancelling a read kills the program it is running. `jade_new` and
 `jade_doctor_adopt` calls share one queue and run one at a time. A queued one can

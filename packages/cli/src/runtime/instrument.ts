@@ -4,18 +4,22 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Tracer from "effect/Tracer";
 import { currentAmbient, withAmbient } from "./ambient.ts";
-import { BackendError } from "./errors.ts";
+import { type CallError, callError, isCallBug, isCallError } from "./errors.ts";
 import { metrics } from "./observability.ts";
+import { workAttributes } from "./run-context.ts";
 
 /**
- * Bridges jade's Promise-based backends and the Effect runtime, both ways.
+ * Bridges jade's Promise code (core/, adapters/) and the Effect runtime, both
+ * ways. docs/decisions/0003-effect-boundaries.md says why it's built like this.
  *
- * - `callBackend` runs one backend call as an Effect: a span named
+ * - `callPromise` runs one call as an Effect: a span named
  *   `<service>.<method>`, a `jade_backend_call_total` count, interruption
  *   passed down as an AbortSignal, and a thrown error turned into a typed
- *   `BackendError` (with the original kept as `cause`).
+ *   `CallError` (with the original kept as `cause`). `liftBackend` (a service's
+ *   methods) and `core` (services.ts) are both made of it.
  * - `instrumentBackend` wraps a whole backend object so its methods do the same
  *   when Promise code calls them from inside an Effect run, and nothing at all
  *   outside one. Core functions keep taking a plain `GitBackend` and still
@@ -36,10 +40,10 @@ import { metrics } from "./observability.ts";
  */
 export const Instrumented = Context.Reference<boolean>("jade/Instrumented", { defaultValue: () => true });
 
-/** The async methods of a backend, as Effects that fail with `BackendError` */
+/** The async methods of a backend, as Effects that fail with a `CallError` */
 export type Lifted<T> = {
   readonly [K in keyof T]: T[K] extends (...args: infer A) => Promise<infer R>
-    ? (...args: A) => Effect.Effect<R, BackendError>
+    ? (...args: A) => Effect.Effect<R, CallError>
     : never;
 };
 
@@ -58,37 +62,79 @@ function backendCounter(service: string, method: string, outcome: string) {
   return counter;
 }
 
+/** Run `thunk` with this Effect's services, span and AbortSignal; no span or count of its own */
+const callAmbient = <T>(service: string, method: string, thunk: () => Promise<T>, instrument: boolean) =>
+  Effect.contextWith((context: Context.Context<never>) =>
+    Effect.tryPromise({
+      try: (signal) => withAmbient({ context, span: spanOf(context), signal, instrument }, thunk),
+      catch: (cause) => callError(service, method, cause),
+    })
+  );
+
 /**
- * Run `thunk` (a backend call) as an interruptible Effect whose throw is a
- * `BackendError`; traced and counted unless `Instrumented` is off.
+ * Run `thunk` (a call into Promise code) as an interruptible Effect whose
+ * throw is a `CallError`; traced and counted unless `Instrumented` is off.
  */
-function callBackend<T>(
-  service: string,
-  method: string,
-  thunk: () => Promise<T>,
-  attributes?: Record<string, unknown>
-): Effect.Effect<T, BackendError> {
-  // The context is read inside the span, so calls made from `thunk` nest under it.
-  const call = (instrument: boolean) =>
-    Effect.contextWith((context: Context.Context<never>) =>
-      Effect.tryPromise({
-        try: (signal) => withAmbient({ context, span: spanOf(context), signal, instrument }, thunk),
-        catch: (cause) => new BackendError({ service, method, cause }),
-      })
-    );
+export function callPromise<T>(service: string, method: string, thunk: () => Promise<T>): Effect.Effect<T, CallError> {
   return Effect.contextWith((context: Context.Context<never>) => {
-    if (!Context.get(context, Instrumented)) return call(false);
-    return call(true).pipe(
+    if (!Context.get(context, Instrumented)) return callAmbient(service, method, thunk, false);
+    // The context is read again inside the span, so calls made from `thunk` nest under it.
+    return callAmbient(service, method, thunk, true).pipe(
       Effect.onExit((exit) =>
         Metric.update(
           backendCounter(service, method, Exit.isSuccess(exit) ? "ok" : Exit.hasInterrupts(exit) ? "interrupted" : "error"),
           1
         )
       ),
-      Effect.withSpan(`${service}.${method}`, { attributes: { "jade.service": service, ...attributes } })
+      Effect.withSpan(`${service}.${method}`, { attributes: { "jade.service": service, ...workAttributes(context, "jade.") } })
     );
   });
 }
+
+/**
+ * Run a whole Promise-based body inside the runtime: its git and other child
+ * processes are traced under the current span and killed on interruption. It
+ * fails like `core` does, but has no span of its own.
+ */
+export function fromPromise<A>(body: () => Promise<A>): Effect.Effect<A, CallError> {
+  return Effect.contextWith((context: Context.Context<never>) =>
+    callAmbient("core", "fromPromise", body, Context.get(context, Instrumented))
+  );
+}
+
+/** What the call that ended with `cause` threw, if a call is what ended it */
+function thrownByCall(cause: Cause.Cause<unknown>): { readonly thrown: unknown } | undefined {
+  const failure = Cause.findErrorOption(cause);
+  if (Option.isSome(failure)) return isCallError(failure.value) ? { thrown: failure.value.cause } : undefined;
+  const defect = Cause.findDefect(cause);
+  return Result.isSuccess(defect) && isCallBug(defect.success) ? { thrown: defect.success } : undefined;
+}
+
+/**
+ * Handle a failed call, given what it threw. A bug inside the call counts: a
+ * handler that rolls back, carries on with the next app or says what failed
+ * has to do so whatever went wrong. A defect that isn't a call's isn't
+ * handled, nor are other typed failures.
+ */
+export const catchCall =
+  <B, E2, R2>(handle: (thrown: unknown) => Effect.Effect<B, E2, R2>) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | B, Exclude<E, CallError> | E2, R | R2> =>
+    Effect.catchCause(effect, (cause): Effect.Effect<B, Exclude<E, CallError> | E2, R2> => {
+      const failed = thrownByCall(cause);
+      return failed ? handle(failed.thrown) : Effect.failCause(cause as Cause.Cause<Exclude<E, CallError>>);
+    });
+
+/** A failed call as the refusal it means here: `git.checkout(...).pipe(mapCallError((thrown) => new CommandFailed(...)))` */
+export const mapCallError = <E2>(to: (thrown: unknown) => E2) => catchCall((thrown) => Effect.fail(to(thrown)));
+
+/** A call's outcome as a value: `Result.isFailure(r)` has what it threw as `r.failure` */
+export const callResult = <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.Effect<Result.Result<A, unknown>, Exclude<E, CallError>, R> =>
+  effect.pipe(
+    Effect.map((value): Result.Result<A, unknown> => Result.succeed(value)),
+    catchCall((thrown) => Effect.succeed(Result.fail(thrown)))
+  );
 
 /** Thrown to a Promise caller when its call was interrupted (the command was cancelled) */
 class CallInterrupted extends Error {
@@ -103,7 +149,7 @@ class CallInterrupted extends Error {
  * ambient services, parent span and AbortSignal, and hand back the original
  * error on failure (so `instanceof GitError` checks keep working).
  */
-export async function runAmbient<T>(effect: Effect.Effect<T, BackendError>, what: string): Promise<T> {
+export async function runAmbient<T>(effect: Effect.Effect<T, CallError>, what: string): Promise<T> {
   const ambient = currentAmbient()!;
   const withParent = ambient.span ? effect.pipe(Effect.withParentSpan(ambient.span)) : effect;
   const exit = await Effect.runPromiseExitWith(ambient.context!)(withParent, { signal: ambient.signal });
@@ -135,7 +181,7 @@ export function instrumentBackend<T extends object>(service: string, backend: T)
       // Outside a run, or in an uninstrumented one: the plain call. A process
       // it spawns still finds the ambient AbortSignal.
       if (!ambient?.context || ambient.instrument === false) return call();
-      return runAmbient(callBackend(service, key, call), `${service}.${key}`);
+      return runAmbient(callPromise(service, key, call), `${service}.${key}`);
     };
   }
   return wrapped as T;
@@ -148,7 +194,7 @@ export function liftBackend<T extends object>(service: string, backend: T): Lift
     const fn = (backend as Record<string, unknown>)[key];
     if (typeof fn !== "function") continue;
     lifted[key] = (...args: unknown[]) =>
-      callBackend(service, key, () => fn.apply(backend, args) as Promise<unknown>);
+      callPromise(service, key, () => fn.apply(backend, args) as Promise<unknown>);
   }
   return lifted as Lifted<T>;
 }
@@ -159,26 +205,4 @@ function methodNames(obj: object): string[] {
     for (const k of Object.getOwnPropertyNames(o)) if (k !== "constructor") names.add(k);
   }
   return [...names];
-}
-
-/**
- * A core (Promise) function as a traced Effect, `core.<name>`, whose throw is
- * a typed `BackendError`, for when the program handles the failure.
- */
-export function attempt<T>(name: string, thunk: () => Promise<T>): Effect.Effect<T, BackendError> {
-  return callBackend("core", name, thunk);
-}
-
-/**
- * A core (Promise) function as a traced Effect whose throw is a defect carrying
- * the original error: for calls whose failure the command never handled, so
- * it still surfaces exactly as before.
- */
-export function attemptOrDie<T>(name: string, thunk: () => Promise<T>): Effect.Effect<T> {
-  return orDieWithCause<T, never, never>(attempt(name, thunk));
-}
-
-/** A `BackendError` as a defect carrying the original error (as if the Promise call had thrown) */
-export function orDieWithCause<A, E, R>(effect: Effect.Effect<A, E | BackendError, R>): Effect.Effect<A, E, R> {
-  return effect.pipe(Effect.catchTag("BackendError", (e) => Effect.die((e as BackendError).cause))) as Effect.Effect<A, E, R>;
 }

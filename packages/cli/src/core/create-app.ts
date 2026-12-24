@@ -14,6 +14,7 @@ import {
 } from "./layout.ts";
 import { publishApp } from "./publish.ts";
 import { recordAppBranch } from "./workspace-meta.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * A new, local-only repository as an app: `jade create <name>`, also spelled
@@ -108,7 +109,9 @@ export async function createLocalApp(
   const mainWorkspacePath = getWorkspacePath(hub, "main");
   try {
     await fs.mkdirp(mainWorkspacePath);
-    await git.initRepo(bareRepoPath, resolve(mainWorkspacePath, appName), branch);
+    await inWork({ workspace: "main", app: appName }, () =>
+      git.initRepo(bareRepoPath, resolve(mainWorkspacePath, appName), branch)
+    );
   } catch (error) {
     progress.stop(`Could not create the repository`);
     return {
@@ -122,7 +125,9 @@ export async function createLocalApp(
   for (const workspace of workspaces) {
     const workspacePath = getWorkspacePath(hub, workspace);
     try {
-      const actual = await git.worktreeAdd(bareRepoPath, resolve(workspacePath, appName), workspace);
+      const actual = await inWork({ workspace, app: appName }, () =>
+        git.worktreeAdd(bareRepoPath, resolve(workspacePath, appName), workspace)
+      );
       // A review workspace lists the apps it expects; record the new one so
       // status and doctor don't treat it as stray.
       if (actual) await recordAppBranch(workspacePath, workspace, appName, actual, fs);

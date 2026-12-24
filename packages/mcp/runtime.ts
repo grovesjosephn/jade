@@ -11,8 +11,8 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import type * as Scope from "effect/Scope";
 import { redactUrls } from "../cli/src/core/redact.ts";
-import { observabilityLayer } from "../cli/src/runtime/index.ts";
-import { type ToolError, toToolError } from "./errors.ts";
+import { errorMessage, observabilityLayer, observeRun } from "../cli/src/runtime/index.ts";
+import type { ToolError } from "./errors.ts";
 
 export function makeRuntime<R>(layer: Layer.Layer<R>) {
   return ManagedRuntime.make(Layer.provideMerge(layer, observabilityLayer()));
@@ -43,10 +43,10 @@ export async function runTool<R>(
   // An effect starts before it observes the signal, so check first: a request
   // that was cancelled must not begin.
   if (request.signal.aborted) return failure("Request cancelled");
-  const program = operation.pipe(
+  const program = observeRun(`mcp ${tool}`, operation.pipe(
     Effect.map(success),
     Effect.scoped,
-    Effect.catchDefect((defect) => Effect.fail(toToolError(defect))),
+  )).pipe(
     Effect.withSpan(`jade.mcp/${tool}`, {
       // Not the request id: it's a client-chosen string, so it stays out of telemetry.
       attributes: { "mcp.tool": tool },
@@ -57,6 +57,5 @@ export async function runTool<R>(
   if (Cause.hasInterruptsOnly(exit.cause)) {
     return failure(request.signal.aborted ? "Request cancelled" : "Jade MCP server is shutting down");
   }
-  const error = Cause.squash(exit.cause);
-  return failure(error instanceof Error ? error.message : String(error));
+  return failure(errorMessage(Cause.squash(exit.cause)));
 }

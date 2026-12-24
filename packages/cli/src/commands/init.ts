@@ -1,7 +1,6 @@
 import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import { CommandFailed } from "../runtime/errors.ts";
-import { orDieWithCause } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
 import { Config, Files } from "../runtime/services.ts";
 import { resolve } from "path";
@@ -13,8 +12,8 @@ import type { ConfigBackend } from "../core/config-backend.ts";
 const initEffect = Effect.fn("jade.init")(function* (args: { path: string; orgUrl?: string }) {
   const files = yield* Files;
   const config = yield* Config;
-  const exists = (path: string) => orDieWithCause(files.pathExists(path));
-  const mkdirp = (path: string) => orDieWithCause(files.mkdirp(path));
+  const exists = files.pathExists;
+  const mkdirp = files.mkdirp;
 
   const hub = resolve(args.path);
   const barePath = getBarePath(hub);
@@ -46,7 +45,7 @@ const initEffect = Effect.fn("jade.init")(function* (args: { path: string; orgUr
       yield* mkdirp(worktreeContainerPath);
       log.success(`Created workspace/ directory`);
 
-      yield* orDieWithCause(config.writeConfig(hub, { version: "1.0", apps: [], orgUrl: args.orgUrl }));
+      yield* config.writeConfig(hub, { version: "1.0", apps: [], orgUrl: args.orgUrl });
       log.success(`Created jade.json config`);
     })
   );

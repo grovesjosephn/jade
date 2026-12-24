@@ -1,9 +1,9 @@
 import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import { CommandFailed } from "../../runtime/errors.ts";
-import { attempt } from "../../runtime/instrument.ts";
+import { mapCallError } from "../../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
-import { Files } from "../../runtime/services.ts";
+import { core } from "../../runtime/services.ts";
 import { resolve } from "path";
 import { homedir } from "os";
 import { bundledSkillPackages } from "../../bundled-skills/registry.ts";
@@ -39,15 +39,13 @@ const skillsInstallEffect = Effect.fn("jade.skills.install")(function* (args: {
   }
 
   const destRoot = scopeArg === "user" ? homedir() : resolve(projectArg ?? process.cwd());
-  const files = yield* Files;
 
-  yield* attempt("installSkills", async () => {
-    const fs = files.backend;
-    const targets = await resolveSkillsInstallTargets(targetArg as SkillsInstallTargetArg | undefined, destRoot, fs);
+  yield* core("installSkills", async (b) => {
+    const targets = await resolveSkillsInstallTargets(targetArg as SkillsInstallTargetArg | undefined, destRoot, b.fs);
 
     for (const target of targets) {
       const destSegments = SKILLS_INSTALL_DEST_SEGMENTS[target];
-      const names = await installBundledSkillPackages(bundledSkillPackages, destRoot, { destSegments }, fs);
+      const names = await installBundledSkillPackages(bundledSkillPackages, destRoot, { destSegments }, b.fs);
       const dest = resolve(destRoot, ...destSegments);
       if (names.length === 0) {
         console.log(`jade skills install: created ${dest} (no bundled skill packages)`);
@@ -57,7 +55,7 @@ const skillsInstallEffect = Effect.fn("jade.skills.install")(function* (args: {
         console.log(`installed: ${dest}/${name}`);
       }
     }
-  }).pipe(Effect.mapError((e) => refuse(`jade skills install: ${e.cause}`)));
+  }).pipe(mapCallError((error) => refuse(`jade skills install: ${error}`)));
 });
 
 export function makeSkillsInstallCommand(fs?: FileSystemBackend) {

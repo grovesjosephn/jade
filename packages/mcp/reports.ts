@@ -3,7 +3,7 @@ import { doctorWorkspace } from "../cli/src/commands/doctor.ts";
 import { resolveStatusTarget } from "../cli/src/commands/status.ts";
 import { homesScope, resolveContext } from "../cli/src/core/context.ts";
 import { buildAttention, collectApps } from "../cli/src/core/health.ts";
-import { listBareRepos, listWorktreeDirs } from "../cli/src/core/layout.ts";
+import { getWorkspacePath, listBareRepos, listWorktreeDirs } from "../cli/src/core/layout.ts";
 import { locateTarget } from "../cli/src/core/navigation.ts";
 import { resolveNavigation } from "../cli/src/core/navigation-hub.ts";
 import { resolveWorkspace } from "../cli/src/core/workspace.ts";
@@ -72,8 +72,10 @@ export async function status({ cwd, git, fs, config: configFile, discovery }: Pr
     const workspaces = await listWorktreeDirs(hub, fs);
     return { ...report, workspaces, groups: workspaces };
   }
-  const workspace = await resolveWorkspace(hub, target.name, fs);
-  if (!workspace.exists) throw requestError(`Workspace '${target.name}' not found`);
+  // Checked first because resolveWorkspace puts the name on its spans.
+  const found = await fs.pathExists(getWorkspacePath(hub, target.name));
+  const workspace = found ? await resolveWorkspace(hub, target.name, fs) : null;
+  if (!workspace?.exists) throw requestError(`Workspace '${target.name}' not found`);
   const meta = await readWorkspaceMeta(workspace.path, fs);
   const apps = await collectApps(hub, workspace, git, fs, config, meta, true);
   return {

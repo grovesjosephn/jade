@@ -7,6 +7,7 @@ import { getBarePath, getWorkspacePath, isDirectCheckout, listBareRepos } from "
 import { recordWorkspaceApps, resolveAppsList } from "../cli/src/core/workspace-apps.ts";
 import { getWorkspaceMetaPath } from "../cli/src/core/workspace-meta.ts";
 import { chooseHomes, createStandaloneWorkspace, planStandaloneWorkspace } from "../cli/src/core/workspace-standalone.ts";
+import { inWork } from "../cli/src/runtime/index.ts";
 import { requestError } from "./errors.ts";
 import type { Project } from "./service.ts";
 
@@ -86,7 +87,10 @@ export async function newWorkspace({ cwd, git, fs: disk, discovery }: Project, n
   const failed = [];
   for (const app of selected) {
     try {
-      branches[app] = (await git.worktreeAdd(resolve(bare, app), resolve(path, app), name)) ?? name;
+      branches[app] =
+        (await inWork({ workspace: name, app }, () =>
+          git.worktreeAdd(resolve(bare, app), resolve(path, app), name)
+        )) ?? name;
     } catch (error) {
       failed.push({ name: app, error: String(error) });
     }
@@ -97,6 +101,8 @@ export async function newWorkspace({ cwd, git, fs: disk, discovery }: Project, n
     throw requestError(failed.map((r) => r.error).join("\n"));
   }
   await recordWorkspaceApps(path, name, existing, selected, failed.map((r) => r.name), branches, repos, fs);
-  for (const app of added) await copyEnvToWorktree(hub, app, resolve(path, app), fs);
+  for (const app of added) {
+    await inWork({ workspace: name, app }, () => copyEnvToWorktree(hub, app, resolve(path, app), fs));
+  }
   return { name, path, apps: added, present: alreadyPresent, failed };
 }

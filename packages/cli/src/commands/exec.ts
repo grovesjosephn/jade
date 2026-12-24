@@ -13,9 +13,9 @@ import {
 import { hubArgs } from "../core/hub.ts";
 import { requireHub, requireWorkspace } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attemptOrDie } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Files } from "../runtime/services.ts";
+import { core } from "../runtime/services.ts";
+import { spanNames } from "../runtime/run-context.ts";
 
 interface ExecResult {
   exitCode: number;
@@ -113,11 +113,10 @@ export const execEffect = Effect.fn("jade.exec")(function* (
   }
 
   const hub = yield* requireHub(args);
-  const files = yield* Files;
 
   const workspaceName = yield* requireWorkspace(hub, args.group as string | undefined, "Name one with -g <workspace>.");
 
-  const workspace = yield* attemptOrDie("resolveWorkspace", () => resolveWorkspace(hub, workspaceName, files.backend));
+  const workspace = yield* core("resolveWorkspace", (b) => resolveWorkspace(hub, workspaceName, b.fs));
   let apps = workspace.apps.filter((a) => a.present);
 
   if (args.apps !== undefined) {
@@ -153,7 +152,7 @@ export const execEffect = Effect.fn("jade.exec")(function* (
         runChild(
           (signal) => runner(command, { cwd: app.path, env: envFor(app.name), capture, signal }),
           signals.signal
-        ).pipe(Effect.withSpan("jade.exec.app", { attributes: { "jade.app": app.name } }));
+        ).pipe(Effect.withSpan("jade.exec.app", { attributes: spanNames({ app: app.name }) }));
       const note = (name: string, exitCode: number) => {
         if (exitCode !== 0) failed.push({ name, exitCode });
       };

@@ -15,13 +15,21 @@
  *
  * The contract:
  * - `runJade(program, { backends?, signal?, env? })` resolves with the value or
- *   rejects with the typed error (`_tag`: CommandFailed, BackendError,
- *   ProcessFailed, HubNotFound, ConfigError), or an AbortError when `signal`
- *   cancelled it (child processes are killed). `runJadeExit` gives the Exit.
+ *   rejects with `CommandFailed` or `HubNotFound` (jade refused), with the
+ *   error a call threw (`GitError`, an errno error...), or an AbortError when
+ *   `signal` cancelled it (child processes are killed). `runJadeExit` gives the
+ *   Exit, where a failed call is a `CallError`: ProcessFailed, FileError,
+ *   ConfigError or BackendError, by `_tag`, with what was thrown as `cause`.
+ * - `core(name, (b) => coreFn(..., b.git, b.fs))` runs a Promise-based core
+ *   function in a program, with jade's backends. `catchCall`, `mapCallError`
+ *   and `callResult` handle a failed call.
  * - Each run builds its services and closes them before it returns; there is
  *   no global state to set up or dispose.
  * - Logging is off unless JADE_LOG_LEVEL is set, and goes to stderr only, so
  *   an MCP server's stdout (its protocol channel) is never written to.
+ * - `withWork({ app, workspace })` (Effects) and `inWork({ app, workspace }, fn)`
+ *   (Promise code) say what the work is for, in spans and logs.
+ *   `observeRun(name, program)` measures a program as one named run.
  * - Programs: the `*Effect` workflows below (list, status, doctor, workspace
  *   new/remove; each the command's work without its printing) and the
  *   services are the supported surface. The Promise functions MCP already imports
@@ -32,12 +40,21 @@ export {
   /** @public */ BackendError,
   /** @public */ CommandFailed,
   /** @public */ ConfigError,
+  /** @public */ FileError,
   /** @public */ HubNotFound,
   /** @public */ ProcessFailed,
   /** @public */ errorMessage,
+  /** @public */ isCallError,
+  /** @public */ type CallError,
   /** @public */ type JadeError,
 } from "./errors.ts";
 export {
+  /** @public */ callResult,
+  /** @public */ catchCall,
+  /** @public */ mapCallError,
+} from "./instrument.ts";
+export {
+  /** @public */ Backends,
   /** @public */ Config,
   /** @public */ CurrentDirectory,
   /** @public */ Files,
@@ -46,13 +63,15 @@ export {
   /** @public */ HerdrCore,
   /** @public */ HerdrTui,
   /** @public */ Worktrees,
+  /** @public */ core,
   /** @public */ servicesLayer,
-  /** @public */ type BackendService,
+  /** @public */ type PromiseBackends,
   /** @public */ type JadeBackends,
   /** @public */ type JadeServices,
 } from "./services.ts";
 export {
   /** @public */ fromPromise,
+  /** @public */ observeRun,
   /** @public */ jadeLayer,
   /** @public */ runJade,
   /** @public */ runJadeExit,
@@ -65,6 +84,11 @@ export {
   /** @public */ observabilityLayer,
   /** @public */ otlpEndpoint,
 } from "./observability.ts";
+export {
+  /** @public */ inWork,
+  /** @public */ withWork,
+  /** @public */ type Work,
+} from "./run-context.ts";
 export {
   /** @public */ runProcessEffect,
 } from "../adapters/process.ts";

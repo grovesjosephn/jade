@@ -2,15 +2,16 @@ import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import { requireHub } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { mapCallError } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Files, Git } from "../runtime/services.ts";
+import { Files, Git, core } from "../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, spinner } from "../adapters/ui.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import { hubArgs } from "../core/hub.ts";
 import { findUnmanagedCheckout, isDirectCheckout, isSafeGitOperand } from "../core/layout.ts";
+import { withWork } from "../runtime/run-context.ts";
 
 export interface CheckoutArgs {
   branch: string;
@@ -38,15 +39,13 @@ const checkoutEffect = Effect.fn("jade.checkout")(function* (args: CheckoutArgs)
     targetPath = resolve(process.cwd(), app);
     targetDescription = `app '${app}'`;
 
-    if (!(yield* orDieWithCause(files.pathExists(targetPath)))) {
+    if (!(yield* files.pathExists(targetPath))) {
       return yield* new CommandFailed({ message: `App '${app}' not found in current directory` });
     }
     // In a checkout jade didn't make, a directory named like an app is just source:
     // git run in it would switch the whole checkout.
-    const checkout = yield* attemptOrDie("findUnmanagedCheckout", () =>
-      findUnmanagedCheckout(hub, process.cwd(), files.backend)
-    );
-    if (checkout && !(yield* attemptOrDie("isDirectCheckout", () => isDirectCheckout(targetPath, files.backend)))) {
+    const checkout = yield* core("findUnmanagedCheckout", (b) => findUnmanagedCheckout(hub, process.cwd(), b.fs));
+    if (checkout && !(yield* core("isDirectCheckout", (b) => isDirectCheckout(targetPath, b.fs)))) {
       return yield* new CommandFailed({
         message: `App '${app}' not found here: ${checkout} is a Git checkout, not a workspace. Drop --app to switch its branch.`,
       });
@@ -60,9 +59,10 @@ const checkoutEffect = Effect.fn("jade.checkout")(function* (args: CheckoutArgs)
   s.start(`${create ? "Creating and checking out" : "Checking out"} branch '${branch}' in ${targetDescription}`);
 
   yield* git.checkout(targetPath, branch, create).pipe(
-    Effect.mapError((e) => {
+    withWork({ app }),
+    mapCallError((error) => {
       s.stop(`Failed`);
-      return new CommandFailed({ message: `Failed to checkout branch: ${e.cause}` });
+      return new CommandFailed({ message: `Failed to checkout branch: ${error}` });
     })
   );
   s.stop(`${create ? "Created and checked out" : "Checked out"} branch '${branch}'`);

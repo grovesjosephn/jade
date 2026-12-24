@@ -2,6 +2,7 @@ import { realpath } from "fs/promises";
 import { resolve } from "path";
 import { fsExists } from "./fs.ts";
 import { type GitProcessRunner, realGitProcessRunner } from "./git-process.ts";
+import { type ExpectedExit, exitSaying, exits } from "./process.ts";
 
 /**
  * Read-only git calls for finding out where jade is: what kind of repo a
@@ -56,8 +57,20 @@ export interface GitDiscoveryBackend {
   isDirty(path: string): Promise<boolean>;
 }
 
-async function output(runner: GitProcessRunner, cwd: string, args: string[]): Promise<string | null> {
-  const r = await runner.run(args, { cwd, nothrow: true, untrusted: true });
+/**
+ * No repo here or above. The parenthesis matters: a worktree whose repo is gone
+ * also says "not a git repository", followed by a path, and that is a fault.
+ * A bare repo or a `.git` directory has no work tree to name, which is an answer too.
+ */
+const outsideRepo = exitSaying(128, /not a git repository \(or any|must be run in a work tree/);
+
+async function output(
+  runner: GitProcessRunner,
+  cwd: string,
+  args: string[],
+  expected?: ExpectedExit
+): Promise<string | null> {
+  const r = await runner.run(args, { cwd, nothrow: true, untrusted: true, expected });
   return r.exitCode === 0 ? r.stdout : null;
 }
 
@@ -115,27 +128,24 @@ export async function classifyRepo(
 ): Promise<RepoLocation> {
   if (!(await fsExists(path))) return { kind: "none" };
 
-  // One call per question that can fail on its own: rev-parse stops at the
-  // first option it can't answer (--show-toplevel fails in a bare repo).
-  const probe = await output(runner, path, ["rev-parse", "--is-bare-repository", "--is-inside-work-tree"]);
-  if (probe === null) return { kind: "none" };
-  const [isBare, inWorkTree] = probe.trim().split("\n");
-  if (isBare === "true") {
-    const gitDir = await output(runner, path, ["rev-parse", "--absolute-git-dir"]);
-    return { kind: "bare", path: gitDir?.trim() || resolve(path) };
-  }
-  if (inWorkTree !== "true") return { kind: "none" };
-
-  const info = await output(runner, path, [
-    "rev-parse",
-    "--show-toplevel",
-    "--absolute-git-dir",
-    "--path-format=absolute",
-    "--git-common-dir",
-    "--show-superproject-working-tree",
-  ]);
-  if (info === null) return { kind: "none" };
-  const [root, gitDir, commonDir, superproject] = info.trim().split("\n");
+  // rev-parse prints answers until the first one it can't give: without a work
+  // tree that's --show-toplevel, so what comes before it is there either way.
+  const { stdout, exitCode } = await runner.run(
+    [
+      "rev-parse",
+      "--is-bare-repository",
+      "--is-inside-work-tree",
+      "--absolute-git-dir",
+      "--show-toplevel",
+      "--path-format=absolute",
+      "--git-common-dir",
+      "--show-superproject-working-tree",
+    ],
+    { cwd: path, nothrow: true, untrusted: true, expected: outsideRepo }
+  );
+  const [isBare, inWorkTree, gitDir, root, commonDir, superproject] = stdout.trim().split("\n");
+  if (isBare === "true") return { kind: "bare", path: gitDir || resolve(path) };
+  if (inWorkTree !== "true" || exitCode !== 0) return { kind: "none" };
   if (!root || !gitDir || !commonDir) return { kind: "none" };
 
   if (superproject) return { kind: "submodule", root, gitDir, superproject };
@@ -163,13 +173,18 @@ export async function detectDefaultBranch(
   runner: GitProcessRunner = realGitProcessRunner
 ): Promise<string | null> {
   const originHead = (
-    await output(runner, repoRoot, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"])
+    await output(runner, repoRoot, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], exits(1))
   )?.trim();
   if (originHead?.startsWith("origin/") && originHead.length > "origin/".length) {
     return originHead.slice("origin/".length);
   }
   const exists = async (ref: string) =>
-    (await runner.run(["show-ref", "--verify", "--quiet", ref], { cwd: repoRoot, nothrow: true, untrusted: true }))
+    (await runner.run(["show-ref", "--verify", "--quiet", ref], {
+      cwd: repoRoot,
+      nothrow: true,
+      untrusted: true,
+      expected: exits(1),
+    }))
       .exitCode === 0;
   for (const candidate of ["main", "master"]) {
     if ((await exists(`refs/heads/${candidate}`)) || (await exists(`refs/remotes/origin/${candidate}`))) {

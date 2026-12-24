@@ -22,13 +22,16 @@ import pkg from "../../package.json" with { type: "json" };
  * What leaves the process is decided here and nowhere else:
  * - span names (jade's own: `jade status`, `git.worktreeAdd`, `process.git`);
  * - span attributes whose keys are jade's (`jade.*`, `process.*`,
- *   `mcp.tool`), string values redacted and cut short; everything else Effect
+ *   `mcp.tool`), string values redacted and cut short. They include the app
+ *   and workspace names (`jade.app`, `jade.workspace`), since the endpoint is
+ *   one the user picked, but no path, URL or branch; everything else Effect
  *   or a library adds (stack traces with local paths) is dropped;
  * - a failed span's error `_tag` only, never its message or stack (git's
  *   stderr and argv live there);
  * - span events by name only;
  * - jade's metrics (`jade_*`) with their attributes, which are all jade's own
- *   (command, program, outcome, service, method).
+ *   (command, program, subcommand, outcome, tag, service, method), with no
+ *   app or workspace names.
  * Logs are never exported.
  */
 

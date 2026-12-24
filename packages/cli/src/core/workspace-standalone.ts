@@ -1,11 +1,12 @@
 import { dirname, resolve } from "path";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
-import type { GitDiscoveryBackend, ListedWorktree } from "../adapters/git-discovery.ts";
-import type { Home, PreHubContext, StandaloneWorkspace } from "./context.ts";
+import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import { contextWorktrees, type Home, type PreHubContext, type StandaloneWorkspace } from "./context.ts";
 import { isUsableName, placeStandaloneWorkspace, standaloneTargetState } from "./layout.ts";
 import { readStandaloneMeta, writeWorkspaceMeta } from "./workspace-meta.ts";
 import { diagnostics, reasonOf, type JadeDiagnostic } from "./diagnostics.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * Workspaces before the hub (docs/design/journey.md): `jade new <name>` beside
@@ -177,18 +178,21 @@ export async function createStandaloneWorkspace(
   for (const app of plan.apps) {
     let result: StandaloneAppResult;
     try {
-      const existingBranch = (await git.listBranches(app.home.path)).includes(plan.name);
-      const branch =
-        (await git.worktreeAdd(app.home.path, app.path, plan.name, { from: app.startPoint, onConflict: "refuse" })) ?? plan.name;
-      result = {
-        status: "added",
-        name: app.name,
-        path: app.path,
-        branch,
-        existingBranch,
-        startPoint: app.startPoint,
-        envCopied: await copyHomeEnv(app.home.path, app.path, fs),
-      };
+      result = await inWork({ workspace: plan.name, app: app.name }, async () => {
+        const existingBranch = (await git.listBranches(app.home.path)).includes(plan.name);
+        const branch =
+          (await git.worktreeAdd(app.home.path, app.path, plan.name, { from: app.startPoint, onConflict: "refuse" })) ??
+          plan.name;
+        return {
+          status: "added",
+          name: app.name,
+          path: app.path,
+          branch,
+          existingBranch,
+          startPoint: app.startPoint,
+          envCopied: await copyHomeEnv(app.home.path, app.path, fs),
+        };
+      });
     } catch (error) {
       result = { status: "failed", name: app.name, path: app.path, error: error instanceof Error ? error.message : String(error) };
     }
@@ -264,10 +268,7 @@ export async function describeStandaloneWorkspaces(
   context: PreHubContext,
   discovery: GitDiscoveryBackend
 ): Promise<StandaloneWorkspaceReport[]> {
-  const listed = new Map<string, ListedWorktree>();
-  for (const home of context.homes) {
-    for (const wt of await discovery.listWorktrees(home.path)) listed.set(wt.path, wt);
-  }
+  const listed = await contextWorktrees(context, discovery);
   return Promise.all(
     context.workspaces.map(async (w) => ({
       name: w.name,
@@ -284,7 +285,9 @@ export async function describeStandaloneWorkspaces(
             branch: wt?.branch ?? null,
             expectedBranch: a.branch,
             detached: wt !== undefined && wt.branch === null,
-            dirty: a.home ? await discovery.isDirty(a.path) : false,
+            dirty: a.home
+              ? await inWork({ workspace: w.name, app: a.name }, () => discovery.isDirty(a.path))
+              : false,
           };
         })
       ),

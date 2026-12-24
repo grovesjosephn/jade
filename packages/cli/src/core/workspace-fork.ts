@@ -19,6 +19,7 @@ import { recordWorkspaceApps } from "./workspace-apps.ts";
 import { writeWorkspaceMeta } from "./workspace-meta.ts";
 import { copyHomeEnv } from "./workspace-standalone.ts";
 import { diagnostics, reasonOf, type JadeDiagnostic } from "./diagnostics.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * `jade fork <name>` (docs/design/journey.md, "The verbs"): a new workspace
@@ -277,7 +278,7 @@ export async function forkWorkspace(
   for (const app of plan.apps) {
     let state: CheckoutState;
     try {
-      state = await mover.inspect(app.source);
+      state = await inWork({ app: app.name }, () => mover.inspect(app.source));
     } catch (error) {
       problems.push(diagnostics.JADE_E004({ app: app.name, path: app.source, error: message(error) }));
       continue;
@@ -288,7 +289,7 @@ export async function forkWorkspace(
       continue;
     }
     if (state.operation) problems.push(diagnostics.JADE_E002({ app: app.name, operation: state.operation, path: app.source }));
-    if ((await git.listBranches(app.repo)).includes(plan.name)) {
+    if ((await inWork({ app: app.name }, () => git.listBranches(app.repo))).includes(plan.name)) {
       problems.push(diagnostics.JADE_E003({ app: app.name, branch: plan.name }));
     }
   }
@@ -304,10 +305,14 @@ export async function forkWorkspace(
     const state = states.get(app.name)!;
     const from = state.head!; // preflight refused every app without a commit
     try {
-      await git.worktreeAdd(app.repo, app.dest, plan.name, { from, onConflict: "refuse" });
-      made.push(app);
-      const head = (await mover.inspect(app.dest)).head;
-      if (head !== from) throw new Error(`the new worktree is at ${head?.slice(0, 7) ?? "no commit"}, not ${from.slice(0, 7)}`);
+      await inWork({ workspace: plan.name, app: app.name }, async () => {
+        await git.worktreeAdd(app.repo, app.dest, plan.name, { from, onConflict: "refuse" });
+        made.push(app);
+        const head = (await mover.inspect(app.dest)).head;
+        if (head !== from) {
+          throw new Error(`the new worktree is at ${head?.slice(0, 7) ?? "no commit"}, not ${from.slice(0, 7)}`);
+        }
+      });
     } catch (error) {
       const undone = await rollBack(plan, made, git, fs);
       return { ok: false, reason: `${app.name}: couldn't make the worktree (${message(error)})`, undone };
@@ -326,14 +331,18 @@ export async function forkWorkspace(
   const results: ForkedApp[] = [];
   for (const app of plan.apps) {
     const state = states.get(app.name)!;
-    const work = state.dirty ? await moveWork(app, plan.name, mover) : ({ kind: "clean" } as const);
+    const work = state.dirty
+      ? await inWork({ workspace: plan.name, app: app.name }, () => moveWork(app, plan.name, mover))
+      : ({ kind: "clean" } as const);
     // .env comes from the worktree forked from (moved untracked ones are already there).
     let envCopied = false;
     try {
-      envCopied =
-        plan.target.kind === "hub"
-          ? (await copyEnvFromWorktree(plan.target.hub, app.name, app.source, app.dest, fs)).length > 0
-          : (await copyHomeEnv(app.source, app.dest, fs)) || (await copyHomeEnv(app.home!, app.dest, fs));
+      const { target } = plan;
+      envCopied = await inWork({ workspace: plan.name, app: app.name }, async () =>
+        target.kind === "hub"
+          ? (await copyEnvFromWorktree(target.hub, app.name, app.source, app.dest, fs)).length > 0
+          : (await copyHomeEnv(app.source, app.dest, fs)) || (await copyHomeEnv(app.home!, app.dest, fs))
+      );
     } catch {
       // a missing .env is never a reason to fail the fork
     }
@@ -382,8 +391,10 @@ async function rollBack(plan: ForkPlan, made: ForkApp[], git: GitBackend, fs: Fi
   let clean = true;
   for (const app of made) {
     try {
-      await git.worktreeRemove(app.repo, app.dest);
-      await git.deleteBranch(app.repo, plan.name, true);
+      await inWork({ workspace: plan.name, app: app.name }, async () => {
+        await git.worktreeRemove(app.repo, app.dest);
+        await git.deleteBranch(app.repo, plan.name, true);
+      });
     } catch {
       clean = false;
     }

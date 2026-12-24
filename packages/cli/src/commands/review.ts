@@ -3,9 +3,9 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { requireHub } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { callResult } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, Files, Git } from "../runtime/services.ts";
+import { Config, Files, Git, core } from "../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, log, spinner } from "../adapters/ui.ts";
 import { directCheckoutProblem, getBarePath, getWorkspacePath, isUsableName } from "../core/layout.ts";
@@ -18,6 +18,7 @@ import { copyEnvToWorktree } from "../core/env.ts";
 import { ghRepoPrefix, runGh as defaultRunGh, type GhRunner } from "../adapters/gh.ts";
 import { normalizeOrgUrl } from "../core/repo-url.ts";
 import { hubArgs } from "../core/hub.ts";
+import { withWork } from "../runtime/run-context.ts";
 
 /**
  * Does a branch name or PR title reference the ticket? Case-insensitive, and
@@ -103,7 +104,6 @@ const reviewEffect = Effect.fn("jade.review")(function* (
   const git = yield* Git;
   const files = yield* Files;
   const config = yield* Config;
-  const fs = files.backend;
   const refuse = (message: string) => new CommandFailed({ message });
 
   const ticket = args.ticket.trim();
@@ -114,11 +114,11 @@ const reviewEffect = Effect.fn("jade.review")(function* (
 
   const dryRun = Boolean(args.dryRun);
   const workspacePath = getWorkspacePath(hub, ticket);
-  const blocked = yield* attemptOrDie("directCheckoutProblem", () => directCheckoutProblem(hub, ticket, fs));
+  const blocked = yield* core("directCheckoutProblem", (b) => directCheckoutProblem(hub, ticket, b.fs));
   if (blocked) return yield* refuse(`Can't review into workspace/${ticket}/: ${blocked}`);
-  const workspace = yield* attemptOrDie("resolveWorkspace", () => resolveWorkspace(hub, ticket, fs));
+  const workspace = yield* core("resolveWorkspace", (b) => resolveWorkspace(hub, ticket, b.fs));
   const existingMeta = workspace.exists
-    ? yield* attemptOrDie("readWorkspaceMeta", () => readWorkspaceMeta(workspacePath, fs))
+    ? yield* core("readWorkspaceMeta", (b) => readWorkspaceMeta(workspacePath, b.fs))
     : null;
 
   if (workspace.exists && !existingMeta) {
@@ -145,7 +145,7 @@ const reviewEffect = Effect.fn("jade.review")(function* (
 
   intro(`Review ${ticket}`);
 
-  const jadeConfig = yield* orDieWithCause(config.readConfig(hub));
+  const jadeConfig = yield* config.readConfig(hub);
   const repoPrefix = args.gh && jadeConfig.orgUrl ? ghRepoPrefix(normalizeOrgUrl(jadeConfig.orgUrl)) : null;
   const barePath = getBarePath(hub);
 
@@ -160,22 +160,22 @@ const reviewEffect = Effect.fn("jade.review")(function* (
     s.message(`Searching ${app}`);
     // An unpublished app has nothing to fetch and no PRs; its local
     // branches can still match.
-    const published = yield* orDieWithCause(git.hasOrigin(bareRepoPath));
+    const published = yield* git.hasOrigin(bareRepoPath).pipe(withWork({ app }));
     if (published) {
-      const fetched = yield* Effect.result(git.fetch(bareRepoPath));
+      const fetched = yield* callResult(git.fetch(bareRepoPath).pipe(withWork({ app })));
       if (Result.isFailure(fetched)) {
-        log.warn(`${app}: fetch failed, searching cached branches only\n  ${fetched.failure.cause}`);
+        log.warn(`${app}: fetch failed, searching cached branches only\n  ${fetched.failure}`);
       }
     }
 
     let allBranches: string[] = [];
-    const listed = yield* Effect.result(git.listBranches(bareRepoPath));
+    const listed = yield* callResult(git.listBranches(bareRepoPath).pipe(withWork({ app })));
     if (Result.isSuccess(listed)) allBranches = listed.success;
-    else log.warn(`${app}: could not list branches: ${listed.failure.cause}`);
+    else log.warn(`${app}: could not list branches: ${listed.failure}`);
 
     const prs =
       repoPrefix && published
-        ? yield* attemptOrDie("findPrMatches", () => findPrMatches(runGh, repoPrefix, app, ticket))
+        ? yield* core("findPrMatches", () => findPrMatches(runGh, repoPrefix, app, ticket)).pipe(withWork({ app }))
         : [];
     const candidates = new Set(allBranches.filter((b) => matchesTicket(b, ticket)));
     const unreachable: string[] = [];
@@ -234,7 +234,7 @@ const reviewEffect = Effect.fn("jade.review")(function* (
   }
 
   // 2. Create worktrees directly on the matched branches — no placeholder.
-  yield* orDieWithCause(files.mkdirp(workspacePath));
+  yield* files.mkdirp(workspacePath);
   const meta: WorkspaceMeta = existingMeta ?? { kind: "review", ticket, branches: {} };
   const created: string[] = [];
   const failed: string[] = [];
@@ -242,18 +242,18 @@ const reviewEffect = Effect.fn("jade.review")(function* (
   // stays one `jade review` can add to.
   const saveMeta = Effect.suspend(() =>
     Object.keys(meta.branches).length > 0
-      ? attemptOrDie("writeWorkspaceMeta", () => writeWorkspaceMeta(workspacePath, meta, fs))
+      ? core("writeWorkspaceMeta", (b) => writeWorkspaceMeta(workspacePath, meta, b.fs))
       : workspace.exists
         ? Effect.void
-        : orDieWithCause(files.remove(workspacePath))
+        : files.remove(workspacePath)
   );
 
   const s2 = spinner();
   s2.start(`Creating workspace/${ticket}/`);
   const addWorktree = (m: AppMatch) =>
-    attempt("addReviewWorktree", async () => {
+    core("addReviewWorktree", async (b) => {
       const branch = m.branches[0]!;
-      const actual = await git.backend.worktreeAdd(resolve(barePath, m.app), resolve(workspacePath, m.app), branch);
+      const actual = await b.git.worktreeAdd(resolve(barePath, m.app), resolve(workspacePath, m.app), branch);
       meta.branches[m.app] = actual ?? branch;
       if (actual && actual !== branch) {
         log.warn(
@@ -262,22 +262,22 @@ const reviewEffect = Effect.fn("jade.review")(function* (
       } else {
         // A local branch left from an earlier review (or the user's own
         // checkout) isn't moved by fetch; bring it up to the PR's latest.
-        const ff = await git.backend.fastForwardToOrigin(resolve(workspacePath, m.app), branch);
+        const ff = await b.git.fastForwardToOrigin(resolve(workspacePath, m.app), branch);
         if (ff === "updated") log.info(`${m.app}: fast-forwarded ${branch} to origin/${branch}`);
         if (ff === "diverged") {
           log.warn(`${m.app}: local '${branch}' has diverged from origin/${branch}; left as is`);
         }
       }
       created.push(m.app);
-      await copyEnvToWorktree(hub, m.app, resolve(workspacePath, m.app), fs);
+      await copyEnvToWorktree(hub, m.app, resolve(workspacePath, m.app), b.fs);
     });
 
   yield* Effect.gen(function* () {
     for (const m of toCreate) {
       // Each app is all or nothing; Ctrl-C stops between apps.
-      const added = yield* Effect.uninterruptible(Effect.result(addWorktree(m)));
+      const added = yield* Effect.uninterruptible(callResult(addWorktree(m).pipe(withWork({ workspace: ticket, app: m.app }))));
       if (Result.isFailure(added)) {
-        log.warn(`${m.app}: could not create worktree on '${m.branches[0]}': ${added.failure.cause}`);
+        log.warn(`${m.app}: could not create worktree on '${m.branches[0]}': ${added.failure}`);
         failed.push(m.app);
       }
     }

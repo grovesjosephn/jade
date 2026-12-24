@@ -1,10 +1,10 @@
 import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { CommandFailed, HubNotFound } from "../runtime/errors.ts";
+import { callResult, mapCallError } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, Files, Git, GitDiscovery } from "../runtime/services.ts";
+import { Config, Files, Git, GitDiscovery, core } from "../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, cancel, log, spinner, progressReporter } from "../adapters/ui.ts";
 import {
@@ -28,6 +28,7 @@ import { runGh as defaultRunGh, type GhRunner } from "../adapters/gh.ts";
 import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
 import { resolveContext } from "../core/context.ts";
 import { addToStandaloneWorkspace, planStandaloneAdd } from "../core/standalone-add.ts";
+import { withWork } from "../runtime/run-context.ts";
 
 export interface AddDeps {
   /** Where the command runs; process.cwd() at run time by default */
@@ -52,10 +53,6 @@ export interface AddArgs {
  * or a URL to clone there) into the current jade workspace.
  */
 const addBeforeHub = Effect.fn("jade.add.standalone")(function* (args: AddArgs, cwd: string) {
-  const git = yield* Git;
-  const files = yield* Files;
-  const fs = files.backend;
-  const discovery = (yield* GitDiscovery).backend;
   const refuse = (message: string) => new CommandFailed({ message });
 
   if (args.new) return yield* refuse(`'jade add --new' needs a hub for now. Run 'jade init' to make one.`);
@@ -64,18 +61,19 @@ const addBeforeHub = Effect.fn("jade.add.standalone")(function* (args: AddArgs, 
     return yield* refuse(`${hubOnly.join(", ")} only appl${hubOnly.length > 1 ? "y" : "ies"} in a hub.`);
   }
 
-  const context = yield* attemptOrDie("resolveContext", () => resolveContext(cwd, { fs, git: discovery }));
+  const context = yield* core("resolveContext", (b) => resolveContext(cwd, { fs: b.fs, git: b.discovery }));
   if (context.stage === "none" || context.stage === "hub") {
-    return yield* refuse(
-      `Not in a jade hub, a git clone, or a folder of clones.\n` +
-        `  Run 'jade add <repo>' inside a jade workspace (make one with 'jade new <name>'), or make a hub with 'jade init'.`
-    );
+    return yield* new HubNotFound({
+      message:
+        `Not in a jade hub, a git clone, or a folder of clones.\n` +
+          `  Run 'jade add <repo>' inside a jade workspace (make one with 'jade new <name>'), or make a hub with 'jade init'.`,
+    });
   }
-  const plan = yield* attemptOrDie("planStandaloneAdd", () =>
+  const plan = yield* core("planStandaloneAdd", (b) =>
     planStandaloneAdd(
       context,
       { input: args.repoNameOrUrl, name: args.name, cwd, accept: "any" },
-      { fs, discovery }
+      b
     )
   );
   if (!plan.ok) return yield* refuse(plan.reason);
@@ -85,8 +83,8 @@ const addBeforeHub = Effect.fn("jade.add.standalone")(function* (args: AddArgs, 
   s.start(plan.url ? `Cloning ${redactUrls(plan.url)} to ${plan.home}` : `Adding ${plan.name}`);
   // Clone and worktree are one step: a Ctrl-C reaches git, and the result says what's kept.
   const result = yield* Effect.uninterruptible(
-    attemptOrDie("addToStandaloneWorkspace", () =>
-      addToStandaloneWorkspace(plan, { git: git.backend, fs, discovery }, () => s.message(`Cloned; adding ${plan.name}`))
+    core("addToStandaloneWorkspace", (b) =>
+      addToStandaloneWorkspace(plan, b, () => s.message(`Cloned; adding ${plan.name}`))
     )
   );
   if (!result.ok) {
@@ -121,20 +119,19 @@ const addEffect = Effect.fn("jade.add")(function* (
   const git = yield* Git;
   const files = yield* Files;
   const config = yield* Config;
-  const fs = files.backend;
   const refuse = (message: string) => new CommandFailed({ message });
-  const exists = (path: string) => orDieWithCause(files.pathExists(path));
-  const hub = yield* attemptOrDie("resolveHub", () => resolveHub(args, fs, cwd));
+  const exists = files.pathExists;
+  const hub = yield* core("resolveHub", (b) => resolveHub(args, b.fs, cwd));
   if (!hub) {
     const discovery = yield* GitDiscovery;
-    const canonical = yield* attemptOrDie("canonical", () => discovery.backend.canonical(cwd));
+    const canonical = yield* discovery.canonical(cwd);
     return yield* addBeforeHub(args, canonical);
   }
   if (args.new) {
     if (args.name) return yield* refuse(`--name doesn't apply with --new: the name is the positional argument.`);
     // `jade create`, through the same core function.
     const result = yield* Effect.uninterruptible(
-      attemptOrDie("createLocalApp", () =>
+      core("createLocalApp", (b) =>
         createLocalApp(
           hub,
           {
@@ -144,7 +141,7 @@ const addEffect = Effect.fn("jade.add")(function* (
             public: Boolean(args.public),
             cwd,
           },
-          { git: git.backend, fs, config: config.backend, runGh },
+          { ...b, runGh },
           progressReporter()
         )
       )
@@ -182,20 +179,20 @@ const addEffect = Effect.fn("jade.add")(function* (
   }
 
   // Inside a feature workspace the app also gets a worktree there; `main/` never counts.
-  const current = yield* attemptOrDie("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, fs));
+  const current = yield* core("currentHubWorkspace", (b) => currentHubWorkspace(hub, cwd, b.fs));
   const workspace = current && current !== "main" ? current : null;
 
   const barePath = getBarePath(hub);
   const bareRepoPath = resolve(barePath, name);
   const addToCurrent = (into: string) =>
-    attempt("addAppToWorkspace", () => addAppToWorkspace(hub, into, name, git.backend, fs));
+    core("addAppToWorkspace", (b) => addAppToWorkspace(hub, into, name, b.git, b.fs));
 
   if (yield* exists(bareRepoPath)) {
     if (!workspace) return yield* refuse(`App '${name}' already exists in .bare/`);
     // Already registered: all that's left is its worktree in this workspace.
     const added = yield* Effect.uninterruptible(
       addToCurrent(workspace).pipe(
-        Effect.mapError((e) => new CommandFailed({ message: `Could not add ${name} to workspace '${workspace}': ${e.cause}` }))
+        mapCallError((error) => new CommandFailed({ message: `Could not add ${name} to workspace '${workspace}': ${error}` }))
       )
     );
     if (added.status === "present") return yield* refuse(`App '${name}' is already in workspace '${workspace}'`);
@@ -206,10 +203,10 @@ const addEffect = Effect.fn("jade.add")(function* (
   }
 
   // main/<app> would be nested in it. Said before cloning anything.
-  const blocked = yield* attemptOrDie("directCheckoutProblem", () => directCheckoutProblem(hub, "main", fs));
+  const blocked = yield* core("directCheckoutProblem", (b) => directCheckoutProblem(hub, "main", b.fs));
   if (blocked) return yield* refuse(`Can't add ${name}: ${blocked}`);
 
-  const jadeConfig = yield* orDieWithCause(config.readConfig(hub));
+  const jadeConfig = yield* config.readConfig(hub);
   let url: string;
   if (isRepoUrl(input)) {
     url = input;
@@ -232,13 +229,14 @@ const addEffect = Effect.fn("jade.add")(function* (
     if (!defaultBranch) {
       const branchSpinner = spinner();
       branchSpinner.start(`Detecting default branch`);
-      const detected = yield* Effect.result(git.getDefaultBranch(bareRepoPath));
-      if (Result.isFailure(detected)) {
-        branchSpinner.stop(`Could not detect default branch`);
-        cancel(`Use --branch flag to specify: jade add ${input} --branch <branch-name>`);
-        return yield* detected.failure;
-      }
-      detectedBranch = detected.success;
+      detectedBranch = yield* git.getDefaultBranch(bareRepoPath).pipe(
+        Effect.onError(() =>
+          Effect.sync(() => {
+            branchSpinner.stop(`Could not detect default branch`);
+            cancel(`Use --branch flag to specify: jade add ${input} --branch <branch-name>`);
+          })
+        )
+      );
       branchSpinner.stop(`Default branch: ${detectedBranch}`);
     }
 
@@ -251,19 +249,21 @@ const addEffect = Effect.fn("jade.add")(function* (
     if (!(yield* files.pathExists(mainWorktreePath))) {
       if (!(yield* files.pathExists(mainWorkspacePath))) yield* files.mkdirp(mainWorkspacePath);
       const branchToUse = defaultBranch || detectedBranch;
-      const actualBranch = yield* git.worktreeAdd(bareRepoPath, mainWorktreePath, branchToUse);
+      const actualBranch = yield* git
+        .worktreeAdd(bareRepoPath, mainWorktreePath, branchToUse)
+        .pipe(withWork({ workspace: "main" }));
       worktreeSpinner.message(`Created main/${name} (branch: ${actualBranch})`);
     }
 
     worktreeSpinner.stop(`Main workspace ready`);
 
-    yield* attempt("addAppToConfig", () => addAppToConfig(config.backend, hub, name, defaultBranch));
+    yield* core("addAppToConfig", (b) => addAppToConfig(b.config, hub, name, defaultBranch));
     log.success(`Updated jade.json config`);
 
     if (workspace) {
-      const added = yield* Effect.result(addToCurrent(workspace));
+      const added = yield* callResult(addToCurrent(workspace));
       if (Result.isFailure(added)) {
-        log.warn(`Could not add to workspace/${workspace}/: ${added.failure.cause}`);
+        log.warn(`Could not add to workspace/${workspace}/: ${added.failure}`);
         log.info(`Retry with: jade workspace add --repo ${name}`);
       } else if (added.success.status === "added") {
         log.success(`Added to workspace/${workspace}/ on '${added.success.branch}'`);
@@ -285,9 +285,8 @@ const addEffect = Effect.fn("jade.add")(function* (
       yield* register;
     })
   ).pipe(
-    Effect.catchTag("BackendError", (e) =>
-      Effect.fail(new CommandFailed({ message: `Failed to add repository: ${e.cause}` }))
-    )
+    withWork({ app: name }),
+    mapCallError((error) => new CommandFailed({ message: `Failed to add repository: ${error}` }))
   );
 });
 

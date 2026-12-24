@@ -6,10 +6,10 @@ import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
 import type { WorktreeLister } from "../adapters/git-worktrees.ts";
 import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
-import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie } from "../runtime/instrument.ts";
+import { CommandFailed, errorMessage, HubNotFound } from "../runtime/errors.ts";
+import { mapCallError } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { CurrentDirectory, Files, Git, GitDiscovery, Worktrees } from "../runtime/services.ts";
+import { CurrentDirectory, core } from "../runtime/services.ts";
 import { hubArgs } from "../core/hub.ts";
 import { type NavigationProvider, type NavigationTarget, locateTarget } from "../core/navigation.ts";
 import { resolveNavigation } from "../core/navigation-hub.ts";
@@ -59,7 +59,7 @@ function appFilter(rawArgs: string[] | undefined, app: string | undefined) {
 /**
  * What `jade list --json` prints, as an Effect over jade's services. `apps`
  * limits it to those apps, before any git call for the others. Fails with
- * `CommandFailed` when there's nothing to list.
+ * `HubNotFound` when there's nothing to list.
  *
  * @public
  */
@@ -67,26 +67,13 @@ export const listEffect = Effect.fn("jade.list.report")(function* (
   args: { hub?: unknown; workspace?: unknown },
   apps?: readonly string[]
 ) {
-  const git = yield* Git;
-  const files = yield* Files;
-  const worktrees = yield* Worktrees;
-  const discovery = yield* GitDiscovery;
   const cwd = yield* CurrentDirectory;
 
-  const provider = yield* attemptOrDie("resolveNavigation", () =>
-    resolveNavigation(args, {
-      git: git.backend,
-      fs: files.backend,
-      listWorktrees: worktrees.lister,
-      cwd,
-      discovery: discovery.backend,
-      apps,
-    })
-  );
-  if (!provider) return yield* new CommandFailed({ message: NOWHERE });
+  const provider = yield* core("resolveNavigation", (b) => resolveNavigation(args, { ...b, cwd, apps }));
+  if (!provider) return yield* new HubNotFound({ message: NOWHERE });
 
-  const targets = yield* attempt("listTargets", () => provider.listTargets()).pipe(
-    Effect.mapError((e) => new CommandFailed({ message: `Failed to list: ${e.message}` }))
+  const targets = yield* core("listTargets", () => provider.listTargets()).pipe(
+    mapCallError((error) => new CommandFailed({ message: `Failed to list: ${errorMessage(error)}` }))
   );
   yield* Effect.annotateCurrentSpan({ "jade.stage": provider.stage, "jade.targets": targets.length });
 

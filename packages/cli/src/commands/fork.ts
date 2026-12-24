@@ -1,9 +1,8 @@
 import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
-import { CommandFailed } from "../runtime/errors.ts";
-import { attempt, attemptOrDie, orDieWithCause } from "../runtime/instrument.ts";
+import { CommandFailed, HubNotFound } from "../runtime/errors.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Files, Git, GitDiscovery } from "../runtime/services.ts";
+import { Files, GitDiscovery, core } from "../runtime/services.ts";
 import { multiselect, isCancel } from "@clack/prompts";
 import { intro, outro, log, spinner, canPrompt } from "../adapters/ui.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
@@ -84,33 +83,32 @@ const forkEffect = Effect.fn("jade.fork")(function* (
     );
   }
   const files = yield* Files;
-  const git = yield* Git;
-  const fs = files.backend;
-  const discovery = (yield* GitDiscovery).backend;
-  const cwd = yield* attemptOrDie("canonical", () => discovery.canonical(deps.cwd ?? process.cwd()));
+  const discovery = yield* GitDiscovery;
+  const cwd = yield* discovery.canonical(deps.cwd ?? process.cwd());
   const apps = args.apps;
 
-  const location = yield* attemptOrDie("resolveLocation", () => resolveLocation(args, { fs, git: discovery, cwd }));
+  const location = yield* core("resolveLocation", (b) => resolveLocation(args, { fs: b.fs, git: b.discovery, cwd }));
   let plan: ForkPlan;
   if (location.stage === "none") {
-    return yield* refuse(
-      `Not in a jade hub, a git clone, or a folder of clones.\n` +
-        `  Run 'jade fork <name>' inside the clone or workspace whose work you want to carry.`
-    );
+    return yield* new HubNotFound({
+      message:
+        `Not in a jade hub, a git clone, or a folder of clones.\n` +
+          `  Run 'jade fork <name>' inside the clone or workspace whose work you want to carry.`,
+    });
   } else if (location.stage === "hub") {
     // cwd is canonical, so the hub must be too (a --hub path through a symlink, say /tmp on macOS)
-    const hub = yield* attemptOrDie("canonical", () => discovery.canonical(location.hub));
-    let planned = yield* attemptOrDie("planHubFork", () =>
-      planHubFork(hub, cwd, name, { apps, all: Boolean(args.all) }, fs)
+    const hub = yield* discovery.canonical(location.hub);
+    let planned = yield* core("planHubFork", (b) =>
+      planHubFork(hub, cwd, name, { apps, all: Boolean(args.all) }, b.fs)
     );
     if (planned.ok === "ask") {
       const candidates = planned.apps;
-      const picked = yield* attemptOrDie("selectRepos", () => selectRepos(candidates));
+      const picked = yield* core("selectRepos", () => selectRepos(candidates));
       if (isCancel(picked) || !Array.isArray(picked) || picked.length === 0) {
         return yield* refuse(`No apps selected. Aborting.`);
       }
       const chosenApps = picked.join(",");
-      planned = yield* attemptOrDie("planHubFork", () => planHubFork(hub, cwd, name, { apps: chosenApps }, fs));
+      planned = yield* core("planHubFork", (b) => planHubFork(hub, cwd, name, { apps: chosenApps }, b.fs));
     }
     if (planned.ok !== true) {
       if (planned.ok === "ask") throw new Error("unreachable: --apps never asks");
@@ -118,8 +116,8 @@ const forkEffect = Effect.fn("jade.fork")(function* (
     }
     plan = planned.plan;
   } else {
-    const choice = yield* attemptOrDie("chooseForkApps", () =>
-      chooseForkApps(location, cwd, { apps, all: Boolean(args.all) }, discovery)
+    const choice = yield* core("chooseForkApps", (b) =>
+      chooseForkApps(location, cwd, { apps, all: Boolean(args.all) }, b.discovery)
     );
     if (choice.kind === "error") {
       return yield* refuse(choice.message);
@@ -127,13 +125,13 @@ const forkEffect = Effect.fn("jade.fork")(function* (
     let chosen = choice.apps;
     if (choice.kind === "ask") {
       const names = choice.apps.map((a) => a.name);
-      const picked = yield* attemptOrDie("selectRepos", () => selectRepos(names));
+      const picked = yield* core("selectRepos", () => selectRepos(names));
       if (isCancel(picked) || !Array.isArray(picked) || picked.length === 0) {
         return yield* refuse(`No repos selected. Aborting.`);
       }
       chosen = choice.apps.filter((a) => picked.includes(a.name));
     }
-    const planned = yield* attemptOrDie("planStandaloneFork", () => planStandaloneFork(name, chosen, fs));
+    const planned = yield* core("planStandaloneFork", (b) => planStandaloneFork(name, chosen, b.fs));
     if (!planned.ok) {
       return yield* refuse(planned.reason);
     }
@@ -145,8 +143,8 @@ const forkEffect = Effect.fn("jade.fork")(function* (
       intro(`Forking into '${name}'`);
       const s = spinner();
       s.start(`Setting up ${plan.apps.map((a) => a.name).join(", ")}`);
-      const result = yield* attemptOrDie("forkWorkspace", () =>
-        forkWorkspace(plan, git.backend, mover, fs, (app) => s.message(`Forked ${app.name}`))
+      const result = yield* core("forkWorkspace", (b) =>
+        forkWorkspace(plan, b.git, mover, b.fs, (app) => s.message(`Forked ${app.name}`))
       );
       if (!result.ok) {
         s.stop(`Nothing forked`);
@@ -200,7 +198,7 @@ const forkEffect = Effect.fn("jade.fork")(function* (
       }
       outro(`Workspace '${name}' ready at ${result.path}`);
       const landing = forkLanding(result, cwd);
-      requestCd((yield* orDieWithCause(files.pathExists(landing))) ? landing : result.path);
+      requestCd((yield* files.pathExists(landing)) ? landing : result.path);
     })
   );
 });

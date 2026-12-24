@@ -2,6 +2,14 @@
 
 Notable changes to `jade`, a CLI for managing multi-repo development hubs built on git bare repos + worktrees. Releases are tagged from `v0.3.0` on, and each heading is `packages/cli`'s `package.json` version; earlier entries are untagged and grouped by rough date.
 
+## Unreleased
+
+- `JADE_LOG_LEVEL` and OTLP output say which app and workspace each program ran for, and tell ordinary "no" answers from git (`expected_nonzero`, `debug`) from failures (`warn`). The `command finished` line counts the programs a command ran, their total time and how many failed.
+- Metrics: process metrics carry the command and subcommand, `jade_error_total` counts failures by tag, and `jade_command_total` is gone (`jade_command_duration_ms` now has `outcome`, and its count says the same). See [`docs/observability.md`](docs/observability.md).
+- A failure inside a command is counted by what failed (`ProcessFailed`, `FileError`, `ConfigError`, `BackendError`, `HubNotFound`) where it used to be a `Defect`, which now means a bug in jade. What commands print and their exit codes are unchanged. The MCP server uses the same tags, in place of `GitFailure` and `OperationFailed`.
+- For code embedding `runtime/index.ts`: `core(name, (b) => ...)` runs a Promise-based core function with jade's backends, and replaces the services' `.backend`. `runJade` rejects with the error a call threw, also for a direct service call (it was `BackendError`), and with `HubNotFound` outside a hub (it was `CommandFailed`). `runJadeExit` has the typed failure. See [decision 0003](docs/decisions/0003-effect-boundaries.md).
+- `status`, `doctor` and `list` start fewer git processes: `status --json` and `doctor` take four per app instead of eight, `status` three instead of five, and `list` one per worktree plus two per app. Before a hub, `status` and `list` no longer ask twice what kind of repo a directory is or which worktrees a clone has. Output is unchanged.
+
 ## 0.6.0 — 2026-12-20
 
 Packages: CLI 0.6.0, herdr-app mod 0.4.0, herdr-tui plugin 0.2.1.

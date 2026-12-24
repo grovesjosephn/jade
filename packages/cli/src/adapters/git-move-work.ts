@@ -1,6 +1,7 @@
 import { resolve } from "path";
 import { fsExists } from "./fs.ts";
 import { type GitProcessRunner, realGitProcessRunner } from "./git-process.ts";
+import { exits } from "./process.ts";
 
 /**
  * Moving uncommitted work between two worktrees of one repo, for `jade fork`.
@@ -61,18 +62,20 @@ const OPERATIONS: [string, string][] = [
 
 function createMoveWorkBackend(runner: GitProcessRunner = realGitProcessRunner): MoveWorkBackend {
   const run = (cwd: string, args: string[]) => runner.run(args, { cwd, untrusted: true });
-  const tryRun = (cwd: string, args: string[]) => runner.run(args, { cwd, untrusted: true, nothrow: true });
+  /** A question git answers "no" to with exit 1 */
+  const ask = (cwd: string, args: string[]) =>
+    runner.run(args, { cwd, untrusted: true, nothrow: true, expected: exits(1) });
 
   const stashTip = async (checkout: string) => {
-    const r = await tryRun(checkout, ["rev-parse", "-q", "--verify", "refs/stash"]);
+    const r = await ask(checkout, ["rev-parse", "-q", "--verify", "refs/stash"]);
     return r.exitCode === 0 ? r.stdout.trim() : null;
   };
 
   return {
     async inspect(checkout) {
-      const rev = await tryRun(checkout, ["rev-parse", "-q", "--verify", "HEAD^{commit}"]);
+      const rev = await ask(checkout, ["rev-parse", "-q", "--verify", "HEAD^{commit}"]);
       const head = rev.exitCode === 0 ? rev.stdout.trim() : null;
-      const sym = await tryRun(checkout, ["symbolic-ref", "-q", "--short", "HEAD"]);
+      const sym = await ask(checkout, ["symbolic-ref", "-q", "--short", "HEAD"]);
       const branch = sym.exitCode === 0 ? sym.stdout.trim() || null : null;
 
       let operation: string | null = null;

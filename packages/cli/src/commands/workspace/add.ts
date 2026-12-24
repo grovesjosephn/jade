@@ -1,9 +1,9 @@
 import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
-import { CommandFailed } from "../../runtime/errors.ts";
-import { attempt, attemptOrDie } from "../../runtime/instrument.ts";
+import { CommandFailed, HubNotFound } from "../../runtime/errors.ts";
+import { mapCallError } from "../../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
-import { Files, Git, GitDiscovery } from "../../runtime/services.ts";
+import { GitDiscovery, core } from "../../runtime/services.ts";
 import { intro, outro, log } from "../../adapters/ui.ts";
 import { currentHubWorkspace, listBareRepos } from "../../core/layout.ts";
 import type { GitBackend } from "../../adapters/git-backend.ts";
@@ -16,23 +16,17 @@ import { addToStandaloneWorkspace, planStandaloneAdd } from "../../core/standalo
 
 /** `--repo <name>` with no hub: a clone beside the current jade workspace's clones */
 const addRepoBeforeHub = Effect.fn("jade.workspace.add.standalone")(function* (repo: string, cwd: string) {
-  const git = yield* Git;
-  const files = yield* Files;
-  const discovery = yield* GitDiscovery;
-  const fs = files.backend;
-  const context = yield* attemptOrDie("resolveContext", () => resolveContext(cwd, { fs, git: discovery.backend }));
+  const context = yield* core("resolveContext", (b) => resolveContext(cwd, { fs: b.fs, git: b.discovery }));
   if (context.stage === "none" || context.stage === "hub") {
-    return yield* new CommandFailed({ message: `Not in a jade hub or a jade workspace. Run this from inside a workspace.` });
+    return yield* new HubNotFound({ message: `Not in a jade hub or a jade workspace. Run this from inside a workspace.` });
   }
-  const plan = yield* attemptOrDie("planStandaloneAdd", () =>
-    planStandaloneAdd(context, { input: repo, cwd, accept: "name" }, { fs, discovery: discovery.backend })
+  const plan = yield* core("planStandaloneAdd", (b) =>
+    planStandaloneAdd(context, { input: repo, cwd, accept: "name" }, b)
   );
   if (!plan.ok) return yield* new CommandFailed({ message: plan.reason });
   intro(`Adding ${repo} to workspace '${plan.workspace.name}'`);
   const result = yield* Effect.uninterruptible(
-    attemptOrDie("addToStandaloneWorkspace", () =>
-      addToStandaloneWorkspace(plan, { git: git.backend, fs, discovery: discovery.backend })
-    )
+    core("addToStandaloneWorkspace", (b) => addToStandaloneWorkspace(plan, b))
   );
   if (!result.ok) {
     return yield* new CommandFailed({
@@ -74,15 +68,13 @@ const workspaceAddEffect = Effect.fn("jade.workspace.add")(function* (
       message: `--repo adds an app to the current workspace; it doesn't take a workspace name ('${args.name}').`,
     });
   }
-  const git = yield* Git;
-  const files = yield* Files;
-  const hub = yield* attemptOrDie("resolveHub", () => resolveHub(args, files.backend, cwd));
+  const hub = yield* core("resolveHub", (b) => resolveHub(args, b.fs, cwd));
   if (!hub) {
     const discovery = yield* GitDiscovery;
-    const canonical = yield* attemptOrDie("canonical", () => discovery.backend.canonical(cwd));
+    const canonical = yield* discovery.canonical(cwd);
     return yield* addRepoBeforeHub(repo, canonical);
   }
-  const bareRepos = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, files.backend));
+  const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
   if (!bareRepos.includes(repo)) {
     return yield* new CommandFailed({
       message:
@@ -91,7 +83,7 @@ const workspaceAddEffect = Effect.fn("jade.workspace.add")(function* (
         `Register a new one with 'jade add <repo>'.`,
     });
   }
-  const workspace = yield* attemptOrDie("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, files.backend));
+  const workspace = yield* core("currentHubWorkspace", (b) => currentHubWorkspace(hub, cwd, b.fs));
   if (!workspace || workspace === "main") {
     return yield* new CommandFailed({
       message: `Run this from inside a workspace (workspace/<name>/), not main/ or the hub root.`,
@@ -100,8 +92,8 @@ const workspaceAddEffect = Effect.fn("jade.workspace.add")(function* (
 
   intro(`Adding ${repo} to workspace '${workspace}'`);
   const result = yield* Effect.uninterruptible(
-    attempt("addAppToWorkspace", () => addAppToWorkspace(hub, workspace, repo, git.backend, files.backend)).pipe(
-      Effect.mapError((e) => new CommandFailed({ message: `Could not add ${repo} to '${workspace}': ${e.cause}` }))
+    core("addAppToWorkspace", (b) => addAppToWorkspace(hub, workspace, repo, b.git, b.fs)).pipe(
+      mapCallError((error) => new CommandFailed({ message: `Could not add ${repo} to '${workspace}': ${error}` }))
     )
   );
   if (result.status === "present") {

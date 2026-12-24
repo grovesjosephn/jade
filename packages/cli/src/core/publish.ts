@@ -5,6 +5,7 @@ import { redactUrls } from "./redact.ts";
 import { buildOrgRepoUrl, normalizeOrgUrl } from "./repo-url.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
 import { ghRepoPrefix, type GhRunner } from "../adapters/gh.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 export interface PublishOptions {
   /** Push to this existing, empty remote instead of creating one with gh */
@@ -14,19 +15,36 @@ export interface PublishOptions {
   allBranches: boolean;
 }
 
+interface Published {
+  url: string;
+  pushed: string[];
+  unpushed: string[];
+}
+
 /**
  * Give a local-only app (from `jade create`) a remote: create the repository
  * with `gh repo create` under the hub's orgUrl (or use `--url`), then
  * push and wire up tracking. Throws with a user-facing message on failure.
  */
-export async function publishApp(
+export function publishApp(
   hub: string,
   appName: string,
   jadeConfig: JadeConfig,
   git: GitBackend,
   runGh: GhRunner,
   opts: PublishOptions
-): Promise<{ url: string; pushed: string[]; unpushed: string[] }> {
+): Promise<Published> {
+  return inWork({ app: appName }, () => publish(hub, appName, jadeConfig, git, runGh, opts));
+}
+
+async function publish(
+  hub: string,
+  appName: string,
+  jadeConfig: JadeConfig,
+  git: GitBackend,
+  runGh: GhRunner,
+  opts: PublishOptions
+): Promise<Published> {
   const bareRepoPath = resolve(getBarePath(hub), appName);
 
   if (await git.hasOrigin(bareRepoPath)) {

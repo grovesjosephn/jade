@@ -12,6 +12,10 @@ import {
 import type { GitProcessRunner } from "../git-process.ts";
 import { createLocalGitRepo, createTempDir } from "../../test/helpers.ts";
 
+/** classifyRepo's one question */
+const CLASSIFY =
+  "rev-parse --is-bare-repository --is-inside-work-tree --absolute-git-dir --show-toplevel --path-format=absolute --git-common-dir --show-superproject-working-tree";
+
 /** A runner that answers from a table keyed by the git arguments, and records every call */
 function fakeRunner(answers: Record<string, { stdout?: string; exitCode?: number }>) {
   const calls: { args: string[]; untrusted?: boolean; cwd?: string }[] = [];
@@ -75,9 +79,7 @@ describe("classifyRepo with a fake runner", () => {
 
   test("every call runs untrusted and never throws on failure", async () => {
     const { runner, calls } = fakeRunner({
-      "rev-parse --is-bare-repository --is-inside-work-tree": { stdout: "false\ntrue\n" },
-      "rev-parse --show-toplevel --absolute-git-dir --path-format=absolute --git-common-dir --show-superproject-working-tree":
-        { stdout: "/code/login/api\n/code/api/.git/worktrees/api\n/code/api/.git\n" },
+      [CLASSIFY]: { stdout: "false\ntrue\n/code/api/.git/worktrees/api\n/code/login/api\n/code/api/.git\n" },
       "worktree list --porcelain": { stdout: "worktree /code/api\nHEAD a\nbranch refs/heads/main\n\n" },
     });
     expect(await classifyRepo(cwd, runner)).toEqual({
@@ -94,8 +96,7 @@ describe("classifyRepo with a fake runner", () => {
 
   test("the bare branch, listWorktrees and every default-branch fallback also run untrusted", async () => {
     const { runner, calls } = fakeRunner({
-      "rev-parse --is-bare-repository --is-inside-work-tree": { stdout: "true\nfalse\n" },
-      "rev-parse --absolute-git-dir": { stdout: "/c/api.git\n" },
+      [CLASSIFY]: { stdout: "true\nfalse\n/c/api.git\n", exitCode: 128 },
       "worktree list --porcelain": { stdout: "worktree /c/api.git\nbare\n\n" },
     });
     const git = createGitDiscovery(runner);
@@ -108,16 +109,11 @@ describe("classifyRepo with a fake runner", () => {
   });
 
   test("a clone, a submodule, a bare repo, a .git directory and a non-repo", async () => {
-    const probe = "rev-parse --is-bare-repository --is-inside-work-tree";
-    const info =
-      "rev-parse --show-toplevel --absolute-git-dir --path-format=absolute --git-common-dir --show-superproject-working-tree";
-
-    const clone = fakeRunner({ [probe]: { stdout: "false\ntrue\n" }, [info]: { stdout: "/c/api\n/c/api/.git\n/c/api/.git\n" } });
+    const clone = fakeRunner({ [CLASSIFY]: { stdout: "false\ntrue\n/c/api/.git\n/c/api\n/c/api/.git\n" } });
     expect(await classifyRepo(cwd, clone.runner)).toEqual({ kind: "clone", root: "/c/api", gitDir: "/c/api/.git" });
 
     const sub = fakeRunner({
-      [probe]: { stdout: "false\ntrue\n" },
-      [info]: { stdout: "/c/api/lib\n/c/api/.git/modules/lib\n/c/api/.git/modules/lib\n/c/api\n" },
+      [CLASSIFY]: { stdout: "false\ntrue\n/c/api/.git/modules/lib\n/c/api/lib\n/c/api/.git/modules/lib\n/c/api\n" },
     });
     expect(await classifyRepo(cwd, sub.runner)).toEqual({
       kind: "submodule",
@@ -126,10 +122,11 @@ describe("classifyRepo with a fake runner", () => {
       superproject: "/c/api",
     });
 
-    const bare = fakeRunner({ [probe]: { stdout: "true\nfalse\n" }, "rev-parse --absolute-git-dir": { stdout: "/c/api.git\n" } });
+    // Without a work tree rev-parse fails, after printing what it could answer.
+    const bare = fakeRunner({ [CLASSIFY]: { stdout: "true\nfalse\n/c/api.git\n", exitCode: 128 } });
     expect(await classifyRepo(cwd, bare.runner)).toEqual({ kind: "bare", path: "/c/api.git" });
 
-    const gitDir = fakeRunner({ [probe]: { stdout: "false\nfalse\n" } });
+    const gitDir = fakeRunner({ [CLASSIFY]: { stdout: "false\nfalse\n/c/api/.git\n", exitCode: 128 } });
     expect(await classifyRepo(cwd, gitDir.runner)).toEqual({ kind: "none" });
 
     const none = fakeRunner({});

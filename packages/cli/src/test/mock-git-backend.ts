@@ -1,6 +1,6 @@
 import { mkdir, rm } from "fs/promises";
 import { join } from "path";
-import type { BaseComparison } from "../adapters/git.ts";
+import type { BaseComparison, BranchNames, CheckoutState } from "../adapters/git.ts";
 import type {
   GitBackend,
   WorktreeAddOptions,
@@ -253,6 +253,22 @@ export function createMockGitBackend(): MockGitBackend {
       return { ...CLEAN };
     },
 
+    // The combined questions go through the single ones (on `this`, so a test
+    // that replaces one of those in a copy of the backend is still heard).
+    async checkoutState(cwd: string): Promise<CheckoutState | null> {
+      record("checkoutState", cwd);
+      const [branch, tree] = await Promise.all([this.currentBranch(cwd), this.status(cwd)]);
+      return { branch: branch === "HEAD" ? null : branch, tree };
+    },
+
+    async branchNames(bareRepoPath: string, branches: string[]): Promise<BranchNames | null> {
+      record("branchNames", bareRepoPath, branches);
+      return {
+        defaultBranch: await this.getDefaultBranch(bareRepoPath),
+        names: new Map(branches.map((b) => [b, b])),
+      };
+    },
+
     /**
      * Simulate branch deletion — just removes the branch name from state.
      */
@@ -327,6 +343,11 @@ export function createMockGitBackend(): MockGitBackend {
     async hasOrigin(bareRepoPath: string): Promise<boolean> {
       record("hasOrigin", bareRepoPath);
       return ensureState(bareRepoPath).hasOrigin;
+    },
+
+    async origin(bareRepoPath: string): Promise<{ url: string | null } | null> {
+      record("origin", bareRepoPath);
+      return (await this.hasOrigin(bareRepoPath)) ? { url: await this.originUrl(bareRepoPath) } : null;
     },
 
     async originUrl(bareRepoPath: string): Promise<string | null> {

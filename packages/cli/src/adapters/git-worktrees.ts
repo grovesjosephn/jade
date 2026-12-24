@@ -1,3 +1,6 @@
+import { realpath } from "fs/promises";
+import { dirname, resolve } from "path";
+import type { FileSystemBackend } from "./fs-backend.ts";
 import { realGitProcessRunner, type GitProcessRunner } from "./git-process.ts";
 
 /**
@@ -51,6 +54,22 @@ export function parseWorktreePorcelain(output: string): RawWorktree[] {
   flush();
 
   return entries;
+}
+
+/**
+ * Whether the checkout at `path` is a worktree of this bare repo, by where its
+ * `.git` file points (`<bare>/worktrees/<id>`). A separate clone has a `.git`
+ * directory and refs of its own. False when it can't tell.
+ */
+export async function isWorktreeOf(bareRepoPath: string, path: string, fs: FileSystemBackend): Promise<boolean> {
+  try {
+    const gitDir = (await fs.readFile(resolve(path, ".git")))?.match(/^gitdir: (.+)/)?.[1];
+    if (!gitDir) return false;
+    const owner = dirname(dirname(resolve(path, gitDir)));
+    return owner === bareRepoPath || (await realpath(owner)) === (await realpath(bareRepoPath));
+  } catch {
+    return false;
+  }
 }
 
 /** Every worktree of a bare repo, as git reports them; an unreadable repo gives none */

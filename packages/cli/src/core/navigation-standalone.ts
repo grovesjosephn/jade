@@ -1,7 +1,8 @@
 import { basename } from "path";
-import type { GitDiscoveryBackend, ListedWorktree } from "../adapters/git-discovery.ts";
-import { type Home, type PreHubContext, homesScope } from "./context.ts";
+import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import { type Home, type PreHubContext, contextWorktrees, homesScope } from "./context.ts";
 import { type NavigationApp, type NavigationProvider, type NavigationTarget, unmanagedTargetName } from "./navigation.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * Navigation before the hub, built from a resolved context:
@@ -29,11 +30,7 @@ export function createStandaloneNavigation(context: PreHubContext, git: GitDisco
 
     async listTargets() {
       // One `git worktree list` per home gives the branch and HEAD of every checkout.
-      const listed = new Map<string, ListedWorktree>();
-      for (const home of context.homes) {
-        if (!selected(home.name)) continue;
-        for (const wt of await git.listWorktrees(home.path)) listed.set(wt.path, wt);
-      }
+      const listed = await contextWorktrees(context, git, (home) => selected(home.name));
 
       const readApp = async (name: string, path: string): Promise<NavigationApp> => {
         const wt = listed.get(path);
@@ -45,7 +42,7 @@ export function createStandaloneNavigation(context: PreHubContext, git: GitDisco
           branch,
           detached,
           ...(detached && wt?.head ? { head: wt.head.slice(0, 7) } : {}),
-          dirty: await git.isDirty(path),
+          dirty: await inWork({ app: name }, () => git.isDirty(path)),
         };
       };
 
@@ -66,7 +63,9 @@ export function createStandaloneNavigation(context: PreHubContext, git: GitDisco
           name: w.name,
           path: w.path,
           kind: "workspace" as const,
-          apps: await Promise.all(w.apps.filter((a) => a.home !== null && selected(a.name)).map((a) => readApp(a.name, a.path))),
+          apps: await inWork({ workspace: w.name }, () =>
+            Promise.all(w.apps.filter((a) => a.home !== null && selected(a.name)).map((a) => readApp(a.name, a.path)))
+          ),
         }))
       );
 

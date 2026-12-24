@@ -1,7 +1,6 @@
 import * as Effect from "effect/Effect";
-import { CommandFailed } from "../runtime/errors.ts";
-import { attemptOrDie } from "../runtime/instrument.ts";
-import { CurrentDirectory, Files } from "../runtime/services.ts";
+import { CommandFailed, HubNotFound } from "../runtime/errors.ts";
+import { CurrentDirectory, core } from "../runtime/services.ts";
 import { resolveHub } from "./hub.ts";
 import { currentHubWorkspace, findUnmanagedCheckout, insideUnmanaged, listWorktreeDirs } from "./layout.ts";
 
@@ -10,9 +9,8 @@ export const requireHub = Effect.fn("jade.requireHub")(function* (
   args: { hub?: unknown; workspace?: unknown },
   cwd?: string
 ) {
-  const files = yield* Files;
-  const hub = yield* attemptOrDie("resolveHub", () => resolveHub(args, files.backend, cwd));
-  if (!hub) return yield* new CommandFailed({ message: `Not in a jade hub. Run 'jade init' first.` });
+  const hub = yield* core("resolveHub", (b) => resolveHub(args, b.fs, cwd));
+  if (!hub) return yield* new HubNotFound({ message: `Not in a jade hub. Run 'jade init' first.` });
   return hub;
 });
 
@@ -28,15 +26,14 @@ export const requireWorkspace = Effect.fn("jade.requireWorkspace")(function* (
   /** How to name a workspace on this command, for the refusal */
   hint: string
 ) {
-  const { backend: fs } = yield* Files;
   const cwd = yield* CurrentDirectory;
-  let name = explicit || (yield* attemptOrDie("currentHubWorkspace", () => currentHubWorkspace(hub, cwd, fs)));
+  let name = explicit || (yield* core("currentHubWorkspace", (b) => currentHubWorkspace(hub, cwd, b.fs)));
   if (!name) {
-    const checkout = yield* attemptOrDie("findUnmanagedCheckout", () => findUnmanagedCheckout(hub, cwd, fs));
+    const checkout = yield* core("findUnmanagedCheckout", (b) => findUnmanagedCheckout(hub, cwd, b.fs));
     if (checkout) return yield* new CommandFailed({ message: insideUnmanaged(checkout, hint) });
     name = "main";
   }
-  const workspaces = yield* attemptOrDie("listWorktreeDirs", () => listWorktreeDirs(hub, fs));
+  const workspaces = yield* core("listWorktreeDirs", (b) => listWorktreeDirs(hub, b.fs));
   if (!workspaces.includes(name)) {
     return yield* new CommandFailed({ message: `Workspace '${name}' not found. See 'jade workspace list'.` });
   }

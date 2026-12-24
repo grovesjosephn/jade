@@ -10,10 +10,9 @@ import { runProcess } from "../../adapters/process.ts";
 import { createMockGitBackend } from "../../test/mock-git-backend.ts";
 import { CommandFailed, ProcessFailed } from "../errors.ts";
 import { runProcessEffect } from "../../adapters/process.ts";
-import { attempt } from "../instrument.ts";
 import { formatLogLine, logLevelFromEnv, loggingLayer, otlpEndpoint, telemetryEnabled } from "../observability.ts";
 import { fromPromise, runCommand, runJade } from "../runtime.ts";
-import { Git } from "../services.ts";
+import { core, Git } from "../services.ts";
 
 /** A tracer that keeps every span it makes */
 function recordingTracer() {
@@ -103,11 +102,8 @@ describe("tracing", () => {
     mock.git.currentBranch = async () => (await runProcess("true", [])).stdout;
 
     await runJade(
-      Effect.gen(function* () {
-        const git = yield* Git;
-        // Core code holds the Promise backend, not the service.
-        yield* attempt("coreFunction", () => git.backend.currentBranch("/x"));
-      }).pipe(Effect.withSpan("jade test"), Effect.withTracer(tracer)),
+      // Core code holds the Promise backend, not the service.
+      core("coreFunction", (b) => b.git.currentBranch("/x")).pipe(Effect.withSpan("jade test"), Effect.withTracer(tracer)),
       { backends: { git: mock.git } }
     );
 
@@ -139,7 +135,7 @@ describe("metrics", () => {
             .filter((s) => s.id === id && Object.entries(attr).every(([k, v]) => s.attributes?.[k] === v))
             .reduce((n, s) => n + ((s.state as { count?: number }).count ?? 0), 0);
         return {
-          process: total("jade_process_total", { program: "true", outcome: "ok" }),
+          process: total("jade_process_total", { program: "other", outcome: "ok" }),
           backend: total("jade_backend_call_total", { service: "git", method: "listBranches" }),
         };
       }),
@@ -180,12 +176,12 @@ describe("per-call instrumentation in CLI commands", () => {
               .reduce((n, m) => n + ((m.state as { count?: number }).count ?? 0), 0);
           const count = (snapshot: ReadonlyArray<Metric.Metric.Snapshot>) => ({
             backend: total(snapshot, "jade_backend_call_total", { service: "git", method: "currentBranch" }),
-            process: total(snapshot, "jade_process_total", { program: "true" }),
+            process: total(snapshot, "jade_process_total", { program: "other" }),
           });
           const before = count(yield* Metric.snapshot);
           const git = yield* Git;
-          // Promise code holding the backend, as commands do, and an Effect call.
-          yield* fromPromise(() => git.backend.currentBranch("/x"));
+          // Promise code holding the backend, as core does, and an Effect call.
+          yield* core("inCore", (b) => b.git.currentBranch("/x"));
           yield* git.currentBranch("/x");
           const after = count(yield* Metric.snapshot);
           counts.backend = after.backend - before.backend;
@@ -221,33 +217,31 @@ describe("per-call instrumentation in CLI commands", () => {
     mock.git.currentBranch = async () => (await runProcess("true", [])).stdout;
     const { spans, tracer, parentName } = recordingTracer();
     await runJade(
-      Effect.gen(function* () {
-        const git = yield* Git;
-        yield* fromPromise(() => git.backend.currentBranch("/x"));
-      }).pipe(Effect.withSpan("embedded"), Effect.withTracer(tracer)),
+      core("inCore", (b) => b.git.currentBranch("/x")).pipe(Effect.withSpan("embedded"), Effect.withTracer(tracer)),
       { backends: { git: mock.git } }
     );
     expect(parentName(spans.find((s) => s.name === "process.true")!)).toBe("git.currentBranch");
   });
 });
 
+/** Wait until `sleep <marker>` is running, or is gone; the test's own timeout ends a wait that never comes true */
+async function sleeper(marker: string, state: "running" | "gone") {
+  const wanted = state === "running" ? 0 : 1; // pgrep: found, no such process
+  while ((await runProcess("pgrep", ["-f", `sleep ${marker}`])).exitCode !== wanted) await Bun.sleep(10);
+}
+
 describe("cancellation", () => {
   test("aborting a run kills the child process it's waiting on", async () => {
     const marker = `${10 + Math.random()}`; // unique argv to find the process by
     const controller = new AbortController();
-    const started = Date.now();
     const run = runJade(fromPromise(() => runProcess("sleep", [marker])), { signal: controller.signal });
-    await Bun.sleep(150);
-    const before = await runProcess("pgrep", ["-f", `sleep ${marker}`]);
-    expect(before.exitCode).toBe(0);
+    await sleeper(marker, "running");
 
+    const aborted = Date.now();
     controller.abort();
     await expect(run).rejects.toMatchObject({ name: "AbortError" });
-    expect(Date.now() - started).toBeLessThan(3000);
-
-    await Bun.sleep(100);
-    const after = await runProcess("pgrep", ["-f", `sleep ${marker}`]);
-    expect(after.exitCode).toBe(1); // no such process
+    expect(Date.now() - aborted).toBeLessThan(3000);
+    await sleeper(marker, "gone");
   });
 
   test("an explicit signal works outside a run too", async () => {
@@ -312,15 +306,33 @@ describe("runCommand", () => {
     expect(finished.error_tag).toBeUndefined();
   });
 
+  /** `promise`, or a failure saying what never happened */
+  async function within<A>(ms: number, what: string, promise: Promise<A>): Promise<A> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms waiting for ${what}`)), ms);
+    });
+    try {
+      return await Promise.race([promise, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   test("a real SIGINT/SIGTERM ends jade by that signal after cleanup, so shell loops stop", async () => {
     const dir = await mkdtemp(join(tmpdir(), "jade-signal-"));
     const script = join(dir, "run.ts");
+    // The script is outside the repo, so a bare "effect/Effect" would come from
+    // Bun's global cache: import the file runtime.ts itself resolves.
+    const effect = Bun.resolveSync("effect/Effect", resolve(import.meta.dir, ".."));
     await Bun.write(
       script,
-      `import * as Effect from "effect/Effect";
+      `import * as Effect from ${JSON.stringify(effect)};
 import { runCommand } from ${JSON.stringify(resolve(import.meta.dir, "../runtime.ts"))};
 await runCommand(
-  Effect.never.pipe(Effect.ensuring(Effect.sync(() => console.log("cleaned")))).pipe(
+  Effect.sync(() => console.log("ready")).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(Effect.sync(() => console.log("cleaned"))),
     Effect.onInterrupt(() => Effect.sync(() => console.log("interrupted")))
   ),
   { name: "t" }
@@ -329,17 +341,40 @@ await runCommand(
     );
     try {
       for (const signal of ["SIGINT", "SIGTERM"] as const) {
-        const proc = Bun.spawn(["bun", script], { cwd: resolve(import.meta.dir, "../../.."), stdout: "pipe", stderr: "pipe" });
-        await Bun.sleep(400);
-        proc.kill(signal);
-        await proc.exited;
-        expect(proc.signalCode).toBe(signal);
-        expect(await new Response(proc.stdout).text()).toContain("cleaned");
+        const proc = Bun.spawn([process.execPath, "--no-install", script], {
+          cwd: resolve(import.meta.dir, "../../.."),
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        try {
+          const stderr = new Response(proc.stderr).text();
+          const reader = proc.stdout.getReader();
+          const decoder = new TextDecoder();
+          let stdout = "";
+          const readUntil = async (done: () => boolean) => {
+            while (!done()) {
+              const chunk = await reader.read();
+              if (chunk.done) return;
+              stdout += decoder.decode(chunk.value, { stream: true });
+            }
+          };
+          await within(10_000, "the child to say it's ready", readUntil(() => stdout.includes("ready\n")));
+          // Closed stdout without "ready": the child failed to start.
+          if (!stdout.includes("ready\n")) throw new Error(`child never became ready: ${await stderr}`);
+          proc.kill(signal);
+          await within(10_000, `the child to die of ${signal}`, proc.exited);
+          await within(10_000, "the child's stdout to close", readUntil(() => false));
+          expect(proc.signalCode).toBe(signal);
+          expect(stdout).toContain("cleaned");
+          expect(stdout).toContain("interrupted");
+        } finally {
+          proc.kill("SIGKILL");
+        }
       }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   test("a defect is rethrown unchanged", async () => {
     const boom = new Error("boom");
@@ -353,13 +388,13 @@ await runCommand(
     const marker = `${20 + Math.random()}`;
     const code = await exitCodeOf(async () => {
       const run = runCommand(fromPromise(async () => void (await runProcess("sleep", [marker]))), { name: "t" });
-      await Bun.sleep(150);
+      // Signal only once the child is really there, or there's nothing to kill.
+      await sleeper(marker, "running");
       process.emit("SIGTERM");
       await run;
     });
     expect(code).toBe(143);
-    await Bun.sleep(100);
-    expect((await runProcess("pgrep", ["-f", `sleep ${marker}`])).exitCode).toBe(1);
+    await sleeper(marker, "gone");
   });
 });
 
@@ -433,7 +468,7 @@ describe("OTLP", () => {
       yield* Effect.annotateCurrentSpan({ "env.GITHUB_TOKEN": "SECRET_ATTR", "jade.app": "https://u:TOKEN_ATTR@h/x" });
       yield* Effect.logError("log SECRET_LOG https://u:TOKEN_LOG@h/x");
       const r = yield* runProcessEffect("sh", ["-c", "echo SECRET_STDERR >&2; exit 3", "SECRET_ARGV"]);
-      yield* Effect.ignore(Effect.fail(new ProcessFailed({ program: "sh", args: ["SECRET_ARGV"], exitCode: r.exitCode, stderr: r.stderr })).pipe(Effect.withSpan("jade fails")));
+      yield* Effect.ignore(Effect.fail(new ProcessFailed({ service: "core", method: "x", program: "sh", exitCode: r.exitCode, cause: new Error(`SECRET_ARGV ${r.stderr}`) })).pipe(Effect.withSpan("jade fails")));
       const git = yield* Git;
       yield* git.fetch("/bare");
     }).pipe(Effect.withSpan("jade secrets"));

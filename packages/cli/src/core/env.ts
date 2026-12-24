@@ -1,6 +1,7 @@
 import { dirname, resolve } from "path";
 import { getWorkspacePath } from "./layout.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 export function getEnvDirPath(hub: string): string {
   return resolve(hub, ".env");
@@ -113,9 +114,10 @@ export async function syncEnvToWorkspace(
 
   for (const appName of appNames) {
     const worktreePath = resolve(workspacePath, appName);
-    if (!await fs.pathExists(worktreePath)) continue;
-
-    const paths = await copyEnvFiles(hub, appName, worktreePath, fs);
+    const paths = await inWork({ workspace: workspaceName, app: appName }, async () =>
+      (await fs.pathExists(worktreePath)) ? copyEnvFiles(hub, appName, worktreePath, fs) : null
+    );
+    if (!paths) continue;
     if (paths.length > 0) {
       copied.push(...paths.map((path) => `${workspaceName}/${appName}/${path}`));
     } else {

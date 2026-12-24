@@ -1,9 +1,10 @@
 import { basename, dirname, resolve } from "path";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type GitDiscoveryBackend, type RepoLocation, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import { type GitDiscoveryBackend, type ListedWorktree, type RepoLocation, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
 import { resolveHub } from "./hub.ts";
 import { findHub, currentHubWorkspace } from "./layout.ts";
 import { hasWorkspaceMarker, readStandaloneMeta } from "./workspace-meta.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * Where jade is: worked out from the directories and repos around the current
@@ -168,6 +169,27 @@ function homeOf(location: RepoLocation): string | null {
   return null;
 }
 
+/**
+ * The worktrees `explore` listed for a context's homes. A context describes one
+ * moment, so what git said then belongs to it, and is gone when it is.
+ */
+const listings = new WeakMap<Home[], ListedWorktree[]>();
+
+/** Every worktree of the context's homes (`only` those it accepts), by path; asks git only when resolving the context didn't */
+export async function contextWorktrees(
+  context: PreHubContext,
+  git: GitDiscoveryBackend,
+  only: (home: Home) => boolean = () => true
+): Promise<Map<string, ListedWorktree>> {
+  const known = listings.get(context.homes);
+  if (known) return new Map(known.map((wt) => [wt.path, wt]));
+  const listed = new Map<string, ListedWorktree>();
+  for (const home of context.homes.filter(only)) {
+    for (const wt of await inWork({ app: home.name }, () => git.listWorktrees(home.path))) listed.set(wt.path, wt);
+  }
+  return listed;
+}
+
 /** Walk up from `start` (inclusive) to the nearest directory with a standalone marker */
 async function findStandaloneWorkspace(start: string, fs: FileSystemBackend): Promise<string | null> {
   let current = resolve(start);
@@ -206,7 +228,7 @@ export async function isHomeClone(path: string, deps: ContextDeps = {}): Promise
   const git = deps.git ?? realGitDiscoveryBackend;
   if (await hasWorkspaceMarker(path, fs)) return false;
   if (!(await fs.pathExists(resolve(path, ".git")))) return false;
-  const location = await git.classify(path);
+  const location = await inWork({ app: basename(path) }, () => git.classify(path));
   return location.kind === "clone" && location.root === path;
 }
 
@@ -226,6 +248,7 @@ async function explore(
   const visited = new Set<string>();
   const queue = [...seedHomes];
   const unmanaged: UnmanagedWorktree[] = [];
+  const listed: ListedWorktree[] = [];
 
   const load = async (dir: string): Promise<StandaloneWorkspace | null> => {
     if (workspaces.has(dir)) return workspaces.get(dir) ?? null;
@@ -242,7 +265,8 @@ async function explore(
     const home = queue.shift()!;
     if (visited.has(home)) continue;
     visited.add(home);
-    for (const worktree of await env.git.listWorktrees(home)) {
+    for (const worktree of await inWork({ app: basename(home) }, () => env.git.listWorktrees(home))) {
+      listed.push(worktree);
       if (worktree.isMain || worktree.prunable) continue;
       const workspace = await load(dirname(worktree.path));
       if (workspace?.apps.some((app) => app.path === worktree.path)) continue;
@@ -252,13 +276,16 @@ async function explore(
 
   const byPath = <T extends { path: string }>(a: T, b: T) => a.path.localeCompare(b.path);
   const homes = await Promise.all(
-    [...visited].map(async (path): Promise<Home> => {
-      const defaultBranch = await env.git.defaultBranch(path);
-      // Only a repo without a default branch can be empty, so most homes skip the extra call.
-      const empty = defaultBranch === null && !(await env.git.hasCommits(path));
-      return { name: basename(path), path, defaultBranch, ...(empty ? { empty: true as const } : {}) };
-    })
+    [...visited].map((path) =>
+      inWork({ app: basename(path) }, async (): Promise<Home> => {
+        const defaultBranch = await env.git.defaultBranch(path);
+        // Only a repo without a default branch can be empty, so most homes skip the extra call.
+        const empty = defaultBranch === null && !(await env.git.hasCommits(path));
+        return { name: basename(path), path, defaultBranch, ...(empty ? { empty: true as const } : {}) };
+      })
+    )
   );
+  listings.set(homes, listed);
   return {
     homes: homes.sort(byPath),
     workspaces: [...workspaces.values()].filter((w): w is StandaloneWorkspace => w !== null).sort(byPath),
@@ -273,16 +300,17 @@ async function explore(
 async function loadStandaloneWorkspace(dir: string, env: Env): Promise<StandaloneWorkspace | null> {
   const meta = await readStandaloneMeta(dir, env.fs);
   if (!meta) return null;
+  const workspace = meta.name ?? basename(dir);
   const apps = await Promise.all(
     Object.entries(meta.branches).map(async ([name, branch]): Promise<StandaloneApp> => {
       const path = resolve(dir, name);
-      const location = await env.git.classify(path);
+      const location = await inWork({ workspace, app: name }, () => env.git.classify(path));
       // The app's own worktree, not a repo further up that happens to contain the path.
       const home = location.kind === "worktree" && location.root === path ? location.home : null;
       return { name, path, branch, home };
     })
   );
-  return { name: meta.name ?? basename(dir), path: dir, apps: apps.sort((a, b) => a.name.localeCompare(b.name)) };
+  return { name: workspace, path: dir, apps: apps.sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
 /**

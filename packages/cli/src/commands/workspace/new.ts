@@ -9,14 +9,15 @@ import type { GitBackend } from "../../adapters/git-backend.ts";
 import { copyEnvToWorktree } from "../../core/env.ts";
 import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
 import type { GitDiscoveryBackend } from "../../adapters/git-discovery.ts";
-import { CommandFailed } from "../../runtime/errors.ts";
-import { attempt, attemptOrDie } from "../../runtime/instrument.ts";
+import { CommandFailed, HubNotFound } from "../../runtime/errors.ts";
+import { callResult, catchCall, mapCallError } from "../../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
-import { CurrentDirectory, Files, Git, GitDiscovery } from "../../runtime/services.ts";
+import { CurrentDirectory, Files, Git, core } from "../../runtime/services.ts";
 import { requestCd as defaultRequestCd } from "../../adapters/shell-cd.ts";
 import { type PreHubContext, resolveLocation } from "../../core/context.ts";
 import { recordWorkspaceApps, resolveAppsList, workspaceNewArgs } from "../../core/workspace-apps.ts";
 import { chooseHomes, createStandaloneWorkspace, planStandaloneWorkspace } from "../../core/workspace-standalone.ts";
+import { spanNames, withWork } from "../../runtime/run-context.ts";
 
 export type SelectAppsFn = (apps: string[]) => Promise<string[] | symbol>;
 
@@ -63,22 +64,20 @@ const runStandalone = Effect.fn("jade.workspace.new.standalone")(function* (
   selectApps: SelectAppsFn,
   requestCd: (path: string) => unknown
 ) {
-  const git = yield* Git;
-  const files = yield* Files;
   const { name } = args;
   const choice = chooseHomes(context, { apps: args.apps, all: args.all });
   if (choice.kind === "error") return yield* new CommandFailed({ message: choice.message });
   let homes = choice.homes;
   if (choice.kind === "ask") {
-    const picked = yield* attemptOrDie("selectApps", () => selectApps(choice.homes.map((h) => h.name)));
+    const picked = yield* core("selectApps", () => selectApps(choice.homes.map((h) => h.name)));
     if (isCancel(picked) || !Array.isArray(picked) || picked.length === 0) {
       return yield* new CommandFailed({ message: `No repos selected. Aborting.` });
     }
     homes = choice.homes.filter((h) => picked.includes(h.name));
   }
 
-  const plan = yield* attemptOrDie("planStandaloneWorkspace", () =>
-    planStandaloneWorkspace(name, homes, { from: args.from }, files.backend)
+  const plan = yield* core("planStandaloneWorkspace", (b) =>
+    planStandaloneWorkspace(name, homes, { from: args.from }, b.fs)
   );
   if (!plan.ok) {
     return yield* plan.diagnostic
@@ -92,8 +91,8 @@ const runStandalone = Effect.fn("jade.workspace.new.standalone")(function* (
   const s = spinner();
   s.start(`Setting up ${plan.apps.map((a) => a.name).join(", ")}`);
   const notes: string[] = [];
-  const result = yield* attemptOrDie("createStandaloneWorkspace", () =>
-    createStandaloneWorkspace(plan, git.backend, files.backend, (r) => {
+  const result = yield* core("createStandaloneWorkspace", (b) =>
+    createStandaloneWorkspace(plan, b.git, b.fs, (r) => {
       if (r.status === "added") {
         s.message(`Added ${r.name}`);
         notes.push(
@@ -155,25 +154,22 @@ export const workspaceNewEffect = Effect.fn("jade.workspace.new")(function* (
 ) {
   const name = args.name;
   const all = Boolean(args.all);
-  yield* Effect.annotateCurrentSpan("jade.workspace", name);
   if (!isUsableName(name)) {
     return yield* new CommandFailed({
       message: `'${name}' isn't a usable workspace name (letters, digits, '.', '_' and '-', not starting with one of the last three)`,
     });
   }
+  yield* Effect.annotateCurrentSpan(spanNames({ workspace: name }));
   const from = args.from;
   if (from !== undefined && !isSafeGitOperand(from)) {
     return yield* new CommandFailed({ message: `'${from}' isn't a usable --from value` });
   }
 
   const files = yield* Files;
-  const discovery = yield* GitDiscovery;
   const cwd = yield* CurrentDirectory;
-  const location = yield* attemptOrDie("resolveLocation", () =>
-    resolveLocation(args, { fs: files.backend, git: discovery.backend, cwd })
-  );
+  const location = yield* core("resolveLocation", (b) => resolveLocation(args, { fs: b.fs, git: b.discovery, cwd }));
   if (location.stage === "none") {
-    return yield* new CommandFailed({
+    return yield* new HubNotFound({
       message:
         `Not in a jade hub, a git clone, or a folder of clones.\n` +
         `  Run 'jade new <name>' inside a clone (or a folder of clones), or make a hub with 'jade init'.`,
@@ -185,16 +181,15 @@ export const workspaceNewEffect = Effect.fn("jade.workspace.new")(function* (
 
   const hub = location.hub;
   const worktreeDirPath = getWorkspacePath(hub, name);
-  const blocked = yield* attemptOrDie("directCheckoutProblem", () => directCheckoutProblem(hub, name, files.backend));
+  const blocked = yield* core("directCheckoutProblem", (b) => directCheckoutProblem(hub, name, b.fs));
   if (blocked) return yield* new CommandFailed({ message: blocked });
-  const existing = yield* attemptOrDie("pathExists", () => files.backend.pathExists(worktreeDirPath));
+  const existing = yield* files.pathExists(worktreeDirPath);
   intro(existing ? `Adding apps to workspace '${name}'` : `Creating workspace`);
 
   return yield* createInHub(hub, name, worktreeDirPath, existing, args, selectApps, requestCd).pipe(
+    withWork({ workspace: name }),
     // Anything unexpected reads as it always has.
-    Effect.catchTag("BackendError", (e) =>
-      Effect.fail(new CommandFailed({ message: `Failed to create workspace: ${e.cause}` }))
-    )
+    mapCallError((error) => new CommandFailed({ message: `Failed to create workspace: ${error}` }))
   );
 });
 
@@ -227,23 +222,23 @@ const recordAfterInterrupt = Effect.fnUntraced(function* (
   const branches: Record<string, string> = {};
   for (const appName of chosen) {
     const appPath = resolve(worktreeDirPath, appName);
-    const onDisk = yield* files.pathExists(appPath).pipe(Effect.orElseSucceed(() => false));
+    const onDisk = yield* files.pathExists(appPath).pipe(catchCall(() => Effect.succeed(false)));
     if (!onDisk) continue;
     branches[appName] =
-      finished[appName] ?? (yield* git.currentBranch(appPath).pipe(Effect.orElseSucceed(() => name)));
+      finished[appName] ?? (yield* git.currentBranch(appPath).pipe(withWork({ app: appName }), catchCall(() => Effect.succeed(name))));
   }
   const onDisk = Object.keys(branches);
 
   if (onDisk.length === 0) {
     const removed =
-      !existing && (yield* files.removeEmptyDir(worktreeDirPath).pipe(Effect.as(true), Effect.orElseSucceed(() => false)));
+      !existing && (yield* files.removeEmptyDir(worktreeDirPath).pipe(Effect.as(true), catchCall(() => Effect.succeed(false))));
     log.warn(`Interrupted before any app was added${removed ? `; removed workspace/${name}/` : ""}.`);
     return;
   }
 
-  const recorded = yield* attempt("recordWorkspaceApps", () =>
-    recordWorkspaceApps(worktreeDirPath, name, existing, onDisk, [], branches, bareRepos, files.backend)
-  ).pipe(Effect.as(true), Effect.orElseSucceed(() => false));
+  const recorded = yield* core("recordWorkspaceApps", (b) =>
+    recordWorkspaceApps(worktreeDirPath, name, existing, onDisk, [], branches, bareRepos, b.fs)
+  ).pipe(Effect.as(true), catchCall(() => Effect.succeed(false)));
   log.warn(
     `Interrupted. In workspace/${name}/ now: ${onDisk.join(", ")}` +
       (recorded ? "" : " (couldn't record them in the workspace metadata)") +
@@ -262,12 +257,11 @@ const createInHub = Effect.fn("jade.workspace.new.hub")(function* (
 ) {
   const git = yield* Git;
   const files = yield* Files;
-  const fs = files.backend;
   const removeIfNew = existing ? Effect.void : files.remove(worktreeDirPath);
 
   yield* files.mkdirp(worktreeDirPath);
 
-  const bareRepos = yield* attempt("listBareRepos", () => listBareRepos(hub, fs));
+  const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
   const barePath = getBarePath(hub);
 
   const presentApps: string[] = [];
@@ -299,7 +293,7 @@ const createInHub = Effect.fn("jade.workspace.new.hub")(function* (
     if (alreadyPresent.length > 0) log.warn(`Already in workspace '${name}', skipping: ${alreadyPresent.join(", ")}`);
     selectedApps = selected.length > 0 ? selected : null;
   } else {
-    selectedApps = yield* attempt("selectApps", () => resolveSelectedApps(candidateApps, Boolean(args.all), selectApps));
+    selectedApps = yield* core("selectApps", () => resolveSelectedApps(candidateApps, Boolean(args.all), selectApps));
   }
 
   if (!selectedApps) {
@@ -320,16 +314,16 @@ const createInHub = Effect.fn("jade.workspace.new.hub")(function* (
     for (const appName of chosen) {
       const bareRepoPath = resolve(barePath, appName);
       const appWorktreePath = resolve(worktreeDirPath, appName);
-      const added = yield* Effect.result(
+      const added = yield* callResult(
         Effect.gen(function* () {
           if (from && (yield* git.listBranches(bareRepoPath)).includes(name)) {
             log.warn(`${appName}: branch '${name}' already exists, ignoring --from ${from}`);
           }
           return yield* git.worktreeAdd(bareRepoPath, appWorktreePath, name, from ? { from } : undefined);
-        }).pipe(Effect.withSpan("jade.workspace.new.app", { attributes: { "jade.app": appName } }))
+        }).pipe(withWork({ app: appName }), Effect.withSpan("jade.workspace.new.app", { attributes: spanNames({ app: appName }) }))
       );
       if (Result.isFailure(added)) {
-        log.warn(`Could not add ${appName}: ${added.failure.cause}`);
+        log.warn(`Could not add ${appName}: ${added.failure}`);
         skipped.push(appName);
         continue;
       }
@@ -348,14 +342,16 @@ const createInHub = Effect.fn("jade.workspace.new.hub")(function* (
     return yield* new CommandFailed({ message: `Could not add any apps to '${name}'.` });
   }
 
-  yield* attempt("recordWorkspaceApps", () =>
-    recordWorkspaceApps(worktreeDirPath, name, existing, chosen, skipped, branches, bareRepos, fs)
+  yield* core("recordWorkspaceApps", (b) =>
+    recordWorkspaceApps(worktreeDirPath, name, existing, chosen, skipped, branches, bareRepos, b.fs)
   );
 
   const envCopied: string[] = [];
   for (const appName of chosen) {
     const appWorktreePath = resolve(worktreeDirPath, appName);
-    if (yield* attempt("copyEnvToWorktree", () => copyEnvToWorktree(hub, appName, appWorktreePath, fs))) {
+    if (yield* core("copyEnvToWorktree", (b) => copyEnvToWorktree(hub, appName, appWorktreePath, b.fs)).pipe(
+      withWork({ app: appName })
+    )) {
       envCopied.push(appName);
     }
   }

@@ -5,6 +5,7 @@ import * as Metric from "effect/Metric";
 import * as References from "effect/References";
 import type * as LogLevel from "effect/LogLevel";
 import { redactUrls } from "../core/redact.ts";
+import { workAttributes } from "./run-context.ts";
 
 /**
  * Logs, metrics and traces for jade's Effect runtime.
@@ -16,13 +17,17 @@ import { redactUrls } from "../core/redact.ts";
  * - `JADE_LOG_LEVEL=trace|debug|info|warn|error` turns on structured logs: one
  *   JSON object per line on **stderr**, never stdout. Only the annotation keys
  *   in LOG_KEYS are written, every string has URLs redacted (a remote URL can
- *   carry a token) and is cut at 500 characters. Unset, `none` or `off`: no
- *   logs at all.
+ *   carry a token) and is cut at 500 characters. Lines name the app and
+ *   workspace they're about (run-context.ts), never a path, URL, branch or
+ *   error message. Unset, `none` or `off`: no logs at all. At `debug` every
+ *   program jade runs is a line; at `warn` only those that failed in a way the
+ *   caller hadn't declared ordinary.
  * - `JADE_OTLP_ENDPOINT` (or the standard `OTEL_EXPORTER_OTLP_ENDPOINT`), a
  *   base URL such as http://localhost:4318, exports traces and metrics over
  *   OTLP/HTTP JSON. Logs are never exported. Exported spans carry only
- *   jade's own attributes, and a failed span only the error's `_tag`
- *   (messages hold git's stderr and argv).
+ *   jade's own attributes, app and workspace names included, and a failed
+ *   span only the error's `_tag` (messages hold git's stderr and argv).
+ *   Metrics never carry app or workspace names.
  *   `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k2=v2`) adds headers. A dead collector
  *   costs at most a second at exit. runtime/otlp.ts decides what may leave
  *   the process.
@@ -81,6 +86,9 @@ const LOG_KEYS: ReadonlySet<string> = new Set([
   "duration_ms",
   "error_tag",
   "count",
+  "processes",
+  "unexpected_failures",
+  "process_ms",
 ]);
 
 const MAX_VALUE = 500;
@@ -136,7 +144,10 @@ function makeJadeLogger(sink: LogSink = stderrSink) {
           message: options.message,
           logLevel: options.logLevel,
           date: options.date,
-          annotations: options.fiber.getRef(References.CurrentLogAnnotations),
+          annotations: {
+            ...workAttributes(options.fiber.context, ""),
+            ...options.fiber.getRef(References.CurrentLogAnnotations),
+          },
           span:
             span && span._tag === "Span" ? { name: span.name, traceId: span.traceId, spanId: span.spanId } : undefined,
         })
@@ -162,20 +173,46 @@ export function loggingLayer(level: LogLevel.LogLevel = logLevelFromEnv(), sink?
 
 const DURATION_BOUNDARIES = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000];
 
+/**
+ * Each metric answers one question. Labels are fixed sets (command names,
+ * programs, known subcommands, outcomes, error tags), never an app, a
+ * workspace or anything a user typed.
+ *
+ * `command` is the command ("workspace new") or, in the MCP server, the tool
+ * ("mcp jade_list"); "none" for an embedder's bare `runJade`.
+ */
 export const metrics = {
-  /** One per command run: attributes `command`, `outcome` (ok, failed, interrupted, error) */
-  commands: Metric.counter("jade_command_total", { description: "jade command runs", incremental: true }),
+  /**
+   * How slow is each command, how often does it run and how does it end?
+   * `command`, `outcome` (ok, failed, interrupted, error)
+   */
   commandDuration: Metric.histogram("jade_command_duration_ms", {
     description: "Wall time of a jade command",
     boundaries: DURATION_BOUNDARIES,
   }),
-  /** One per external program run: attributes `program`, `outcome` (ok, nonzero, spawn_failed, killed) */
+  /**
+   * How many programs does each command start, and which?
+   * `command`, `program`, `subcommand`, `outcome` (ok, expected_nonzero,
+   * nonzero, spawn_failed, killed)
+   */
   processes: Metric.counter("jade_process_total", { description: "External programs jade ran", incremental: true }),
+  /** Which programs are slow? `program`, `subcommand` ("other" when it's not one jade knows) */
   processDuration: Metric.histogram("jade_process_duration_ms", {
     description: "Wall time of an external program",
     boundaries: DURATION_BOUNDARIES,
   }),
-  /** One per backend call: attributes `service`, `method`, `outcome` (ok, error) */
+  /**
+   * What goes wrong, and in which command? `command`, `tag`: the `_tag` of the
+   * error that ended the command ("Defect" for an unexpected throw), or
+   * UnexpectedExit / SpawnFailed for a program that failed on its own, whether
+   * or not the command survived it.
+   */
+  errors: Metric.counter("jade_error_total", { description: "Failures in jade, by error tag", incremental: true }),
+  /**
+   * Which jade operations fail (even when the command copes), and which are
+   * called more than they should be? `service`, `method`, `outcome` (ok,
+   * error, interrupted)
+   */
   backendCalls: Metric.counter("jade_backend_call_total", {
     description: "Calls into jade's git, filesystem, config and herdr backends",
     incremental: true,

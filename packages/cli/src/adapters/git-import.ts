@@ -5,6 +5,7 @@ import { redactUrls } from "../core/redact.ts";
 import { fsExists, fsRemove } from "./fs.ts";
 import { classifyRepo, detectDefaultBranch } from "./git-discovery.ts";
 import { realGitProcessRunner } from "./git-process.ts";
+import { type ExpectedExit, exits } from "./process.ts";
 
 /**
  * Git operations behind `jade import`: turning an ordinary clone (a directory
@@ -79,7 +80,7 @@ async function listRemotes(root: string): Promise<SourceRemote[]> {
     const url = absoluteRemoteUrl(root, fetchUrl);
     const push = await out(root, ["remote", "get-url", "--push", name]);
     const pushUrl = push ? absoluteRemoteUrl(root, push) : null;
-    const headRef = await out(root, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${name}/HEAD`]);
+    const headRef = await out(root, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${name}/HEAD`], no);
     remotes.push({
       name,
       url,
@@ -92,14 +93,17 @@ async function listRemotes(root: string): Promise<SourceRemote[]> {
 
 // Everything here reads a repo jade didn't create (the import source), so every call runs untrusted:
 // the repo's own config can't name a program for git to run, and git won't write to it.
-const run = (cwd: string, args: string[]) => realGitProcessRunner.run(args, { cwd, nothrow: true, untrusted: true });
-const out = async (cwd: string, args: string[]) => {
-  const r = await run(cwd, args);
+const run = (cwd: string, args: string[], expected?: ExpectedExit) =>
+  realGitProcessRunner.run(args, { cwd, nothrow: true, untrusted: true, expected });
+/** Exit 1 as an answer: no such ref, object or setting */
+const no = exits(1);
+const out = async (cwd: string, args: string[], expected?: ExpectedExit) => {
+  const r = await run(cwd, args, expected);
   return r.exitCode === 0 ? r.stdout.trim() : null;
 };
 
 async function refExists(repo: string, ref: string): Promise<boolean> {
-  return (await run(repo, ["show-ref", "--verify", "--quiet", ref])).exitCode === 0;
+  return (await run(repo, ["show-ref", "--verify", "--quiet", ref], no)).exitCode === 0;
 }
 
 /**
@@ -114,7 +118,7 @@ export async function gitInspectImportSource(path: string): Promise<ImportSource
   if (location.kind === "none") return null;
   const { root, gitDir } = location;
 
-  const head = await out(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
+  const head = await out(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], no);
 
   let problem: string | null = null;
   if (location.kind === "submodule") problem = `it's a submodule of ${location.superproject}`;
@@ -137,7 +141,7 @@ export async function gitInspectImportSource(path: string): Promise<ImportSource
     }
   }
 
-  const branch = await out(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+  const branch = await out(root, ["symbolic-ref", "--quiet", "--short", "HEAD"], no);
   const remotes = await listRemotes(root);
   const status = (await out(root, ["status", "--porcelain"])) ?? "";
 
@@ -349,7 +353,7 @@ export interface ImportCheck {
 const MANAGED_CONFIG = /^(core|remote|branch|submodule|extensions|worktree|gc|maintenance|index|init)\./;
 
 async function hasObject(repo: string, sha: string): Promise<boolean> {
-  return (await run(repo, ["cat-file", "-e", sha])).exitCode === 0;
+  return (await run(repo, ["cat-file", "-e", sha], no)).exitCode === 0;
 }
 
 /**
@@ -359,7 +363,7 @@ async function hasObject(repo: string, sha: string): Promise<boolean> {
  */
 async function isReachable(repo: string, sha: string): Promise<boolean> {
   if (!(await hasObject(repo, sha))) return false;
-  const commit = await out(repo, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]);
+  const commit = await out(repo, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`], no);
   if (!commit) return true; // a tag of a tree or blob: presence is all we can check
   // --all includes every worktree's HEAD unless --single-worktree is given.
   return (await out(repo, ["rev-list", "-n", "1", commit, "--not", "--all"])) === "";
@@ -422,8 +426,8 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
     if (ref === "refs/stash") continue;
     if (!(await isReachable(bareRepoPath, sha))) check.missingRefs.push(ref.replace(/^refs\/(heads|tags|remotes)\//, ""));
   }
-  const detached = !(await out(sourceRoot, ["symbolic-ref", "--quiet", "HEAD"]));
-  const head = await out(sourceRoot, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
+  const detached = !(await out(sourceRoot, ["symbolic-ref", "--quiet", "HEAD"], no));
+  const head = await out(sourceRoot, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], no);
   if (detached && head && !(await isReachable(bareRepoPath, head))) check.missingRefs.push(`HEAD (detached at ${head.slice(0, 7)})`);
 
   const stash = (await ask(sourceRoot, ["stash", "list"], "the source's stash list")).trim();
@@ -475,7 +479,7 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
   }
 
   // Submodule checkouts: local changes, or a HEAD no remote has.
-  const modulePaths = ((await out(sourceRoot, ["config", "-f", ".gitmodules", "--get-regexp", "path"])) ?? "")
+  const modulePaths = ((await out(sourceRoot, ["config", "-f", ".gitmodules", "--get-regexp", "path"], no)) ?? "")
     .split("\n")
     .filter(Boolean)
     .map((l) => l.slice(l.indexOf(" ") + 1));
@@ -511,7 +515,7 @@ export async function gitCheckImport(sourceRoot: string, bareRepoPath: string): 
   // Hooks and config live in the common dir, which differs from the git dir for a linked worktree.
   const gitDir = await out(sourceRoot, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   if (gitDir) {
-    const configured = await out(sourceRoot, ["config", "--file", resolve(gitDir, "config"), "--get", "core.hooksPath"]);
+    const configured = await out(sourceRoot, ["config", "--file", resolve(gitDir, "config"), "--get", "core.hooksPath"], no);
     const hooksDir = configured ? resolve(sourceRoot, configured) : resolve(gitDir, "hooks");
     if (await fsExists(hooksDir)) {
       check.hooks = (await readdir(hooksDir)).filter((f) => !f.endsWith(".sample")).sort();

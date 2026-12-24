@@ -2,9 +2,8 @@ import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
 import { requireHub } from "../core/require-hub.ts";
 import { CommandFailed } from "../runtime/errors.ts";
-import { attemptOrDie } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Config, Files, Git } from "../runtime/services.ts";
+import { core } from "../runtime/services.ts";
 import { outro, progressReporter } from "../adapters/ui.ts";
 import type { GitBackend } from "../adapters/git-backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
@@ -25,14 +24,11 @@ export interface CreateArgs {
 
 const createEffect = Effect.fn("jade.create")(function* (args: CreateArgs, runGh: GhRunner = defaultRunGh) {
   const hub = yield* requireHub(args);
-  const git = yield* Git;
-  const files = yield* Files;
-  const config = yield* Config;
 
   // Several steps that only make sense together. Ctrl-C reaches git/gh directly, so
   // let createLocalApp see their failure and report where things stand.
   const result = yield* Effect.uninterruptible(
-    attemptOrDie("createLocalApp", () =>
+    core("createLocalApp", (b) =>
       createLocalApp(
         hub,
         {
@@ -43,7 +39,7 @@ const createEffect = Effect.fn("jade.create")(function* (args: CreateArgs, runGh
           public: Boolean(args.public),
           cwd: process.cwd(),
         },
-        { git: git.backend, fs: files.backend, config: config.backend, runGh },
+        { ...b, runGh },
         progressReporter()
       )
     )

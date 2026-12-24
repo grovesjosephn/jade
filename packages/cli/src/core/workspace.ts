@@ -2,6 +2,7 @@ import { resolve } from "path";
 import { getBarePath, getWorkspacePath, isDirectCheckout, listBareRepos } from "./layout.ts";
 import { getAppNames, readConfig } from "./config.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 /**
  * Lives in its own module rather than layout.ts: config.ts already imports
@@ -64,7 +65,7 @@ export async function resolveWorkspace(
   const apps = await Promise.all(
     ordered.map(async (name) => {
       const appPath = resolve(workspacePath, name);
-      return { name, path: appPath, present: await fs.pathExists(appPath), repoPath: resolve(barePath, name) };
+      return { name, path: appPath, present: await inWork({ workspace: workspaceName, app: name }, () => fs.pathExists(appPath)), repoPath: resolve(barePath, name) };
     })
   );
 

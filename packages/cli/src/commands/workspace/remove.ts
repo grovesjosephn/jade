@@ -8,18 +8,18 @@ import type { GitBackend } from "../../adapters/git-backend.ts";
 import { GitError } from "../../adapters/git-process.ts";
 import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
 import type { GitDiscoveryBackend } from "../../adapters/git-discovery.ts";
-import { BackendError, CommandFailed } from "../../runtime/errors.ts";
-import { attempt, attemptOrDie, orDieWithCause } from "../../runtime/instrument.ts";
+import { CommandFailed, HubNotFound } from "../../runtime/errors.ts";
+import { callResult, mapCallError } from "../../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
-import { CurrentDirectory, Files, Git, GitDiscovery } from "../../runtime/services.ts";
-import { type PreHubContext, resolveLocation } from "../../core/context.ts";
+import { CurrentDirectory, Files, Git, core } from "../../runtime/services.ts";
+import { type PreHubContext, type StandaloneWorkspace, resolveLocation } from "../../core/context.ts";
 import { hubArgs } from "../../core/hub.ts";
 import { clearWorkspaceDirectory } from "../../core/workspace-meta.ts";
 import { findStandaloneWorkspaceToRemove } from "../../core/workspace-standalone.ts";
+import { spanNames, withWork } from "../../runtime/run-context.ts";
 
 /** The first line of git's complaint, or the error's message */
 function errorReason(error: unknown): string {
-  if (error instanceof BackendError) return errorReason(error.cause);
   if (error instanceof GitError) return error.stderr.trim().split("\n")[0] ?? "";
   return error instanceof Error ? error.message : String(error);
 }
@@ -34,7 +34,7 @@ const findUncommittedWork = Effect.fn("jade.workspace.remove.check")(function* (
   const git = yield* Git;
   const unsafe: string[] = [];
   for (const { name: appName, path } of apps) {
-    const st = yield* Effect.result(git.status(path));
+    const st = yield* callResult(git.status(path).pipe(withWork({ app: appName })));
     if (Result.isFailure(st)) {
       unsafe.push(`${appName}: couldn't read its state (${errorReason(st.failure)})`);
       continue;
@@ -79,8 +79,9 @@ const removeWorktrees = Effect.fn("jade.workspace.remove.worktrees")(function* (
   const alreadyRemoved = () => (removed.length > 0 ? `  Already removed: ${removed.join(", ")}\n` : "");
 
   for (const app of apps) {
-    const result = yield* Effect.result(
+    const result = yield* callResult(
       git.worktreeRemove(app.repo, app.path, { force: opts.force }).pipe(
+        withWork({ app: app.name }),
         Effect.onInterrupt(() =>
           Effect.sync(() => {
             s.stop(`Stopped removing workspace '${name}'`);
@@ -128,15 +129,17 @@ const deleteAppBranches = Effect.fn("jade.workspace.remove.branches")(function* 
   // Only apps that have the branch locally; the rest have nothing to delete.
   const withBranch: typeof apps = [];
   for (const app of apps) {
-    if (yield* git.hasLocalBranch(app.repo, app.branch)) withBranch.push(app);
+    if (yield* git.hasLocalBranch(app.repo, app.branch).pipe(withWork({ app: app.name }))) withBranch.push(app);
   }
 
   for (const app of withBranch) {
     if (!canDelete(app)) continue;
     // An unpublished app has no other copy of the branch, so -f would
     // destroy unmerged work outright. Fall back to a safe delete there.
-    const unpublished = force && !(yield* git.hasOrigin(app.repo));
-    const result = yield* Effect.result(git.deleteBranch(app.cwd, app.branch, force && !unpublished));
+    const unpublished = force && !(yield* git.hasOrigin(app.repo).pipe(withWork({ app: app.name })));
+    const result = yield* callResult(
+      git.deleteBranch(app.cwd, app.branch, force && !unpublished).pipe(withWork({ app: app.name }))
+    );
     if (Result.isSuccess(result)) {
       deleted.push(app.name);
       continue;
@@ -172,9 +175,8 @@ const clearDirectory = Effect.fn("jade.workspace.remove.directory")(function* (
   label: string,
   s: ReturnType<typeof spinner>
 ) {
-  const files = yield* Files;
-  const leftover = yield* attempt("clearWorkspaceDirectory", () => clearWorkspaceDirectory(path, files.backend)).pipe(
-    Effect.mapError((error) => {
+  const leftover = yield* core("clearWorkspaceDirectory", (b) => clearWorkspaceDirectory(path, b.fs)).pipe(
+    mapCallError((error) => {
       s.stop(`Removed the worktrees of workspace '${name}'`);
       return new CommandFailed({ message: `Could not remove ${label}: ${errorReason(error)}` });
     })
@@ -201,15 +203,22 @@ const removeStandalone = Effect.fn("jade.workspace.remove.standalone")(function*
   name: string,
   opts: { force: boolean; deleteBranches: boolean }
 ) {
-  const files = yield* Files;
-  const found = yield* attemptOrDie("findStandaloneWorkspaceToRemove", () =>
-    findStandaloneWorkspaceToRemove(context, name, files.backend)
-  );
+  const found = yield* core("findStandaloneWorkspaceToRemove", (b) => findStandaloneWorkspaceToRemove(context, name, b.fs));
   if (!found.ok) return yield* new CommandFailed({ message: found.reason });
-  const { workspace } = found;
+  yield* Effect.annotateCurrentSpan(spanNames({ workspace: name }));
+  yield* removeFoundStandalone(context, found.workspace, name, opts).pipe(withWork({ workspace: name }));
+});
+
+const removeFoundStandalone = Effect.fnUntraced(function* (
+  context: PreHubContext,
+  workspace: StandaloneWorkspace,
+  name: string,
+  opts: { force: boolean; deleteBranches: boolean }
+) {
+  const files = yield* Files;
   const present = [];
   for (const app of workspace.apps) {
-    if (!(yield* orDieWithCause(files.pathExists(app.path)))) continue;
+    if (!(yield* files.pathExists(app.path))) continue;
     if (!app.home) {
       return yield* new CommandFailed({
         message:
@@ -248,7 +257,7 @@ const removeStandalone = Effect.fn("jade.workspace.remove.standalone")(function*
         .map((a) => ({ name: a.name, repo: a.home!, cwd: a.home!, branch: a.branch })),
       opts.force,
       (app, branch) => `git -C ${workspace.apps.find((a) => a.name === app)?.home} branch -D ${branch}`
-    ).pipe(orDieWithCause);
+    );
   } else {
     log.info(`Branches stay in the home clone${workspace.apps.length > 1 ? "s" : ""}; --delete-branches removes them.`);
   }
@@ -275,16 +284,12 @@ export const workspaceRemoveEffect = Effect.fn("jade.workspace.remove")(function
   const name = args.name;
   const deleteBranches = Boolean(args.deleteBranches);
   const force = args.force === true;
-  yield* Effect.annotateCurrentSpan({ "jade.workspace": name, "jade.force": force });
+  yield* Effect.annotateCurrentSpan("jade.force", force);
 
-  const files = yield* Files;
-  const discovery = yield* GitDiscovery;
   const cwd = yield* CurrentDirectory;
-  const location = yield* attemptOrDie("resolveLocation", () =>
-    resolveLocation(args, { fs: files.backend, git: discovery.backend, cwd })
-  );
+  const location = yield* core("resolveLocation", (b) => resolveLocation(args, { fs: b.fs, git: b.discovery, cwd }));
   if (location.stage === "none") {
-    return yield* new CommandFailed({ message: `Not in a jade hub, a git clone, or a folder of clones.` });
+    return yield* new HubNotFound({ message: `Not in a jade hub, a git clone, or a folder of clones.` });
   }
   if (location.stage !== "hub") return yield* removeStandalone(location, name, { force, deleteBranches });
   const hub = location.hub;
@@ -293,16 +298,21 @@ export const workspaceRemoveEffect = Effect.fn("jade.workspace.remove")(function
 
   // The name becomes a path that is removed, so it must be a workspace that exists:
   // '..' would resolve to the hub itself and an absolute path to anywhere.
-  const workspaces = yield* attemptOrDie("listWorktreeDirs", () => listWorktreeDirs(hub, files.backend));
+  const workspaces = yield* core("listWorktreeDirs", (b) => listWorktreeDirs(hub, b.fs));
   if (!workspaces.includes(name)) {
     return yield* new CommandFailed({ message: `Workspace '${name}' not found. See 'jade workspace list'.` });
   }
+  yield* Effect.annotateCurrentSpan(spanNames({ workspace: name }));
+  yield* removeFromHub(hub, name, force, deleteBranches).pipe(withWork({ workspace: name }));
+});
 
+const removeFromHub = Effect.fnUntraced(function* (hub: string, name: string, force: boolean, deleteBranches: boolean) {
+  const files = yield* Files;
   const worktreeDirPath = getWorkspacePath(hub, name);
-  const exists = (path: string) => orDieWithCause(files.pathExists(path));
+  const exists = files.pathExists;
   if (!(yield* exists(worktreeDirPath))) return yield* new CommandFailed({ message: `Workspace '${name}' not found` });
 
-  const bareRepos = yield* attemptOrDie("listBareRepos", () => listBareRepos(hub, files.backend));
+  const bareRepos = yield* core("listBareRepos", (b) => listBareRepos(hub, b.fs));
   const barePath = getBarePath(hub);
   const present: string[] = [];
   for (const appName of bareRepos) {
@@ -334,7 +344,7 @@ export const workspaceRemoveEffect = Effect.fn("jade.workspace.remove")(function
   if (deleteBranches) {
     // Branches are deleted from main's worktree; an app without one has nothing to run git in.
     // When main/ is itself a checkout, git run in main/<app> would delete that repo's branch.
-    const blocked = yield* attemptOrDie("directCheckoutProblem", () => directCheckoutProblem(hub, "main", files.backend));
+    const blocked = yield* core("directCheckoutProblem", (b) => directCheckoutProblem(hub, "main", b.fs));
     if (blocked) log.warn(`Kept every branch: ${blocked}`);
     const apps = [];
     for (const appName of blocked ? [] : bareRepos) {
@@ -347,7 +357,7 @@ export const workspaceRemoveEffect = Effect.fn("jade.workspace.remove")(function
       () => `git -C .bare/<app> branch -D ${name}`,
       `Deleting branch '${name}' in all apps`,
       (app) => app.inMain
-    ).pipe(Effect.mapError((e) => new CommandFailed({ message: `Failed to remove workspace: ${e.cause}` })));
+    ).pipe(mapCallError((error) => new CommandFailed({ message: `Failed to remove workspace: ${error}` })));
   }
 
   outro(leftover.length === 0 ? `Workspace '${name}' removed!` : `Workspace '${name}' removed; its directory was kept`);

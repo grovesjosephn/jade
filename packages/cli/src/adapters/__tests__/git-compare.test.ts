@@ -99,6 +99,15 @@ describe("gitCompareToBase", () => {
     expect(await gitCompareToBase(worktree, "no-such-branch")).toBeNull();
   });
 
+  test("never takes a name that isn't a branch for the commit git could make of it", async () => {
+    const { worktree, branch } = await setup();
+    await commit(worktree, "mine");
+    const sha = (await $`git rev-parse HEAD`.cwd(worktree).text()).trim();
+    for (const name of [`${branch}~0`, `${branch}^{commit}`, `x-1-g${sha.slice(0, 10)}`, `${branch}..${branch}`]) {
+      expect(await gitCompareToBase(worktree, name)).toBeNull();
+    }
+  });
+
   test("falls back to the bare repo's own branch when there's no origin ref", async () => {
     tempDir = await createTempDir();
     const source = join(tempDir.path, "source");

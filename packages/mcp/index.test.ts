@@ -141,15 +141,18 @@ async function makeHub() {
   return hub;
 }
 
-async function connect(hub: string) {
+async function connect(hub: string, env: Record<string, string> = {}) {
   const client = new Client({ name: "test", version: "1" });
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [join(import.meta.dir, "index.ts"), hub],
-    env: { GIT_CONFIG_GLOBAL: "/dev/null" },
+    env: { GIT_CONFIG_GLOBAL: "/dev/null", ...env },
+    stderr: "pipe",
   });
+  let logged = "";
+  transport.stderr!.on("data", (chunk) => (logged += chunk));
   await client.connect(transport);
-  return { client, transport };
+  return { client, transport, logs: () => logged };
 }
 
 async function until(path: string) {
@@ -451,7 +454,8 @@ test("adoption waits for a running jade_new; shutdown and cancellation drop it u
   const hub = await makeHub();
   for (const name of ["one", "two"]) git(hub, "--git-dir=.bare/api", "worktree", "add", "-b", name, `workspace/${name}/api`);
   const checkout = await holdCheckout(hub, "web");
-  const { client, transport } = await connect(hub);
+  const { client, transport, logs } = await connect(hub, { JADE_LOG_LEVEL: "info" });
+  const dropped = () => logs().match(/"command":"mcp jade_doctor_adopt","outcome":"interrupted"/g)?.length ?? 0;
   const marker = (name: string) => Bun.file(join(hub, "workspace", name, ".jade-group.json"));
   try {
     const creating = client.callTool({ name: "jade_new", arguments: { name: "busy", apps: ["web"] } }).catch(() => "closed");
@@ -466,7 +470,8 @@ test("adoption waits for a running jade_new; shutdown and cancellation drop it u
     expect(await cancelled).toBe("cancelled");
     expect(await marker("two").exists()).toBe(false);
     process.kill(transport.pid!, "SIGTERM");
-    await Bun.sleep(100);
+    // Both adoptions are over, the second dropped by the shutdown, before the running write may finish.
+    while (dropped() < 2) await Bun.sleep(10);
     await checkout.release();
     await Promise.all([creating, queued]);
     await until(join(hub, "workspace", "busy", ".jade-group.json"));

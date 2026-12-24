@@ -1,9 +1,8 @@
 import { defineCommand } from "citty";
 import * as Effect from "effect/Effect";
-import { CommandFailed } from "../runtime/errors.ts";
-import { attemptOrDie } from "../runtime/instrument.ts";
+import { CommandFailed, HubNotFound } from "../runtime/errors.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";
-import { Files, Git, GitDiscovery, Worktrees } from "../runtime/services.ts";
+import { core } from "../runtime/services.ts";
 import { select, isCancel } from "@clack/prompts";
 import { canPrompt } from "../adapters/ui.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
@@ -46,25 +45,13 @@ const switchEffect = Effect.fn("jade.switch")(function* (
   state: NavigationState = realNavigationState,
   pick: TargetPicker = clackPicker
 ) {
-  const git = yield* Git;
-  const files = yield* Files;
-  const worktrees = yield* Worktrees;
-  const discovery = yield* GitDiscovery;
   const refuse = (message: string) => new CommandFailed({ message });
 
   // No intro/outro: with the wrapper missing, stdout is the path and nothing else.
-  const provider = yield* attemptOrDie("resolveNavigation", () =>
-    resolveNavigation(args, {
-      git: git.backend,
-      fs: files.backend,
-      listWorktrees: worktrees.lister,
-      cwd,
-      discovery: discovery.backend,
-    })
-  );
-  if (!provider) return yield* refuse(NOWHERE);
+  const provider = yield* core("resolveNavigation", (b) => resolveNavigation(args, { ...b, cwd }));
+  if (!provider) return yield* new HubNotFound({ message: NOWHERE });
 
-  const targets = yield* attemptOrDie("listTargets", () => provider.listTargets());
+  const targets = yield* core("listTargets", () => provider.listTargets());
   const here = locateTarget(targets, cwd)?.target.name ?? null;
 
   let spec = typeof args.target === "string" && args.target ? args.target : null;
@@ -76,7 +63,7 @@ const switchEffect = Effect.fn("jade.switch")(function* (
       );
     }
     if (targets.length === 0) return yield* refuse("There is nothing to switch to.");
-    spec = yield* attemptOrDie("pick", () => pick(targets, here));
+    spec = yield* core("pick", () => pick(targets, here));
     // Dismissing the picker isn't an error.
     if (!spec) return yield* new CommandFailed({ message: "", silent: true, exitCode: 0 });
   }

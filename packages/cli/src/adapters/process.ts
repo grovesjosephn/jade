@@ -14,6 +14,7 @@ import * as Metric from "effect/Metric";
 import { currentAmbient } from "../runtime/ambient.ts";
 import { Instrumented, runAmbient } from "../runtime/instrument.ts";
 import { metrics } from "../runtime/observability.ts";
+import { CurrentRun, workAttributes } from "../runtime/run-context.ts";
 
 export interface ProcessResult {
   stdout: string;
@@ -27,7 +28,47 @@ export interface ProcessOptions {
   env?: Record<string, string | undefined>;
   /** Kills the child (SIGTERM) when aborted */
   signal?: AbortSignal;
+  /** Non-zero exits that are answers, not failures; only logs, spans and metrics look at it */
+  expected?: ExpectedExit;
 }
+
+/**
+ * Says whether a non-zero exit is an ordinary answer to the question asked
+ * ("no such ref", "not an ancestor"). Declare it on calls that ask a question,
+ * and only for the exit that means "no": git answers most of them with 1 and
+ * keeps 128 for real errors. `exits` and `exitSaying` build one.
+ */
+export type ExpectedExit = (result: ProcessResult) => boolean;
+
+/** These exit codes are answers: `expected: exits(1)` */
+export const exits =
+  (...codes: number[]): ExpectedExit =>
+  (r) =>
+    codes.includes(r.exitCode);
+
+/** For a program that uses one code for the answer and for real errors: this code, with this on stderr */
+export const exitSaying =
+  (code: number, stderr: RegExp): ExpectedExit =>
+  (r) =>
+    r.exitCode === code && stderr.test(r.stderr);
+
+type Outcome = "ok" | "expected_nonzero" | "nonzero" | "spawn_failed" | "killed";
+
+function outcomeOf(result: ProcessResult, expected: ExpectedExit | undefined): Outcome {
+  if (result.exitCode === 0) return "ok";
+  if (expected?.(result)) return "expected_nonzero";
+  return result.exitCode === 127 ? "spawn_failed" : "nonzero";
+}
+
+/**
+ * What a program that failed ends its span with, so the span has error status
+ * although `runProcessEffect` itself succeeds. A tag and nothing else: no argv
+ * or stderr.
+ */
+const FAILURES = {
+  nonzero: { _tag: "UnexpectedExit" },
+  spawn_failed: { _tag: "SpawnFailed" },
+} as const;
 
 /**
  * Resolve a program once: an explicit override from the environment, else the
@@ -58,13 +99,14 @@ const KNOWN_SUBCOMMANDS: Record<string, ReadonlySet<string>> = {
   ]),
   gh: new Set(["api", "auth", "pr", "repo"]),
   herdr: new Set(["pane", "tab", "workspace"]),
-  hc: new Set(["get", "kill", "list", "read", "send", "start", "wait"]),
-  tmux: new Set(["attach-session", "has-session", "new-session", "new-window", "send-keys", "switch-client"]),
+  hc: new Set(["get", "kill", "ls", "read", "rm", "run", "send", "wait"]),
+  tmux: new Set(["attach-session", "has-session", "new-session", "new-window", "select-window", "switch-client"]),
+  rex: new Set(["client", "do", "ls", "new", "window"]),
 };
 
 /**
  * The subcommand of a program jade drives (`git worktree`, `gh repo`), past
- * git's `-c key=value` and `-C dir`, when it's one of KNOWN_SUBCOMMANDS;
+ * git's `-c key=value` and `-C dir` (and Rex's `-C client`), when it's one of KNOWN_SUBCOMMANDS;
  * otherwise undefined. Never any other argument.
  */
 function subcommandOf(program: string, args: string[]): string | undefined {
@@ -119,12 +161,13 @@ async function spawnCapture(
 }
 
 /**
- * `runProcess` as an Effect: a `process.<program>` span (program, subcommand
- * and exit code as attributes, never the full argv, which can hold URLs and
- * paths), a `jade_process_total` count and duration, and interruption killing
- * the child. Like `runProcess` it never fails: a non-zero exit is a result.
- * With `Instrumented` off there is no span, count or log line, only the
- * spawn and its interruption.
+ * `runProcess` as an Effect: a `process.<program>` span (program, subcommand,
+ * exit code, outcome, app and workspace as attributes, never the full argv,
+ * which can hold URLs and paths), its metrics, a log line, and interruption
+ * killing the child. Like `runProcess` it never fails: a non-zero exit is a
+ * result. One `opts.expected` doesn't cover ends the span as an error and logs
+ * at warn; the caller still gets the result either way. With `Instrumented`
+ * off there is no span, count or log line, only the spawn and its interruption.
  */
 export function runProcessEffect(
   bin: string,
@@ -140,34 +183,56 @@ export function runProcessEffect(
     if (!Context.get(context, Instrumented)) return spawn;
     const program = programName(bin);
     const subcommand = subcommandOf(program, args);
+    const run = Context.get(context, CurrentRun);
+    // JADE_GIT_BIN and the like can name any file, so a label is one of a fixed set.
+    const labels = { program: Object.hasOwn(KNOWN_SUBCOMMANDS, program) ? program : "other", subcommand: subcommand ?? "other" };
+    const command = run?.command ?? "none";
+    let result: ProcessResult | undefined;
+    let outcome: Outcome = "killed";
     return spawn.pipe(
-      Effect.tap((r) => Effect.annotateCurrentSpan("process.exit_code", r.exitCode)),
-      Effect.onExit((exit) => {
-        const outcome = Exit.isSuccess(exit)
-          ? exit.value.exitCode === 0
-            ? "ok"
-            : exit.value.exitCode === 127
-              ? "spawn_failed"
-              : "nonzero"
-          : "killed";
+      Effect.flatMap((r) => {
+        result = r;
+        outcome = outcomeOf(r, opts.expected);
+        const failure = outcome === "nonzero" || outcome === "spawn_failed" ? FAILURES[outcome] : undefined;
+        return Effect.annotateCurrentSpan({ "process.exit_code": r.exitCode, "process.outcome": outcome }).pipe(
+          Effect.andThen(failure ? Effect.fail(failure) : Effect.succeed(r))
+        );
+      }),
+      Effect.onExit(() => {
+        const elapsed = Date.now() - started;
+        const failure = outcome === "nonzero" || outcome === "spawn_failed" ? FAILURES[outcome] : undefined;
+        if (run) {
+          run.processes++;
+          run.processMs += elapsed;
+          if (failure) run.unexpected++;
+        }
         return Effect.all([
-          Metric.update(Metric.withAttributes(metrics.processes, { program, outcome }), 1),
-          Metric.update(Metric.withAttributes(metrics.processDuration, { program }), Date.now() - started),
-          Effect.logDebug("ran", program, subcommand ?? "").pipe(
+          Metric.update(Metric.withAttributes(metrics.processes, { command, ...labels, outcome }), 1),
+          Metric.update(Metric.withAttributes(metrics.processDuration, labels), elapsed),
+          failure
+            ? Metric.update(Metric.withAttributes(metrics.errors, { command, tag: failure._tag }), 1)
+            : Effect.void,
+          Effect.logWithLevel(failure ? "Warn" : "Debug")("ran", program, subcommand ?? "").pipe(
             Effect.annotateLogs({
               program,
               subcommand: subcommand ?? "",
               outcome,
-              exit_code: Exit.isSuccess(exit) ? exit.value.exitCode : -1,
-              duration_ms: Date.now() - started,
+              exit_code: result?.exitCode ?? -1,
+              duration_ms: elapsed,
             })
           ),
         ]);
       }),
       Effect.withSpan(`process.${program}`, {
         kind: "client",
-        attributes: { "process.program": program, ...(subcommand ? { "process.subcommand": subcommand } : {}) },
-      })
+        attributes: {
+          "process.program": program,
+          ...(subcommand ? { "process.subcommand": subcommand } : {}),
+          ...workAttributes(context, "jade."),
+        },
+      }),
+      // The failure was for the span; the caller gets the result it always did.
+      Effect.catch(() => Effect.succeed(result!))
     );
   });
 }

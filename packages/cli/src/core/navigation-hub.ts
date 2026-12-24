@@ -1,9 +1,9 @@
 import { realpath } from "fs/promises";
 import { resolve } from "path";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
+import { type GitBackend, type WorktreeStatus, realGitBackend } from "../adapters/git-backend.ts";
 import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
-import { type WorktreeLister, realWorktreeLister } from "../adapters/git-worktrees.ts";
+import { type WorktreeLister, isWorktreeOf, realWorktreeLister } from "../adapters/git-worktrees.ts";
 import { getAppNames, readConfig } from "./config.ts";
 import { resolveLocation } from "./context.ts";
 import { getBarePath, getWorkspacePath, listBareRepos, listWorktreeDirs } from "./layout.ts";
@@ -15,6 +15,7 @@ import {
   unmanagedTargetName,
 } from "./navigation.ts";
 import { createStandaloneNavigation } from "./navigation-standalone.ts";
+import { inWork } from "../runtime/run-context.ts";
 
 export interface HubNavigationDeps {
   /** Restrict listing to these exact app names. */
@@ -56,26 +57,47 @@ function createHubNavigation(hub: string, deps: HubNavigationDeps = {}): Navigat
   const real = deps.realpath ?? realpath;
   const hubPath = resolve(hub);
 
-  async function readApp(name: string, path: string, known?: { branch?: string; head?: string; detached?: boolean }): Promise<NavigationApp> {
-    let branch: string | null = known?.branch ?? null;
-    let detached = known?.detached ?? false;
-    if (!known) {
-      try {
-        const current = await git.currentBranch(path);
-        if (current === "HEAD") detached = true;
-        else branch = current;
-      } catch {
-        branch = null;
-      }
-    }
-    let dirty = false;
-    try {
-      const s = await git.status(path);
-      dirty = s.staged + s.unstaged + s.untracked > 0;
-    } catch {
-      // unreadable counts as clean; the branch column shows it's unreadable
-    }
-    return { name, path, branch, detached, ...(known?.head ? { head: known.head.slice(0, 7) } : {}), dirty };
+  const isDirty = (s: WorktreeStatus) => s.staged + s.unstaged + s.untracked > 0;
+  // unreadable counts as clean; the branch column shows it's unreadable
+  const readDirty = (path: string) => git.status(path).then(isDirty, () => false);
+
+  /** One app's worktree in each of `workspaceNames`, by workspace name */
+  async function readApp(app: string, workspaceNames: string[]): Promise<Map<string, NavigationApp>> {
+    const bareRepoPath = resolve(getBarePath(hubPath), app);
+    const checkouts = await Promise.all(
+      workspaceNames.map(async (workspace) => {
+        const path = resolve(getWorkspacePath(hubPath, workspace), app);
+        const state = await inWork({ workspace, app }, () => git.checkoutState(path).catch(() => null));
+        // The bare repo's refs say nothing about a separate clone's branch.
+        const full = state?.branch && (await isWorktreeOf(bareRepoPath, path, fs)) ? state.branch : null;
+        return { workspace, path, state, full };
+      })
+    );
+    // One call names the branches of all the app's worktrees.
+    const branches = [...new Set(checkouts.flatMap((c) => c.full ?? []))];
+    const known =
+      branches.length > 0
+        ? await inWork({ app }, () => git.branchNames(bareRepoPath, branches).catch(() => null))
+        : null;
+
+    const read = async ({ path, state, full }: (typeof checkouts)[number]): Promise<NavigationApp> => {
+      const branch = (full && known?.names.get(full)) || (await git.currentBranch(path).catch(() => null));
+      const detached = branch === "HEAD";
+      return {
+        name: app,
+        path,
+        branch: detached ? null : branch,
+        detached,
+        dirty: state ? isDirty(state.tree) : await readDirty(path),
+      };
+    };
+    return new Map(
+      await Promise.all(
+        checkouts.map((c) =>
+          inWork({ workspace: c.workspace, app }, async () => [c.workspace, await read(c)] as const)
+        )
+      )
+    );
   }
 
   return {
@@ -86,26 +108,34 @@ function createHubNavigation(hub: string, deps: HubNavigationDeps = {}): Navigat
       const apps = (await orderedApps(hubPath, fs)).filter((app) => !deps.apps || deps.apps.includes(app));
       const workspaceNames = await listWorktreeDirs(hubPath, fs);
 
-      const workspaces: NavigationTarget[] = await Promise.all(
-        workspaceNames.map(async (name) => {
-          const path = getWorkspacePath(hubPath, name);
-          const present: string[] = [];
-          for (const app of apps) if (await fs.pathExists(resolve(path, app))) present.push(app);
-          return {
-            name,
-            path,
-            kind: name === "main" ? ("default" as const) : ("workspace" as const),
-            apps: await Promise.all(present.map((app) => readApp(app, resolve(path, app)))),
-          };
-        })
-      );
+      const present = async (app: string) => {
+        const found: string[] = [];
+        for (const name of workspaceNames) {
+          if (await fs.pathExists(resolve(getWorkspacePath(hubPath, name), app))) found.push(name);
+        }
+        return found;
+      };
+      const [checkouts, listed] = await Promise.all([
+        Promise.all(apps.map(async (app) => readApp(app, await present(app)))),
+        Promise.all(
+          apps.map(async (app) => ({
+            app,
+            worktrees: await inWork({ app }, () => listWorktrees(resolve(getBarePath(hubPath), app))),
+          }))
+        ),
+      ]);
+      const workspaces: NavigationTarget[] = workspaceNames.map((name) => ({
+        name,
+        path: getWorkspacePath(hubPath, name),
+        kind: name === "main" ? "default" : "workspace",
+        apps: checkouts.flatMap((byWorkspace) => byWorkspace.get(name) ?? []),
+      }));
 
       const hubSpellings = [hubPath, await real(hubPath).catch(() => hubPath)];
       const taken = new Set(workspaces.map((w) => w.name));
       const unmanaged: NavigationTarget[] = [];
 
-      for (const app of apps) {
-        const worktrees = await listWorktrees(resolve(getBarePath(hubPath), app));
+      for (const { app, worktrees } of listed) {
         for (const wt of worktrees) {
           if (wt.bare || wt.prunable) continue;
           if (isManagedWorktreePath(hubSpellings, app, wt.path, workspaceNames)) continue;
@@ -116,7 +146,16 @@ function createHubNavigation(hub: string, deps: HubNavigationDeps = {}): Navigat
             name,
             path: wt.path,
             kind: "unmanaged",
-            apps: [await readApp(app, wt.path, { branch: wt.branch, head: wt.head, detached: wt.detached })],
+            apps: [
+              {
+                name: app,
+                path: wt.path,
+                branch: wt.branch ?? null,
+                detached: wt.detached,
+                ...(wt.head ? { head: wt.head.slice(0, 7) } : {}),
+                dirty: await inWork({ app }, () => readDirty(wt.path)),
+              },
+            ],
           });
         }
       }
