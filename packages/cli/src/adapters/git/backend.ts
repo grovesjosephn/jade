@@ -15,24 +15,10 @@ export interface WorktreeStatus {
   untracked: number;
 }
 
-export interface WorktreeAddOptions {
-  /** Start point for a branch that doesn't exist yet locally or on origin */
-  from?: string;
-  /**
-   * When the branch can't be used as-is (checked out in another worktree, or a
-   * name clash like test vs test/x): "suffix" (the default) creates
-   * `<branch>-<hash>` instead and returns that name; "refuse" throws.
-   */
-  onConflict?: "suffix" | "refuse";
-}
-
-export interface WorktreeRemoveOptions {
-  /** Remove the worktree even if it has uncommitted changes (`git worktree remove --force`) */
-  force?: boolean;
-}
-
-import type { BaseComparison, CheckoutHazard, CheckoutState } from "./worktrees.ts";
-import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./import.ts";
+import type { BaseComparison } from "./compare.ts";
+import type { CheckoutHazard, CheckoutState, WorktreeAddOptions, WorktreeRemoveOptions } from "./worktrees.ts";
+import type { ImportSource, CarriedWork, SourceRemote } from "./import.ts";
+import type { ImportCheck } from "./import-check.ts";
 
 export interface GitBackend {
   cloneBare(url: string, destPath: string): Promise<void>;
@@ -95,33 +81,31 @@ export interface GitBackend {
 
 import {
   gitCheckoutState,
-  gitCloneBare,
-  gitCloneRepo,
-  gitGetDefaultBranch,
   gitWorktreeAdd,
   gitWorktreeList,
   gitWorktreeRemove,
   gitCheckout,
-  gitCurrentBranch,
   gitCheckoutHazard,
   gitStatus,
-  gitDeleteBranch,
-  gitHasLocalBranch,
+} from "./worktrees.ts";
+import {
+  gitCloneBare,
+  gitCloneRepo,
   gitRemoveBareRepo,
   gitFetch,
   gitPullFF,
   gitMergeBranch,
-  gitListBranches,
   gitFastForwardToOrigin,
   gitInitRepo,
   gitHasOrigin,
   gitOrigin,
-  gitCompareToBase,
   gitOriginUrl,
-  gitUnpushedBranches,
   gitPublish,
-} from "./worktrees.ts";
-import { gitCarryWork, gitCheckImport, gitImportBare, gitInspectImportSource, gitSourceHasBranch } from "./import.ts";
+} from "./remotes.ts";
+import { gitGetDefaultBranch, gitCurrentBranch, gitDeleteBranch, gitHasLocalBranch, gitListBranches } from "./refs.ts";
+import { gitCompareToBase, gitUnpushedBranches } from "./compare.ts";
+import { gitCarryWork, gitImportBare, gitInspectImportSource, gitSourceHasBranch } from "./import.ts";
+import { gitCheckImport } from "./import-check.ts";
 
 /**
  * Real git backend — delegates to the actual git utilities.

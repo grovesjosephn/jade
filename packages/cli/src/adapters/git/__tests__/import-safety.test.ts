@@ -3,7 +3,7 @@ import { chmod } from "fs/promises";
 import { existsSync, realpathSync } from "fs";
 import { join } from "path";
 import { $ } from "bun";
-import { gitCheckImport } from "../import.ts";
+import { gitCheckImport } from "../import-check.ts";
 import { realGitProcessRunner } from "../process.ts";
 import { importBlockers } from "../../../core/import-check.ts";
 import { createLocalGitRepo, createTempDir } from "../../../test/helpers.ts";

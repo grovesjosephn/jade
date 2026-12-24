@@ -1,13 +1,8 @@
 import { mkdir, rm } from "fs/promises";
 import { join } from "path";
-import type { BaseComparison, CheckoutHazard, CheckoutState } from "../adapters/git/worktrees.ts";
-import type {
-  GitBackend,
-  WorktreeAddOptions,
-  WorktreeInfo,
-  WorktreeRemoveOptions,
-  WorktreeStatus,
-} from "../adapters/git/backend.ts";
+import type { BaseComparison } from "../adapters/git/compare.ts";
+import type { GitBackend, WorktreeInfo, WorktreeStatus } from "../adapters/git/backend.ts";
+import type { CheckoutHazard, CheckoutState, WorktreeAddOptions, WorktreeRemoveOptions } from "../adapters/git/worktrees.ts";
 import type { ImportSource, SourceRemote } from "../adapters/git/import.ts";
 
 /**

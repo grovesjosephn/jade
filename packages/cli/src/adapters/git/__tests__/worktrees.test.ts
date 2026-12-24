@@ -1,18 +1,14 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { $ } from "bun";
+import { gitCloneBare } from "../remotes.ts";
+import { gitGetDefaultBranch, gitCurrentBranch } from "../refs.ts";
 import {
-  gitCloneBare,
-  gitGetDefaultBranch,
   gitWorktreeAdd,
   gitWorktreeList,
   gitWorktreeRemove,
   isBranchCheckedOutInWorktree,
-  generateUniqueBranchName,
   gitCheckout,
-  gitCurrentBranch,
-  gitDeleteBranch,
-  gitRemoveBareRepo,
   gitStatus,
   parseStatusPorcelain,
 } from "../worktrees.ts";
@@ -30,43 +26,6 @@ describe("git", () => {
     if (tempDir) await tempDir.cleanup();
   });
 
-  test("gitCloneBare clones local repo into bare repo", async () => {
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await gitCloneBare(sourceRepo, barePath);
-    const worktrees = await gitWorktreeList(barePath);
-    expect(worktrees.length).toBeGreaterThanOrEqual(0);
-  });
-
-  test("gitCloneBare sets the origin fetch refspec", async () => {
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await gitCloneBare(sourceRepo, barePath);
-
-    const refspec = await $`git config --get remote.origin.fetch`.cwd(barePath).text();
-    expect(refspec.trim()).toBe("+refs/heads/*:refs/remotes/origin/*");
-  });
-
-  test("gitCloneBare populates refs/remotes/origin so upstreams can resolve", async () => {
-    // The refspec alone leaves refs/remotes/origin/* empty until something
-    // fetches — which is what makes --set-upstream-to=origin/<branch> resolve.
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await gitCloneBare(sourceRepo, barePath);
-
-    // Bun's shell parser chokes on an unquoted `%(refname)`.
-    const refs = await $`git for-each-ref refs/remotes/origin --format="%(refname)"`
-      .cwd(barePath)
-      .text();
-    expect(refs.trim().length).toBeGreaterThan(0);
-  });
-
   test("gitWorktreeAdd sets an upstream on the worktree branch", async () => {
     tempDir = await createTempDir();
     const sourceRepo = join(tempDir.path, "source");
@@ -81,16 +40,6 @@ describe("git", () => {
       .cwd(worktreePath)
       .text();
     expect(upstream.trim()).toBe(`origin/${defaultBranch}`);
-  });
-
-  test("gitGetDefaultBranch detects default branch", async () => {
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await createBareClone(sourceRepo, barePath);
-    const branch = await gitGetDefaultBranch(barePath);
-    expect(["main", "master"]).toContain(branch);
   });
 
   test("gitWorktreeAdd creates worktree on existing branch", async () => {
@@ -186,16 +135,6 @@ describe("git", () => {
     expect(notCheckedOut).toBe(false);
   });
 
-  test("generateUniqueBranchName returns base-hash format", async () => {
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await createBareClone(sourceRepo, barePath);
-    const name = await generateUniqueBranchName(barePath, "feat");
-    expect(name).toMatch(/^feat-[a-f0-9]{7}$/);
-  });
-
   test("gitCheckout switches branch", async () => {
     tempDir = await createTempDir();
     const sourceRepo = join(tempDir.path, "source");
@@ -224,48 +163,6 @@ describe("git", () => {
     await gitCheckout(wtPath, "feat-create", true);
     const current = await gitCurrentBranch(wtPath);
     expect(current).toBe("feat-create");
-  });
-
-  test("gitCurrentBranch returns current branch name", async () => {
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await createBareClone(sourceRepo, barePath);
-    const defaultBranch = await gitGetDefaultBranch(barePath);
-    const wtPath = join(tempDir.path, "wt");
-    await gitWorktreeAdd(barePath, wtPath, defaultBranch);
-    const current = await gitCurrentBranch(wtPath);
-    expect(current).toBe(defaultBranch);
-  });
-
-  test("gitDeleteBranch deletes a branch", async () => {
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await createBareClone(sourceRepo, barePath);
-    const defaultBranch = await gitGetDefaultBranch(barePath);
-    const mainWt = join(tempDir.path, "main");
-    const featWt = join(tempDir.path, "feat");
-    await gitWorktreeAdd(barePath, mainWt, defaultBranch);
-    await gitWorktreeAdd(barePath, featWt, "to-delete");
-    // Must remove the worktree before the branch can be deleted
-    await gitWorktreeRemove(barePath, featWt);
-    await gitDeleteBranch(mainWt, "to-delete");
-    const list = await gitWorktreeList(barePath);
-    expect(list.some((w) => w.branch === "to-delete")).toBe(false);
-  });
-
-  test("gitRemoveBareRepo removes bare repo directory", async () => {
-    tempDir = await createTempDir();
-    const sourceRepo = join(tempDir.path, "source");
-    await createLocalGitRepo(sourceRepo);
-    const barePath = join(tempDir.path, "bare");
-    await createBareClone(sourceRepo, barePath);
-    await gitRemoveBareRepo(barePath);
-    const exists = await Bun.file(join(barePath, "HEAD")).exists();
-    expect(exists).toBe(false);
   });
 
   test("gitCheckout on a nonexistent branch throws a GitError with structured fields", async () => {

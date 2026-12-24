@@ -5,7 +5,7 @@ import { $ } from "bun";
 import * as Effect from "effect/Effect";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
 import { realGitBackend } from "../../adapters/git/backend.ts";
-import { gitCloneBare } from "../../adapters/git/worktrees.ts";
+import { gitCloneBare } from "../../adapters/git/remotes.ts";
 import { classifyRepo } from "../../adapters/git/discovery.ts";
 import { createLocalGitRepo, createTempDir, type TempDir } from "../../test/helpers.ts";
 import { collectApps, type AppReport } from "../health.ts";

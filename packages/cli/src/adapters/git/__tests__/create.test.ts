@@ -2,13 +2,9 @@ import { describe, test, expect, afterEach, beforeEach } from "bun:test";
 import { join } from "path";
 import { existsSync } from "fs";
 import { $ } from "bun";
-import {
-  gitHasOrigin,
-  gitInitRepo,
-  gitPublish,
-  gitUnpushedBranches,
-  gitWorktreeAdd,
-} from "../worktrees.ts";
+import { gitHasOrigin, gitInitRepo, gitPublish } from "../remotes.ts";
+import { gitUnpushedBranches } from "../compare.ts";
+import { gitWorktreeAdd } from "../worktrees.ts";
 import { createTempDir } from "../../../test/helpers.ts";
 
 /**

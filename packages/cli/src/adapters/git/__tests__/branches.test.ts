@@ -1,7 +1,9 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { $ } from "bun";
-import { gitFastForwardToOrigin, gitFetch, gitListBranches, gitWorktreeAdd, resolveStartPoint } from "../worktrees.ts";
+import { gitFastForwardToOrigin, gitFetch } from "../remotes.ts";
+import { gitListBranches, resolveStartPoint } from "../refs.ts";
+import { gitWorktreeAdd } from "../worktrees.ts";
 import { createTempDir, createLocalGitRepo, createBareClone } from "../../../test/helpers.ts";
 
 /**

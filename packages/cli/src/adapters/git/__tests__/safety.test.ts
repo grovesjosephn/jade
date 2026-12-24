@@ -2,7 +2,8 @@ import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { existsSync } from "fs";
 import { $ } from "bun";
-import { gitGetDefaultBranch, gitWorktreeAdd, gitWorktreeList, gitWorktreeRemove } from "../worktrees.ts";
+import { gitGetDefaultBranch } from "../refs.ts";
+import { gitWorktreeAdd, gitWorktreeList, gitWorktreeRemove } from "../worktrees.ts";
 import { createTempDir, createBareClone } from "../../../test/helpers.ts";
 
 /**
