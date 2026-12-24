@@ -1,5 +1,5 @@
-import { doctorWorkspace } from "../cli/src/commands/doctor.ts";
 import { resolveContext } from "../cli/src/core/context.ts";
+import { doctorWorkspace } from "../cli/src/core/doctor.ts";
 import { listWorktreeDirs } from "../cli/src/core/hub-scan.ts";
 import { resolveWorkspace } from "../cli/src/core/workspace.ts";
 import { planAdoption, writeAdoption } from "../cli/src/core/workspace-adopt.ts";

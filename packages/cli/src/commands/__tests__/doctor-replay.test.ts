@@ -12,7 +12,8 @@ import { readWorkspaceMeta } from "../../core/workspace-meta.ts";
 import { runJade } from "../../runtime/runtime.ts";
 import { createBareClone, createLocalGitRepo, createTempDir, withCapturedConsole } from "../../test/helpers.ts";
 import { createMockGitBackend } from "../../test/mock-git-backend.ts";
-import { doctorEffect, makeDoctorCommand, type DoctorEntry, type DoctorReport } from "../doctor.ts";
+import type { DoctorEntry, DoctorReport } from "../../core/doctor.ts";
+import { doctorEffect, makeDoctorCommand } from "../doctor.ts";
 
 const apps = ["alpha", "beta"] as const;
 type App = (typeof apps)[number];

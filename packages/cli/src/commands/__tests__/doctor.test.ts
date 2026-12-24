@@ -1,7 +1,8 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { writeFile, mkdir, rm } from "fs/promises";
 import { join } from "path";
-import { doctorWorkspace, makeDoctorCommand } from "../doctor.ts";
+import { doctorWorkspace } from "../../core/doctor.ts";
+import { makeDoctorCommand } from "../doctor.ts";
 import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import { expectsExit, withCapturedConsole } from "../../test/helpers.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";

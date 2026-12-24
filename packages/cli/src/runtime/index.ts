@@ -33,7 +33,7 @@
  * - Programs: the `*Effect` workflows below (list, status, doctor, workspace
  *   new/remove; each the command's work without its printing) and the
  *   services are the supported surface. The Promise functions MCP already imports
- *   (core/context.ts, commands/doctor.ts `doctorWorkspace`, ...) keep their
+ *   (core/context.ts, core/doctor.ts `doctorWorkspace`, ...) keep their
  *   signatures; called inside `runJade` they're traced under its span.
  */
 export {
@@ -96,10 +96,6 @@ export {
   /** @public */ listEffect,
   /** @public */ type ListJson,
 } from "../commands/list.ts";
-export {
-  /** @public */ doctorEffect,
-  /** @public */ type DoctorReport,
-} from "../commands/doctor.ts";
 export {
   /** @public */ workspaceNewEffect,
   /** @public */ type WorkspaceNewArgs,

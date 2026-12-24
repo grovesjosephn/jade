@@ -1,5 +1,5 @@
-import { doctorWorkspace } from "../cli/src/commands/doctor.ts";
 import { resolveContext, resolveLocation } from "../cli/src/core/context.ts";
+import { doctorReport, doctorTargets, doctorWorkspace } from "../cli/src/core/doctor.ts";
 import { listBareRepos, listWorktreeDirs } from "../cli/src/core/hub-scan.ts";
 import { locateTarget } from "../cli/src/core/navigation.ts";
 import { resolveNavigation } from "../cli/src/core/navigation-hub.ts";
@@ -33,16 +33,14 @@ export async function doctor({ cwd, git, fs, config: configFile, discovery }: Pr
   const context = await resolveContext(cwd, { fs, git: discovery });
   if (context.stage !== "hub") throw requestError("Doctor requires a Jade hub.");
   const { hub } = context;
-  const available = await listWorktreeDirs(hub, fs);
-  const target = name ?? context.workspace;
-  if (target && !available.includes(target)) throw requestError(`Workspace '${target}' not found`);
-  const workspaces = target ? [target] : available;
+  const targets = doctorTargets(await listWorktreeDirs(hub, fs), name, context.workspace);
+  if ("unknown" in targets) throw requestError(`Workspace '${targets.unknown}' not found`);
   const config = await configFile.readConfig(hub);
   const entries = [];
-  for (const workspace of workspaces) {
+  for (const workspace of targets.workspaces) {
     entries.push(...await doctorWorkspace(hub, workspace, git, fs, config, { dryRun: true, addMissing: false, adopt }));
   }
-  return { hub, root: hub, workspaces, groups: workspaces, dryRun: true, entries };
+  return doctorReport(hub, targets.workspaces, true, entries);
 }
 
 export async function status(project: Project, name?: string, summary = false) {

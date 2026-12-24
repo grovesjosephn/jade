@@ -9,7 +9,7 @@ import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import { makeWorkspaceRemoveCommand } from "../workspace/remove.ts";
 import { makeWorkspaceUpdateCommand } from "../workspace/update.ts";
 import { makeUpdateCommand } from "../update.ts";
-import { doctorWorkspace } from "../doctor.ts";
+import { doctorWorkspace } from "../../core/doctor.ts";
 import { expectsExit } from "../../test/helpers.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { realConfigBackend } from "../../core/config-backend.ts";
