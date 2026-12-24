@@ -79,16 +79,17 @@ export async function gitCompareToBase(cwd: string, baseBranch: string): Promise
  */
 export async function gitUnpushedBranches(bareRepoPath: string): Promise<string[]> {
   const { stdout } = await realGitProcessRunner.run(
-    ["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+    // Full names: `:short` prints "heads/x" when a tag is also called x
+    ["for-each-ref", "--format=%(refname)", "refs/heads"],
     { cwd: bareRepoPath }
   );
   const unpushed: string[] = [];
-  for (const branch of stdout.split("\n").map((l) => l.trim()).filter(Boolean)) {
+  for (const ref of stdout.split("\n").map((l) => l.trim()).filter(Boolean)) {
     const { stdout: ahead } = await realGitProcessRunner.run(
-      ["rev-list", "--max-count=1", `refs/heads/${branch}`, "--not", "--remotes"],
+      ["rev-list", "--max-count=1", ref, "--not", "--remotes"],
       { cwd: bareRepoPath }
     );
-    if (ahead.trim()) unpushed.push(branch);
+    if (ahead.trim()) unpushed.push(ref.replace(/^refs\/heads\//, ""));
   }
   return unpushed;
 }

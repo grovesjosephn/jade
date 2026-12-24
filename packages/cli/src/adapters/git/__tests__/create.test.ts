@@ -108,6 +108,12 @@ describe("local-first repos", () => {
     expect(await gitUnpushedBranches(bare)).toEqual(["main"]);
   });
 
+  test("a tag with the branch's name doesn't break the unpushed check", async () => {
+    const { bare } = await created();
+    await $`git tag main main`.cwd(bare).quiet();
+    expect(await gitUnpushedBranches(bare)).toEqual(["main"]);
+  });
+
   test("a failed push removes origin again, so publish can be retried", async () => {
     const { bare } = await created();
     await expect(gitPublish(bare, join(tempDir.path, "does-not-exist.git"), ["main"])).rejects.toThrow();
