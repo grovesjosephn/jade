@@ -13,27 +13,37 @@
     "packages/cli/src/core/context.ts": {
       "name": "Detect workspace context",
       "description": "Inspects nearby repositories and directories to identify a hub, standalone workspace or home clone.",
-      "sha": "a0677e2ea367"
+      "sha": "71feddc3b5ad"
     },
     "packages/cli/src/core/create-app.ts": {
-      "name": "Local repository setup",
-      "description": "Creates a local app and selects which workspaces receive it.",
-      "sha": "17622395b0b8"
+      "name": "Local app creation",
+      "description": "Creates a local-only app, adds it to main and chosen workspaces, and publishes it when asked.",
+      "sha": "f670a3ae5fc4"
     },
     "packages/cli/src/core/diagnostics.ts": {
       "name": "Diagnostic messages",
       "description": "Defines Jade diagnostics and extracts readable reasons from failures.",
       "sha": "25eb047f8f12"
     },
+    "packages/cli/src/core/doctor.ts": {
+      "name": "Workspace diagnosis and repair",
+      "description": "Diagnoses workspaces and applies safe fixes one at a time, for jade doctor and the MCP server.",
+      "sha": "abeb1fe03f29"
+    },
     "packages/cli/src/core/env.ts": {
       "name": "Shared environment files",
-      "description": "Locates shared environment directories and copies files between them and app checkouts.",
-      "sha": "b9ff3f8522f1"
+      "description": "Copies, repairs and adopts per-app .env files between the hub store and worktrees.",
+      "sha": "54483b0beaa3"
     },
     "packages/cli/src/core/health.ts": {
       "name": "App health checks",
-      "description": "Collects branch drift and worktree state concurrently for status and doctor.",
-      "sha": "fb980a0a03fc"
+      "description": "Collects each app's branch, changes, .env and remote state, and lists what needs attention.",
+      "sha": "c088364ff6f7"
+    },
+    "packages/cli/src/core/hub-scan.ts": {
+      "name": "Scan hub contents",
+      "description": "Lists apps and workspaces on disk and detects Git checkouts jade did not make.",
+      "sha": "2ad400c11925"
     },
     "packages/cli/src/core/hub.ts": {
       "name": "Choose the hub",
@@ -41,34 +51,44 @@
       "sha": "4c9c1882e72f"
     },
     "packages/cli/src/core/import-check.ts": {
-      "name": "Import safety checks",
-      "description": "Separates source-only work that blocks cleanup from extra files worth reviewing.",
-      "sha": "783184fe16c5"
+      "name": "Import safety report",
+      "description": "Words an import comparison as blockers that exist only in the source and notes about uncopied files.",
+      "sha": "5a853d05c226"
+    },
+    "packages/cli/src/core/import.ts": {
+      "name": "Import existing clone",
+      "description": "Plans and copies a clone into the hub as an app, carrying uncommitted work, with undo on failure.",
+      "sha": "5efd8d0dc5f4"
     },
     "packages/cli/src/core/layout.ts": {
       "name": "Hub directory layout",
-      "description": "Validates names and locates bare repositories, main checkouts and workspace directories.",
-      "sha": "e20504ad6dc6"
+      "description": "Finds the hub above a path and builds the paths of bare repos, workspaces and jade.json.",
+      "sha": "ba981c2e92b5"
+    },
+    "packages/cli/src/core/names.ts": {
+      "name": "Name safety checks",
+      "description": "Checks that app and workspace names are usable and that values are safe to pass to Git.",
+      "sha": "1249cbe237f5"
     },
     "packages/cli/src/core/navigation-hub.ts": {
       "name": "Hub navigation",
       "description": "Builds navigation targets from managed hub workspaces and apps.",
-      "sha": "897fc72b25e9"
+      "sha": "bdc6e9f59b70"
     },
     "packages/cli/src/core/navigation-standalone.ts": {
       "name": "Clone navigation",
       "description": "Builds navigation targets from standalone workspaces and their home clones.",
-      "sha": "a76abe4af492"
+      "sha": "1261954fedd8"
     },
     "packages/cli/src/core/navigation.ts": {
       "name": "Resolve switch targets",
       "description": "Matches navigation requests against available apps, workspaces and worktrees.",
-      "sha": "9ffaadee45c7"
+      "sha": "4f025e309346"
     },
     "packages/cli/src/core/publish.ts": {
-      "name": "Publish repository history",
-      "description": "Connects a local app to a remote and pushes the repository.",
-      "sha": "77efdccde251"
+      "name": "Publish steps",
+      "description": "Creates a GitHub repository if needed, then sets it as the app's remote and pushes.",
+      "sha": "edf1fc5641b1"
     },
     "packages/cli/src/core/redact.ts": {
       "name": "Hide URL credentials",
@@ -81,9 +101,14 @@
       "sha": "8ee09a55a949"
     },
     "packages/cli/src/core/require-hub.ts": {
-      "name": "Require a hub",
-      "description": "Stops hub-only operations when the current directory has no matching hub.",
-      "sha": "723e97f4afca"
+      "name": "Require hub and workspace",
+      "description": "Resolves the hub and target workspace for a command, refusing when either is missing.",
+      "sha": "a64e37136a1d"
+    },
+    "packages/cli/src/core/review.ts": {
+      "name": "Plan ticket review",
+      "description": "Matches each app's branches and pull requests to a ticket and adds worktrees on those branches.",
+      "sha": "71c6177fa3c2"
     },
     "packages/cli/src/core/shell-integration.ts": {
       "name": "Shell wrapper generation",
@@ -93,32 +118,52 @@
     "packages/cli/src/core/standalone-add.ts": {
       "name": "Extend standalone workspace",
       "description": "Plans and adds another app from a home clone to an existing standalone workspace.",
-      "sha": "3115b2ffd74b"
+      "sha": "e179d46f6f77"
+    },
+    "packages/cli/src/core/standalone-placement.ts": {
+      "name": "Place pre-hub workspace",
+      "description": "Decides where a pre-hub workspace goes beside its clones and whether that path is free.",
+      "sha": "bac5adef74ca"
+    },
+    "packages/cli/src/core/status-report.ts": {
+      "name": "Status report",
+      "description": "Chooses between hub, workspace or pre-hub status, gathers it and builds the JSON for CLI and MCP.",
+      "sha": "978d0da187a7"
+    },
+    "packages/cli/src/core/workspace-adopt.ts": {
+      "name": "Adopt partial workspace",
+      "description": "Records the apps an older partial workspace holds as its intended subset, never overwriting metadata.",
+      "sha": "8ae4eb31dd65"
     },
     "packages/cli/src/core/workspace-apps.ts": {
       "name": "Workspace membership",
-      "description": "Resolves requested apps and records the branches included in a workspace.",
-      "sha": "362367e8ebfa"
+      "description": "Parses requested apps, records a workspace's app branches and adds one app to a workspace.",
+      "sha": "8f426d20e9c0"
+    },
+    "packages/cli/src/core/workspace-create.ts": {
+      "name": "Hub workspace creation",
+      "description": "Creates or extends a hub workspace in steps, recovering what is on disk after failure or cancel.",
+      "sha": "79679f2806bc"
     },
     "packages/cli/src/core/workspace-fork.ts": {
       "name": "Fork planning and transfer",
-      "description": "Plans hub or standalone forks and moves local work to the chosen destination.",
-      "sha": "6c29ab41b30e"
+      "description": "Plans hub or pre-hub forks, makes new branches and moves uncommitted work into them.",
+      "sha": "28c870b5b34a"
     },
     "packages/cli/src/core/workspace-meta.ts": {
       "name": "Workspace metadata",
       "description": "Reads, writes and clears workspace markers and membership records.",
-      "sha": "db9f96182c7d"
+      "sha": "f5a057d2f9b6"
     },
     "packages/cli/src/core/workspace-standalone.ts": {
-      "name": "Standalone worktree creation",
-      "description": "Creates sibling worktrees from home branches while leaving the original checkouts alone.",
-      "sha": "1795544586fa"
+      "name": "Pre-hub workspaces",
+      "description": "Creates, reports and locates workspaces of sibling worktrees made from the user's own clones.",
+      "sha": "e43f4a709d5c"
     },
     "packages/cli/src/core/workspace.ts": {
       "name": "Resolve workspace contents",
       "description": "Orders apps by hub configuration and marks which checkouts are missing.",
-      "sha": "0ae77f8b4dd8"
+      "sha": "7169943a9b91"
     }
   }
 }

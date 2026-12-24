@@ -7,58 +7,23 @@
     },
     "packages/cli/src/adapters/fs-backend.ts": {
       "name": "File service contract",
-      "description": "Lets callers substitute a test filesystem for disk operations.",
-      "sha": "5fd9fe0ef5dd"
+      "description": "Defines the injectable filesystem interface and its real implementation, so tests can swap disk access for fakes.",
+      "sha": "3f6eca347d28"
     },
     "packages/cli/src/adapters/fs.ts": {
       "name": "Disk operations",
-      "description": "Reads, copies and removes files and distinguishes empty directories during cleanup.",
-      "sha": "1b058b0df66b"
+      "description": "Checks, reads, writes, lists, copies and removes files and folders, including removing a folder only when it is empty.",
+      "sha": "c344a60d8fa7"
     },
     "packages/cli/src/adapters/gh.ts": {
       "name": "GitHub commands",
       "description": "Runs gh and builds repository arguments for GitHub operations.",
       "sha": "fb954ea39bc0"
     },
-    "packages/cli/src/adapters/git/backend.ts": {
-      "name": "Git service contract",
-      "description": "Groups Git operations behind a replaceable backend for commands and tests.",
-      "sha": "aa196967352d"
-    },
-    "packages/cli/src/adapters/git/discovery.ts": {
-      "name": "Repository discovery",
-      "description": "Distinguishes clones from linked worktrees and detects their default branches.",
-      "sha": "9631bb18c51c"
-    },
-    "packages/cli/src/adapters/git/import.ts": {
-      "name": "Working copy import",
-      "description": "Inspects the source repository, imports its history and carries local changes into a worktree.",
-      "sha": "145cf522fa59"
-    },
-    "packages/cli/src/adapters/git/move-work.ts": {
-      "name": "Move pending changes",
-      "description": "Transfers uncommitted work between checkouts when forking a workspace.",
-      "sha": "74a14c94263a"
-    },
-    "packages/cli/src/adapters/git/process.ts": {
-      "name": "Git process runner",
-      "description": "Selects the Git binary and sets predictable output and configuration for subprocesses.",
-      "sha": "419a4d52f2e7"
-    },
-    "packages/cli/src/adapters/git/worktree-lister.ts": {
-      "name": "Worktree inventory",
-      "description": "Parses Git’s machine-readable worktree listing into paths and branch records.",
-      "sha": "1f84dcaeb1cb"
-    },
-    "packages/cli/src/adapters/git/worktrees.ts": {
-      "name": "Repository operations",
-      "description": "Clones repositories, manages worktrees and parses branch and file status.",
-      "sha": "b6cb792ab035"
-    },
     "packages/cli/src/adapters/herdr-core.ts": {
       "name": "Persistent terminals",
-      "description": "Calls Herdr Core to inspect and control terminals for programs and agents.",
-      "sha": "72259cd1bef1"
+      "description": "Drives herdr-core through the hc CLI to list, start, message, read and wait on terminals, turning failures into typed errors.",
+      "sha": "e4cca3620da2"
     },
     "packages/cli/src/adapters/herdr-tui.ts": {
       "name": "Herdr session lookup",
@@ -72,8 +37,8 @@
     },
     "packages/cli/src/adapters/process.ts": {
       "name": "Child process execution",
-      "description": "Resolves executable paths and runs argument vectors directly through Bun with Effect cancellation.",
-      "sha": "ae834c4fa6f5"
+      "description": "Spawns external programs without a shell, capturing output and tracing each run; cancellation kills the child.",
+      "sha": "247c611eb904"
     },
     "packages/cli/src/adapters/rex.ts": {
       "name": "Rex session lookup",
@@ -92,13 +57,18 @@
     },
     "packages/cli/src/adapters/tmux.ts": {
       "name": "tmux sessions",
-      "description": "Checks for named sessions and attaches the terminal to tmux.",
-      "sha": "caf55f1cfcaf"
+      "description": "Runs tmux commands, checks whether a named session exists and attaches the terminal to one.",
+      "sha": "759ab2f5eb38"
     },
     "packages/cli/src/adapters/ui.ts": {
       "name": "Terminal feedback",
       "description": "Coordinates prompts, progress and failures while keeping JSON output clean.",
       "sha": "c9787269fbe4"
+    },
+    "packages/cli/src/adapters/welcome.ts": {
+      "name": "Welcome logo",
+      "description": "Picks the jade ASCII or colour artwork that fits the terminal, for bare jade and root help.",
+      "sha": "31a7ef70e40d"
     }
   }
 }

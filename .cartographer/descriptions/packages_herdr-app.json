@@ -2,8 +2,8 @@
   "files": {
     "packages/herdr-app/install.sh": {
       "name": "Install desktop panel",
-      "description": "Copies the Jade mod into Herdr’s app directory for automatic reload.",
-      "sha": "e532903f5c72"
+      "description": "Copies the jade mod into the Herdr app's mods folder, then checks it if herdr-app is available.",
+      "sha": "f95b94ff7c43"
     }
   }
 }

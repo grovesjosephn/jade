@@ -3,7 +3,7 @@
     "packages/cli/src/commands/workspace/add.ts": {
       "name": "Workspace add compatibility",
       "description": "Handles the old workspace creation spelling and the --repo form for adding one app.",
-      "sha": "86428f7e84a5"
+      "sha": "26359c0c8615"
     },
     "packages/cli/src/commands/workspace/index.ts": {
       "name": "Workspace command group",
@@ -12,23 +12,23 @@
     },
     "packages/cli/src/commands/workspace/list.ts": {
       "name": "List managed workspaces",
-      "description": "Displays the workspaces available through the workspace command group.",
-      "sha": "aad6216a825a"
+      "description": "Lists each hub workspace with its apps and their current branches, as text or JSON.",
+      "sha": "60e3870f585e"
     },
     "packages/cli/src/commands/workspace/new.ts": {
       "name": "Create a workspace",
-      "description": "Adds worktrees, copies environment files and reconciles surviving directories after an interruption.",
-      "sha": "ec2e5d4eb408"
+      "description": "Creates worktrees for chosen apps in a hub or beside plain clones, recording what was made if interrupted in a hub.",
+      "sha": "314bb186b993"
     },
     "packages/cli/src/commands/workspace/remove.ts": {
       "name": "Remove a workspace",
       "description": "Removes a workspace’s worktrees and cleans up the workspace directory.",
-      "sha": "e6437903153c"
+      "sha": "83d8bbbb2cfe"
     },
     "packages/cli/src/commands/workspace/update.ts": {
       "name": "Merge upstream changes",
       "description": "Merges each app’s latest default branch into its workspace branch.",
-      "sha": "a2c101498eb2"
+      "sha": "e801dec7cc92"
     }
   }
 }

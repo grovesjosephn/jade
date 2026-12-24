@@ -3,7 +3,7 @@
     "packages/cli/src/runtime/ambient.ts": {
       "name": "Async command context",
       "description": "Carries Effect context and tracing information into promise-based adapters.",
-      "sha": "63e66520d6a5"
+      "sha": "7c321a297ef9"
     },
     "packages/cli/src/runtime/command-tree.ts": {
       "name": "Lazy command loading",
@@ -13,37 +13,42 @@
     "packages/cli/src/runtime/errors.ts": {
       "name": "Command failure types",
       "description": "Distinguishes process, backend and configuration errors from clean stops.",
-      "sha": "be2fc2c968e3"
+      "sha": "17a471c35427"
     },
     "packages/cli/src/runtime/index.ts": {
       "name": "Embedded runtime API",
       "description": "Exports the shared runtime for programs that embed Jade operations.",
-      "sha": "b7c01e750a71"
+      "sha": "79712513b4d5"
     },
     "packages/cli/src/runtime/instrument.ts": {
       "name": "Backend instrumentation",
       "description": "Wraps backend calls in traced effects and bridges promise failures into the error model.",
-      "sha": "d5410d893887"
+      "sha": "c0abb25dd90f"
     },
     "packages/cli/src/runtime/observability.ts": {
       "name": "Command telemetry",
       "description": "Configures structured logs, metrics and optional telemetry export from environment settings.",
-      "sha": "037b80342fee"
+      "sha": "6e8f3c2a05e2"
     },
     "packages/cli/src/runtime/otlp.ts": {
       "name": "OTLP export",
       "description": "Builds the Effect layer that sends telemetry to the configured collector.",
-      "sha": "0414172cc138"
+      "sha": "a86ed5eb8060"
+    },
+    "packages/cli/src/runtime/run-context.ts": {
+      "name": "Current app and workspace",
+      "description": "Carries the app and workspace being worked on into spans and logs, and tallies the programs each command runs.",
+      "sha": "2b552560b36a"
     },
     "packages/cli/src/runtime/runtime.ts": {
       "name": "Command lifetime",
       "description": "Runs commands with shared services, tracing and signal handling and translates exits for the CLI.",
-      "sha": "51e3b963c9f5"
+      "sha": "353137dd743f"
     },
     "packages/cli/src/runtime/services.ts": {
       "name": "Backend service wiring",
       "description": "Provides Git, disk, configuration and terminal backends as Effect services.",
-      "sha": "45fb08693c71"
+      "sha": "2525fd4b0b92"
     }
   }
 }

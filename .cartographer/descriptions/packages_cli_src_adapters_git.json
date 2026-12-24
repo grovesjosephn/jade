@@ -1,0 +1,59 @@
+{
+  "files": {
+    "packages/cli/src/adapters/git/backend.ts": {
+      "name": "Git service contract",
+      "description": "Defines the replaceable Git interface that commands use and wires it to the real Git calls.",
+      "sha": "66cd65b47b29"
+    },
+    "packages/cli/src/adapters/git/compare.ts": {
+      "name": "Branch comparisons",
+      "description": "Counts how far a worktree is ahead of or behind the default branch, and finds local branches with unpushed commits.",
+      "sha": "aea7676bc144"
+    },
+    "packages/cli/src/adapters/git/discovery.ts": {
+      "name": "Repository discovery",
+      "description": "Tells clones, linked worktrees, submodules and bare repos apart, lists worktrees and finds a clone's default branch.",
+      "sha": "929fd2618337"
+    },
+    "packages/cli/src/adapters/git/import-check.ts": {
+      "name": "Import completeness check",
+      "description": "Lists what a source clone holds that its imported bare repo lacks, without changing either.",
+      "sha": "a21ccaa1a988"
+    },
+    "packages/cli/src/adapters/git/import.ts": {
+      "name": "Working copy import",
+      "description": "Inspects a source clone, builds a bare repo from its refs and copies uncommitted work into a worktree.",
+      "sha": "badb87fc8904"
+    },
+    "packages/cli/src/adapters/git/move-work.ts": {
+      "name": "Move uncommitted work",
+      "description": "Carries uncommitted changes between worktrees of one repo through a stash entry, for jade fork.",
+      "sha": "9ed938952573"
+    },
+    "packages/cli/src/adapters/git/process.ts": {
+      "name": "Git process runner",
+      "description": "Runs Git with no prompts and English messages, disables hooks in untrusted repos and raises typed errors.",
+      "sha": "6567227956d8"
+    },
+    "packages/cli/src/adapters/git/refs.ts": {
+      "name": "Branch and ref lookups",
+      "description": "Finds default and current branches, resolves start points, and lists or deletes branches.",
+      "sha": "ff71495a2a83"
+    },
+    "packages/cli/src/adapters/git/remotes.ts": {
+      "name": "Clone and remote operations",
+      "description": "Clones, initialises and removes repos, and fetches, pulls, merges and publishes to origin.",
+      "sha": "9214a6a91197"
+    },
+    "packages/cli/src/adapters/git/worktree-lister.ts": {
+      "name": "Worktree inventory",
+      "description": "Lists every worktree of a bare repo, keeping detached, locked and prunable entries.",
+      "sha": "093dda9b5759"
+    },
+    "packages/cli/src/adapters/git/worktrees.ts": {
+      "name": "Worktree and checkout operations",
+      "description": "Adds, lists and removes worktrees, checks out branches and reads their uncommitted changes.",
+      "sha": "3a3fabd2c6f2"
+    }
+  }
+}

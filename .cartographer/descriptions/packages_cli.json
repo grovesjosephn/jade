@@ -2,13 +2,13 @@
   "files": {
     "packages/cli/commands.ts": {
       "name": "Command directory",
-      "description": "Maps command names and shortcuts to lazy imports so help can load quickly.",
-      "sha": "7624fb6eea8f"
+      "description": "Registers every command with a copy of its help text and a lazy import, so help loads no command.",
+      "sha": "d1de0ba63637"
     },
     "packages/cli/index.ts": {
       "name": "CLI entry point",
-      "description": "Hands shell arguments to citty and starts the selected command.",
-      "sha": "eef919a7bd86"
+      "description": "Shows the welcome logo for bare jade or root help, then hands the arguments to citty.",
+      "sha": "600608812e0b"
     }
   }
 }

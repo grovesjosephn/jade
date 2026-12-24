@@ -2,83 +2,83 @@
   "files": {
     "packages/cli/src/commands/add.ts": {
       "name": "Register an app",
-      "description": "Adds a repository by name or URL and supports creating a local app with --new.",
-      "sha": "ff788d865285"
+      "description": "Adds a repo to the hub and current workspace, creates one with --new, or brings it into a workspace before any hub exists.",
+      "sha": "8dc85dd90a72"
     },
     "packages/cli/src/commands/checkout.ts": {
       "name": "Change app branch",
       "description": "Checks out an existing branch or creates one for a selected app.",
-      "sha": "ff5ecfcc185e"
+      "sha": "755b2f330c48"
     },
     "packages/cli/src/commands/create.ts": {
       "name": "Start a local app",
       "description": "Creates a repository without requiring a remote and optionally publishes it.",
-      "sha": "76a7ca152c0d"
+      "sha": "5fe1327d1ffd"
     },
     "packages/cli/src/commands/doctor.ts": {
       "name": "Workspace diagnostics",
-      "description": "Checks workspace health and reports problems for a single target or all workspaces.",
-      "sha": "d64d855164f8"
+      "description": "Finds and repairs workspace problems such as branch drift, previews them with --dry-run, and exits non-zero while any remain.",
+      "sha": "4b4bd7ebc647"
     },
     "packages/cli/src/commands/exec.ts": {
       "name": "Run across apps",
       "description": "Runs a user command in selected workspace apps with optional parallel execution.",
-      "sha": "d32b5c677e5d"
+      "sha": "acfc017b1cf0"
     },
     "packages/cli/src/commands/fork.ts": {
       "name": "Fork current work",
       "description": "Starts from current branches and moves pending changes into a separate workspace.",
-      "sha": "119944d78ce2"
+      "sha": "6cc50c9bdeaf"
     },
     "packages/cli/src/commands/import.ts": {
       "name": "Import existing checkout",
-      "description": "Plans how a working copy enters the hub and checks what would remain behind.",
-      "sha": "4c10f7bc9eec"
+      "description": "Brings a local clone and its uncommitted work into the hub, or compares it with its import and deletes it only if nothing is lost.",
+      "sha": "0b0cfe694ce8"
     },
     "packages/cli/src/commands/init.ts": {
       "name": "Initialize a hub",
       "description": "Sets up the directory structure and configuration for a new Jade hub.",
-      "sha": "c90c6e41342f"
+      "sha": "d9e6e38cfaf2"
     },
     "packages/cli/src/commands/list.ts": {
       "name": "List local workspaces",
       "description": "Reports managed workspaces alongside worktrees outside Jade’s layout.",
-      "sha": "6c5168d3943d"
+      "sha": "1adb70031b24"
     },
     "packages/cli/src/commands/open.ts": {
       "name": "Open terminal workspace",
       "description": "Starts a named Herdr, Rex or tmux session with a root view and one tab per app.",
-      "sha": "bdda6dfb340f"
+      "sha": "357054971c5a"
     },
     "packages/cli/src/commands/publish.ts": {
       "name": "Publish local app",
       "description": "Creates a remote repository for a local app and pushes its history.",
-      "sha": "88064ee59096"
+      "sha": "1cc87eca7ce9"
     },
     "packages/cli/src/commands/remove.ts": {
       "name": "Remove an app",
-      "description": "Handles removal of a repository from the workspace and reports the impact on apps.",
-      "sha": "18f3edde08c4"
+      "description": "Deletes an app's bare repo, worktrees and jade.json entry, refusing without --force if work exists nowhere else.",
+      "sha": "afc21a36beb2"
     },
     "packages/cli/src/commands/review.ts": {
       "name": "Ticket review workspace",
       "description": "Searches branches and pull requests for a ticket and checks out matching apps together.",
-      "sha": "04e2b13974b7"
+      "sha": "ec5e6bd747af"
     },
     "packages/cli/src/commands/status.ts": {
       "name": "Workspace status",
-      "description": "Resolves the requested workspace and formats branch and app health for text or JSON output.",
-      "sha": "27d1d8edde2f"
+      "description": "Reports the current workspace, the hub, or the clones before a hub, as text or JSON that adds working-tree and Herdr detail.",
+      "sha": "79338d25a3d4"
     },
     "packages/cli/src/commands/switch.ts": {
       "name": "Switch working directory",
       "description": "Resolves a workspace, app, home or previous destination and asks the shell to move there.",
-      "sha": "73eb9156cadc"
+      "sha": "c211f4aadabb"
     },
     "packages/cli/src/commands/update.ts": {
       "name": "Refresh main branches",
       "description": "Fetches upstream changes and fast-forwards the main workspace.",
-      "sha": "d8ce81eb88a7"
+      "sha": "e8a4d0876448"
     }
   }
 }

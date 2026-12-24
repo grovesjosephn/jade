@@ -1,0 +1,39 @@
+{
+  "files": {
+    "verification/doctor-protocol.ts": {
+      "name": "Doctor repair fixtures",
+      "description": "Defines the doctor model's scenarios and outcomes, and validates and reads the saved doctor.json fixtures.",
+      "sha": "1646aa34611b"
+    },
+    "verification/fork-protocol.ts": {
+      "name": "Fork fixtures",
+      "description": "Defines the fork model's fault scenarios and outcomes, and validates and reads the saved fork.json fixtures.",
+      "sha": "326a4122e211"
+    },
+    "verification/model.ts": {
+      "name": "Run behaviour models",
+      "description": "Runs each Blood model and its tests, then regenerates the saved fixtures or reports where they differ.",
+      "sha": "3289f61f7f87"
+    },
+    "verification/new-protocol.ts": {
+      "name": "Workspace creation fixtures",
+      "description": "Defines the workspace creation model's fault scenarios, and validates and reads the saved new.json fixtures.",
+      "sha": "38f75074e56a"
+    },
+    "verification/remove-protocol.ts": {
+      "name": "Workspace removal fixtures",
+      "description": "Defines the workspace removal model's fault scenarios, and validates and reads the saved remove.json fixtures.",
+      "sha": "17a0ccf7c495"
+    },
+    "verification/update-protocol.ts": {
+      "name": "Main update fixtures",
+      "description": "Defines the checkout states for updating main, and validates and reads the saved update.json fixtures.",
+      "sha": "b28c9dd13b45"
+    },
+    "verification/workspace-update-protocol.ts": {
+      "name": "Workspace update fixtures",
+      "description": "Defines the checkout states for updating a workspace, and validates and reads the saved workspace-update.json fixtures.",
+      "sha": "feca242ebb0a"
+    }
+  }
+}

@@ -1,9 +1,14 @@
 {
   "files": {
+    "packages/herdr-app/mods/jade/draw.js": {
+      "name": "Panel layout",
+      "description": "Draws the jade panel: header counts, workspace cards with app rows, delete confirmation and new-workspace input.",
+      "sha": "557f732c98c5"
+    },
     "packages/herdr-app/mods/jade/main.js": {
-      "name": "Live workspace cards",
-      "description": "Displays branches, changes and active agents together and opens the corresponding Herdr spaces.",
-      "sha": "76f192b8c9d2"
+      "name": "Workspace panel controller",
+      "description": "Reads hub status through jade, opens workspaces as Herdr spaces and runs create, delete, update and fix actions.",
+      "sha": "2671409896c8"
     },
     "packages/herdr-app/mods/jade/model.js": {
       "name": "Card display rules",

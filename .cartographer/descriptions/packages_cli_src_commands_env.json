@@ -8,7 +8,7 @@
     "packages/cli/src/commands/env/sync.ts": {
       "name": "Distribute environment files",
       "description": "Copies each app’s shared environment files into worktrees while preserving nested paths.",
-      "sha": "7c824430cab6"
+      "sha": "7b71f08927c5"
     }
   }
 }

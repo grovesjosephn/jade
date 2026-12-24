@@ -8,7 +8,7 @@
     "packages/cli/src/commands/skills/install.ts": {
       "name": "Choose skill destinations",
       "description": "Selects project or user scope and the target agents for skill installation.",
-      "sha": "b7be4fe0a54f"
+      "sha": "85498561cba1"
     }
   }
 }

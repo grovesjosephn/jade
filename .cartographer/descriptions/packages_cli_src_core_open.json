@@ -1,0 +1,24 @@
+{
+  "files": {
+    "packages/cli/src/core/open/backend.ts": {
+      "name": "Session opener contract",
+      "description": "Defines what jade open needs from a program: find or create a session, then bring it into view.",
+      "sha": "662d69f47fa2"
+    },
+    "packages/cli/src/core/open/herdr-tui.ts": {
+      "name": "Herdr workspace opener",
+      "description": "Opens a jade workspace as a herdr-tui workspace with a tab per app, reusing an existing one.",
+      "sha": "eaeff2b83a7e"
+    },
+    "packages/cli/src/core/open/rex.ts": {
+      "name": "Rex session opener",
+      "description": "Opens a workspace as a Rex session with a window per app and asks the Rex app to switch to it.",
+      "sha": "5c5db7555989"
+    },
+    "packages/cli/src/core/open/tmux.ts": {
+      "name": "Tmux session opener",
+      "description": "Opens a workspace as a tmux session with a window per app, then switches, attaches or gives a hint.",
+      "sha": "0a6c42503abd"
+    }
+  }
+}
