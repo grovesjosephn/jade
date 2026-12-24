@@ -5,6 +5,7 @@ import { fsExists, fsRemove } from "../fs.ts";
 import { type ExpectedExit, exits } from "../process.ts";
 import { classifyRepo, detectDefaultBranch } from "./discovery.ts";
 import { realGitProcessRunner } from "./process.ts";
+import { refExists } from "./refs.ts";
 
 /**
  * Git operations behind `jade import`: turning an ordinary clone (a directory
@@ -101,10 +102,6 @@ export const out = async (cwd: string, args: string[], expected?: ExpectedExit) 
   return r.exitCode === 0 ? r.stdout.trim() : null;
 };
 
-async function refExists(repo: string, ref: string): Promise<boolean> {
-  return (await run(repo, ["show-ref", "--verify", "--quiet", ref], no)).exitCode === 0;
-}
-
 /**
  * Inspect the repo at `path` (or the repo containing it). Returns null when
  * `path` isn't inside a git work tree at all.
@@ -188,8 +185,8 @@ function blankSource(root: string, problem: string): ImportSource {
  */
 export async function gitSourceHasBranch(sourceRoot: string, branch: string): Promise<boolean> {
   return (
-    (await refExists(sourceRoot, `refs/heads/${branch}`)) ||
-    (await refExists(sourceRoot, `refs/remotes/origin/${branch}`))
+    (await refExists(sourceRoot, `refs/heads/${branch}`, { untrusted: true })) ||
+    (await refExists(sourceRoot, `refs/remotes/origin/${branch}`, { untrusted: true }))
   );
 }
 
@@ -233,7 +230,7 @@ export async function gitImportBare(
       await git(["remote", "add", r.name, r.url]);
       if (r.pushUrl) await git(["remote", "set-url", "--push", r.name, r.pushUrl]);
       const head = r.head ?? (r.name === "origin" ? defaultBranch : null);
-      if (head && (await refExists(bareRepoPath, `refs/remotes/${r.name}/${head}`))) {
+      if (head && (await refExists(bareRepoPath, `refs/remotes/${r.name}/${head}`, { untrusted: true }))) {
         await git(["symbolic-ref", `refs/remotes/${r.name}/HEAD`, `refs/remotes/${r.name}/${head}`]);
       }
     }

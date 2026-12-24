@@ -72,12 +72,17 @@ async function headOrFirstBranch(repoPath: string): Promise<string> {
 /**
  * Whether a fully-qualified ref (e.g. refs/heads/main) exists in a repository.
  * show-ref matches the exact name; rev-parse would also resolve suffixes like
- * `refs/remotes/origin/HEAD~1`.
+ * `refs/remotes/origin/HEAD~1`. `untrusted`: the repo isn't one jade made (see process.ts).
  */
-export async function refExists(repoPath: string, ref: string): Promise<boolean> {
+export async function refExists(
+  repoPath: string,
+  ref: string,
+  options: { untrusted?: boolean } = {}
+): Promise<boolean> {
   const { exitCode } = await realGitProcessRunner.run(["show-ref", "--verify", "--quiet", ref], {
     cwd: repoPath,
     nothrow: true,
+    untrusted: options.untrusted,
     expected: exits(1),
   });
   return exitCode === 0;
@@ -199,9 +204,5 @@ export async function gitDeleteBranch(
 
 /** Whether the repo has a local branch named `branch` (remote-tracking ones don't count) */
 export async function gitHasLocalBranch(bareRepoPath: string, branch: string): Promise<boolean> {
-  const { exitCode } = await realGitProcessRunner.run(
-    ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`],
-    { cwd: bareRepoPath, nothrow: true, expected: exits(1) }
-  );
-  return exitCode === 0;
+  return refExists(bareRepoPath, `refs/heads/${branch}`);
 }
