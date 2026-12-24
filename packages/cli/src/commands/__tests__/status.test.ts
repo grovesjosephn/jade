@@ -1,7 +1,7 @@
 import { describe, test, expect, afterEach, spyOn } from "bun:test";
 import { join } from "path";
 import { mkdir, rm } from "fs/promises";
-import { makeStatusCommand, resolveStatusTarget } from "../status.ts";
+import { makeStatusCommand } from "../status.ts";
 import { makeAddCommand } from "../add.ts";
 import { makeWorkspaceNewCommand, type SelectAppsFn } from "../workspace/new.ts";
 
@@ -138,52 +138,6 @@ describe("status command", () => {
 
     expect(JSON.parse(logs.join("")).view).toBe("hub");
     expect(warned).toBe(true);
-  });
-});
-
-describe("resolveStatusTarget", () => {
-  const root = "/ws";
-
-  test("an explicit name selects that workspace", () => {
-    expect(
-      resolveStatusTarget({ hub: root, explicitName: "feat-x", summary: false, cwd: root })
-    ).toEqual({ view: "workspace", name: "feat-x" });
-  });
-
-  test("an explicit name beats --root", () => {
-    expect(
-      resolveStatusTarget({ hub: root, explicitName: "feat-x", summary: true, cwd: root })
-    ).toEqual({ view: "workspace", name: "feat-x" });
-  });
-
-  test("--root beats the current directory's workspace", () => {
-    expect(
-      resolveStatusTarget({ hub: root, summary: true, cwd: "/ws/workspace/feat-x/app1" })
-    ).toEqual({ view: "hub" });
-  });
-
-  test("a cwd inside a named workspace selects it", () => {
-    expect(
-      resolveStatusTarget({ hub: root, summary: false, cwd: "/ws/workspace/feat-x/app1" })
-    ).toEqual({ view: "workspace", name: "feat-x" });
-  });
-
-  test("a cwd inside main selects main", () => {
-    expect(
-      resolveStatusTarget({ hub: root, summary: false, cwd: "/ws/main/app1" })
-    ).toEqual({ view: "workspace", name: "main" });
-  });
-
-  test("the hub itself falls back to the root view", () => {
-    expect(resolveStatusTarget({ hub: root, summary: false, cwd: root })).toEqual({
-      view: "hub",
-    });
-  });
-
-  test("a cwd outside the workspace falls back to the root view", () => {
-    expect(
-      resolveStatusTarget({ hub: root, summary: false, cwd: "/somewhere/else" })
-    ).toEqual({ view: "hub" });
   });
 });
 

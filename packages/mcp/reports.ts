@@ -1,15 +1,9 @@
-import pkg from "../cli/package.json" with { type: "json" };
 import { doctorWorkspace } from "../cli/src/commands/doctor.ts";
-import { resolveStatusTarget } from "../cli/src/commands/status.ts";
-import { homesScope, resolveContext } from "../cli/src/core/context.ts";
-import { buildAttention, collectApps } from "../cli/src/core/health.ts";
-import { getWorkspacePath } from "../cli/src/core/layout.ts";
+import { resolveContext, resolveLocation } from "../cli/src/core/context.ts";
 import { listBareRepos, listWorktreeDirs } from "../cli/src/core/hub-scan.ts";
 import { locateTarget } from "../cli/src/core/navigation.ts";
 import { resolveNavigation } from "../cli/src/core/navigation-hub.ts";
-import { resolveWorkspace } from "../cli/src/core/workspace.ts";
-import { readWorkspaceMeta } from "../cli/src/core/workspace-meta.ts";
-import { describeStandaloneWorkspaces } from "../cli/src/core/workspace-standalone.ts";
+import { gatherStatus, statusJson, statusSubject } from "../cli/src/core/status-report.ts";
 import { requestError } from "./errors.ts";
 import type { Project } from "./service.ts";
 
@@ -51,36 +45,11 @@ export async function doctor({ cwd, git, fs, config: configFile, discovery }: Pr
   return { hub, root: hub, workspaces, groups: workspaces, dryRun: true, entries };
 }
 
-export async function status({ cwd, git, fs, config: configFile, discovery }: Project, name?: string, summary = false) {
-  const context = await resolveContext(cwd, { fs, git: discovery });
-  if (context.stage === "none") throw requestError(nowhere);
-  const base = { stage: context.stage, version: pkg.version };
-  if (context.stage !== "hub") {
-    const all = await describeStandaloneWorkspaces(context, discovery);
-    const workspaces = name ? all.filter((w) => w.name === name) : all;
-    if (name && !workspaces.length) throw requestError(`Workspace '${name}' not found`);
-    return {
-      ...base, view: "standalone", scope: homesScope(context.homes), homes: context.homes,
-      currentHome: context.currentHome, current: context.current?.name ?? null, workspaces, unmanaged: context.unmanaged,
-    };
-  }
-
-  const { hub } = context;
-  const config = await configFile.readConfig(hub);
-  const target = resolveStatusTarget({ hub, cwd, explicitName: name, summary, current: context.workspace });
-  const report = { ...base, hub, root: hub, orgUrl: config.orgUrl, view: target.view };
-  if (target.view === "hub") {
-    const workspaces = await listWorktreeDirs(hub, fs);
-    return { ...report, workspaces, groups: workspaces };
-  }
-  // Checked first because resolveWorkspace puts the name on its spans.
-  const found = await fs.pathExists(getWorkspacePath(hub, target.name));
-  const workspace = found ? await resolveWorkspace(hub, target.name, fs) : null;
-  if (!workspace?.exists) throw requestError(`Workspace '${target.name}' not found`);
-  const meta = await readWorkspaceMeta(workspace.path, fs);
-  const apps = await collectApps(hub, workspace, git, fs, config, meta, true);
-  return {
-    ...report, workspace: workspace.name, path: workspace.path, isMain: workspace.isMain,
-    apps, attention: buildAttention(workspace, apps),
-  };
+export async function status(project: Project, name?: string, summary = false) {
+  const { cwd, fs, discovery } = project;
+  const location = await resolveLocation({}, { cwd, fs, git: discovery });
+  if (location.stage === "none") throw requestError(nowhere);
+  const report = await gatherStatus(await statusSubject(location, { name, summary, cwd }, project), true, project);
+  if (report.view === "not-found") throw requestError(`Workspace '${report.name}' not found`);
+  return statusJson(report);
 }

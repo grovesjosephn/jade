@@ -97,12 +97,6 @@ export {
   /** @public */ type ListJson,
 } from "../commands/list.ts";
 export {
-  /** @public */ statusEffect,
-  /** @public */ statusReportEffect,
-  /** @public */ statusJson,
-  /** @public */ type StatusReport,
-} from "../commands/status.ts";
-export {
   /** @public */ doctorEffect,
   /** @public */ type DoctorReport,
 } from "../commands/doctor.ts";
