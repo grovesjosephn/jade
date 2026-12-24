@@ -223,7 +223,7 @@ type MovedWork =
   | { kind: "restored"; error: string }
   /** Couldn't be applied in either place; it's still in `git stash list` as `stash` */
   | { kind: "stashed"; stash: string; error: string }
-  /** git refused to stash it (it's still in the source, untouched) */
+  /** Stashing failed before or after Git saved the work. Check both source and stash. */
   | { kind: "not-moved"; error: string };
 
 export interface ForkedApp {
@@ -367,14 +367,22 @@ async function moveWork(app: ForkApp, name: string, mover: MoveWorkBackend): Pro
   } catch (error) {
     try {
       await mover.applyStash(app.source, stash);
-      await mover.dropStash(app.source, stash);
-      return { kind: "restored", error: message(error) };
     } catch {
       return { kind: "stashed", stash, error: message(error) };
     }
+    await dropAppliedStash(mover, app.source, stash);
+    return { kind: "restored", error: message(error) };
   }
-  await mover.dropStash(app.source, stash).catch(() => false);
+  await dropAppliedStash(mover, app.source, stash);
   return { kind: "moved", leftovers: await mover.leftovers(app.source).catch(() => []) };
+}
+
+async function dropAppliedStash(mover: MoveWorkBackend, source: string, stash: string): Promise<void> {
+  try {
+    await mover.dropStash(source, stash);
+  } catch {
+    // Cleanup cannot change whether the work was moved or restored.
+  }
 }
 
 /** Remove the worktrees a failed fork made (and their new branches), then its directory if empty */

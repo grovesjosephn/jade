@@ -79,6 +79,36 @@ export async function copyEnvToWorktree(
 }
 
 /**
+ * `jade doctor`: copy the stored .env files into a worktree, leaving any that
+ * are already there alone unless `overwrite` (a worktree doctor just made). A
+ * failed copy is removed, and the root `.env` goes last: health checks look
+ * only at that one, so until it exists a rerun picks the copy up again.
+ */
+export async function repairEnv(
+  hub: string,
+  appName: string,
+  worktreePath: string,
+  fs: FileSystemBackend,
+  { overwrite }: { overwrite: boolean }
+): Promise<void> {
+  const sourceDir = resolve(hub, ".env", appName);
+  const paths = await listEnvPaths(sourceDir, fs);
+  for (const path of [...paths.filter((p) => p !== ".env"), ...paths.filter((p) => p === ".env")]) {
+    const dest = resolve(worktreePath, path);
+    // Listed rather than checked for, so a dangling link counts as a file that's there.
+    const exists = (await fs.listEntries(dirname(dest))).includes(".env");
+    if (exists && !overwrite) continue;
+    try {
+      await fs.mkdirp(dirname(dest));
+      await fs.copyFile(resolve(sourceDir, path), dest);
+    } catch (error) {
+      if (!exists) await fs.remove(dest).catch(() => {});
+      throw error;
+    }
+  }
+}
+
+/**
  * Make `sourceDir/.env` the app's stored .env (the one copied into new
  * worktrees), unless the app already has one. Returns whether it stored it.
  */

@@ -1,6 +1,6 @@
 import { mkdir, rm } from "fs/promises";
 import { join } from "path";
-import type { BaseComparison } from "../adapters/git.ts";
+import type { BaseComparison, CheckoutHazard } from "../adapters/git.ts";
 import type {
   GitBackend,
   WorktreeAddOptions,
@@ -39,6 +39,8 @@ export interface MockBareRepoState {
    * up to date, so tests only seed the worktrees they want behind.
    */
   baseComparisons: Map<string, BaseComparison | null>;
+  /** Map from worktree path -> what a checkout there would abandon. Paths absent from this map have nothing at risk. */
+  checkoutHazards: Map<string, CheckoutHazard>;
 }
 
 const CLEAN: WorktreeStatus = { staged: 0, unstaged: 0, untracked: 0 };
@@ -56,6 +58,7 @@ export function makeMockBareRepoState(overrides: Partial<MockBareRepoState> = {}
     hasOrigin: true,
     unpushed: new Set(overrides.unpushed),
     baseComparisons: new Map(overrides.baseComparisons),
+    checkoutHazards: new Map(overrides.checkoutHazards),
     ...overrides,
   };
 }
@@ -239,6 +242,15 @@ export function createMockGitBackend(): MockGitBackend {
         if (branch) return branch;
       }
       return "main";
+    },
+
+    async checkoutHazard(cwd: string): Promise<CheckoutHazard> {
+      record("checkoutHazard", cwd);
+      for (const state of states.values()) {
+        const seeded = state.checkoutHazards.get(cwd);
+        if (seeded) return seeded;
+      }
+      return { operation: null, unreachable: 0 };
     },
 
     /**

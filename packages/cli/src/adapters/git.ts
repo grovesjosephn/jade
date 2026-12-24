@@ -1,4 +1,4 @@
-import { fsRemove } from "./fs.ts";
+import { fsExists, fsRemove } from "./fs.ts";
 import { GitError, realGitProcessRunner } from "./git-process.ts";
 import { detectDefaultBranch } from "./git-discovery.ts";
 import type { WorktreeAddOptions, WorktreeRemoveOptions } from "./git-backend.ts";
@@ -451,7 +451,50 @@ export async function gitCheckout(
  */
 export async function gitCurrentBranch(cwd: string): Promise<string> {
   const { stdout } = await realGitProcessRunner.run(["rev-parse", "--abbrev-ref", "HEAD"], { cwd });
-  return stdout.trim();
+  const name = stdout.trim();
+  // Git says `heads/main` when a tag is also called `main`; read the exact ref then.
+  if (!name.startsWith("heads/")) return name;
+  const { stdout: ref } = await realGitProcessRunner.run(["symbolic-ref", "HEAD"], { cwd });
+  return ref.trim().replace(/^refs\/heads\//, "");
+}
+
+/** What checking out a branch would abandon in a worktree whose tree is clean */
+export interface CheckoutHazard {
+  /** The git operation in progress ("rebase", "merge", ...), or null */
+  operation: string | null;
+  /** Commits on HEAD that no branch, tag or remote-tracking branch contains */
+  unreachable: number;
+}
+
+/** Files git keeps in the worktree's git directory while an operation is unfinished */
+const OPERATION_FILES = [
+  ["rebase-merge", "rebase"],
+  ["rebase-apply", "rebase"],
+  ["MERGE_HEAD", "merge"],
+  ["CHERRY_PICK_HEAD", "cherry-pick"],
+  ["REVERT_HEAD", "revert"],
+  ["sequencer", "cherry-pick or revert"],
+  ["BISECT_LOG", "bisect"],
+] as const;
+
+/** `git checkout <branch>` goes ahead in both cases, so callers have to ask first. */
+export async function gitCheckoutHazard(cwd: string): Promise<CheckoutHazard> {
+  const { stdout: paths } = await realGitProcessRunner.run(
+    ["rev-parse", "--path-format=absolute", ...OPERATION_FILES.flatMap(([file]) => ["--git-path", file])],
+    { cwd }
+  );
+  let operation: string | null = null;
+  for (const [i, path] of paths.trimEnd().split("\n").entries()) {
+    if (await fsExists(path)) {
+      operation = OPERATION_FILES[i]![1];
+      break;
+    }
+  }
+  const { stdout: count } = await realGitProcessRunner.run(
+    ["rev-list", "--count", "HEAD", "--not", "--branches", "--tags", "--remotes"],
+    { cwd }
+  );
+  return { operation, unreachable: Number(count.trim()) };
 }
 
 /**

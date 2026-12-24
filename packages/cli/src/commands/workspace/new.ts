@@ -199,36 +199,48 @@ export const workspaceNewEffect = Effect.fn("jade.workspace.new")(function* (
 });
 
 /**
- * After Ctrl-C while worktrees were being added: make the workspace match
+ * After Ctrl-C or when every add reported failure: make the workspace match
  * what is on disk, not what this run had finished bookkeeping for. An
  * interrupt can land after `git worktree add` made a worktree but before its
  * result came back, so every chosen app's directory is checked:
  *
- * - each one that exists is recorded in the workspace metadata (its branch
+ * - after a reported failure, plain unregistered directories are left alone;
+ * - recovered worktrees are recorded in the workspace metadata (their branch
  *   read from git, else the workspace name), so `jade workspace remove`
  *   cleans it up like any other;
  * - nothing is deleted except the workspace directory itself, and only when
  *   it is new and empty (removeEmptyDir refuses anything else), so a
  *   registered worktree can never be removed out from under git.
  */
-const recordAfterInterrupt = Effect.fnUntraced(function* (
+const recoverWorktrees = Effect.fnUntraced(function* (
   name: string,
   worktreeDirPath: string,
   existing: boolean,
   chosen: string[],
   bareRepos: string[],
   finished: Record<string, string>,
-  s: ReturnType<typeof spinner>
+  recovery: { spinner: ReturnType<typeof spinner> } | { barePath: string }
 ) {
   const git = yield* Git;
   const files = yield* Files;
-  s.stop(`Stopped setting up '${name}'`);
+  const interruptedSpinner = "spinner" in recovery ? recovery.spinner : undefined;
+  interruptedSpinner?.stop(`Stopped setting up '${name}'`);
 
   const branches: Record<string, string> = {};
   for (const appName of chosen) {
     const appPath = resolve(worktreeDirPath, appName);
     const onDisk = yield* files.pathExists(appPath).pipe(Effect.orElseSucceed(() => false));
     if (!onDisk) continue;
+    if ("barePath" in recovery) {
+      const trees = yield* git.worktreeList(resolve(recovery.barePath, appName)).pipe(Effect.orElseSucceed(() => []));
+      const registered = trees.find((tree) => resolve(tree.path) === appPath);
+      if (!registered) {
+        log.warn(`Left ${appPath} untouched. Could not confirm it is a registered worktree.`);
+        continue;
+      }
+      branches[appName] = registered.branch || name;
+      continue;
+    }
     branches[appName] =
       finished[appName] ?? (yield* git.currentBranch(appPath).pipe(Effect.orElseSucceed(() => name)));
   }
@@ -237,7 +249,7 @@ const recordAfterInterrupt = Effect.fnUntraced(function* (
   if (onDisk.length === 0) {
     const removed =
       !existing && (yield* files.removeEmptyDir(worktreeDirPath).pipe(Effect.as(true), Effect.orElseSucceed(() => false)));
-    log.warn(`Interrupted before any app was added${removed ? `; removed workspace/${name}/` : ""}.`);
+    if (interruptedSpinner) log.warn(`Interrupted before any app was added${removed ? `; removed workspace/${name}/` : ""}.`);
     return;
   }
 
@@ -245,7 +257,7 @@ const recordAfterInterrupt = Effect.fnUntraced(function* (
     recordWorkspaceApps(worktreeDirPath, name, existing, onDisk, [], branches, bareRepos, files.backend)
   ).pipe(Effect.as(true), Effect.orElseSucceed(() => false));
   log.warn(
-    `Interrupted. In workspace/${name}/ now: ${onDisk.join(", ")}` +
+    `${interruptedSpinner ? "Interrupted." : "Git reported failure."} In workspace/${name}/ now: ${onDisk.join(", ")}` +
       (recorded ? "" : " (couldn't record them in the workspace metadata)") +
       `.\n  'jade workspace remove ${name}' removes them, or run this again for the rest.`
   );
@@ -338,13 +350,13 @@ const createInHub = Effect.fn("jade.workspace.new.hub")(function* (
       branches[appName] = actualBranch ?? name;
       s.message(`Added ${appName}`);
     }
-  }).pipe(Effect.onInterrupt(() => recordAfterInterrupt(name, worktreeDirPath, existing, chosen, bareRepos, branches, s)));
+  }).pipe(Effect.onInterrupt(() => recoverWorktrees(name, worktreeDirPath, existing, chosen, bareRepos, branches, { spinner: s })));
   yield* addWorktrees;
 
   s.stop(created.length > 0 ? `Apps added` : `No apps added`);
 
   if (created.length === 0) {
-    yield* removeIfNew;
+    yield* recoverWorktrees(name, worktreeDirPath, existing, chosen, bareRepos, branches, { barePath });
     return yield* new CommandFailed({ message: `Could not add any apps to '${name}'.` });
   }
 
@@ -354,6 +366,8 @@ const createInHub = Effect.fn("jade.workspace.new.hub")(function* (
 
   const envCopied: string[] = [];
   for (const appName of chosen) {
+    // Copying an env file creates its parent, which would make a failed add look present on retry.
+    if (skipped.includes(appName)) continue;
     const appWorktreePath = resolve(worktreeDirPath, appName);
     if (yield* attempt("copyEnvToWorktree", () => copyEnvToWorktree(hub, appName, appWorktreePath, fs))) {
       envCopied.push(appName);

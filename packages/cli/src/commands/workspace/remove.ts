@@ -1,5 +1,5 @@
 import { defineCommand } from "citty";
-import { resolve } from "path";
+import { basename, dirname, resolve } from "path";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { intro, outro, log, spinner } from "../../adapters/ui.ts";
@@ -72,19 +72,26 @@ const removeWorktrees = Effect.fn("jade.workspace.remove.worktrees")(function* (
   keptLabel: string
 ) {
   const git = yield* Git;
+  const files = yield* Files;
   const s = spinner();
   s.start(`Removing workspace '${name}'`);
   const removed: string[] = [];
   const kept = `  Kept ${keptLabel} and its remaining worktrees` + (opts.deleteBranches ? `, and deleted no branches.` : `.`);
-  const alreadyRemoved = () => (removed.length > 0 ? `  Already removed: ${removed.join(", ")}\n` : "");
+  // Git can remove the worktree before failing or being interrupted. If the
+  // recheck fails, report only confirmed removals and keep the original error.
+  const alreadyRemoved = (app: { name: string; path: string }) => Effect.gen(function* () {
+    const entries = yield* Effect.result(files.listEntries(dirname(app.path)));
+    const gone = Result.isSuccess(entries) && !entries.success.includes(basename(app.path)) ? [...removed, app.name] : removed;
+    return gone.length > 0 ? `  Already removed: ${gone.join(", ")}\n` : "";
+  });
 
   for (const app of apps) {
     const result = yield* Effect.result(
       git.worktreeRemove(app.repo, app.path, { force: opts.force }).pipe(
         Effect.onInterrupt(() =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             s.stop(`Stopped removing workspace '${name}'`);
-            log.warn(`Interrupted while removing the ${app.name} worktree.\n${alreadyRemoved()}${kept}`);
+            log.warn(`Interrupted while removing the ${app.name} worktree.\n${yield* alreadyRemoved(app)}${kept}`);
           })
         )
       )
@@ -92,7 +99,7 @@ const removeWorktrees = Effect.fn("jade.workspace.remove.worktrees")(function* (
     if (Result.isFailure(result)) {
       s.stop(`Stopped removing workspace '${name}'`);
       return yield* new CommandFailed({
-        message: `Could not remove the ${app.name} worktree: ${errorReason(result.failure)}\n` + alreadyRemoved() + kept,
+        message: `Could not remove the ${app.name} worktree: ${errorReason(result.failure)}\n` + (yield* alreadyRemoved(app)) + kept,
       });
     }
     removed.push(app.name);

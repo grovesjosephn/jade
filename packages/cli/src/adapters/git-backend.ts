@@ -31,7 +31,7 @@ export interface WorktreeRemoveOptions {
   force?: boolean;
 }
 
-import type { BaseComparison } from "./git.ts";
+import type { BaseComparison, CheckoutHazard } from "./git.ts";
 import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git-import.ts";
 
 export interface GitBackend {
@@ -55,6 +55,8 @@ export interface GitBackend {
   worktreeRemove(bareRepoPath: string, worktreePath: string, options?: WorktreeRemoveOptions): Promise<void>;
   checkout(cwd: string, branch: string, create?: boolean): Promise<void>;
   currentBranch(cwd: string): Promise<string>;
+  /** What checking out a branch at `cwd` would abandon, though its tree is clean */
+  checkoutHazard(cwd: string): Promise<CheckoutHazard>;
   status(cwd: string): Promise<WorktreeStatus>;
   deleteBranch(cwd: string, branch: string, force?: boolean): Promise<void>;
   /** Whether the repo has a local branch named `branch` (remote-tracking ones don't count) */
@@ -96,6 +98,7 @@ import {
   gitWorktreeRemove,
   gitCheckout,
   gitCurrentBranch,
+  gitCheckoutHazard,
   gitStatus,
   gitDeleteBranch,
   gitHasLocalBranch,
@@ -127,6 +130,7 @@ export const realGitBackend: GitBackend = {
   worktreeRemove: gitWorktreeRemove,
   checkout: gitCheckout,
   currentBranch: gitCurrentBranch,
+  checkoutHazard: gitCheckoutHazard,
   status: gitStatus,
   deleteBranch: gitDeleteBranch,
   hasLocalBranch: gitHasLocalBranch,

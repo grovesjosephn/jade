@@ -1,0 +1,5 @@
+Package {
+    name: "jade_remove"
+    version: "0.1.0"
+    entry: "jade_remove.main"
+}

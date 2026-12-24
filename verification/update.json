@@ -1,0 +1,578 @@
+[
+  {
+    "alpha": "absent",
+    "beta": "absent",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "absent",
+    "beta": "local",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 0,
+    "localMask": 2,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "absent",
+    "beta": "current",
+    "pullMask": 2,
+    "updatedMask": 2,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "absent",
+    "beta": "behind",
+    "pullMask": 2,
+    "updatedMask": 2,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 2
+  },
+  {
+    "alpha": "absent",
+    "beta": "dirty",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "absent",
+    "beta": "diverged",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "absent",
+    "beta": "offline",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "absent",
+    "beta": "inspect",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "local",
+    "beta": "absent",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 0,
+    "localMask": 1,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "local",
+    "beta": "local",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 0,
+    "localMask": 3,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "local",
+    "beta": "current",
+    "pullMask": 2,
+    "updatedMask": 2,
+    "failedMask": 0,
+    "localMask": 1,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "local",
+    "beta": "behind",
+    "pullMask": 2,
+    "updatedMask": 2,
+    "failedMask": 0,
+    "localMask": 1,
+    "advancedMask": 2
+  },
+  {
+    "alpha": "local",
+    "beta": "dirty",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 1,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "local",
+    "beta": "diverged",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 1,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "local",
+    "beta": "offline",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 1,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "local",
+    "beta": "inspect",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 2,
+    "localMask": 1,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "current",
+    "beta": "absent",
+    "pullMask": 1,
+    "updatedMask": 1,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "current",
+    "beta": "local",
+    "pullMask": 1,
+    "updatedMask": 1,
+    "failedMask": 0,
+    "localMask": 2,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "current",
+    "beta": "current",
+    "pullMask": 3,
+    "updatedMask": 3,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "current",
+    "beta": "behind",
+    "pullMask": 3,
+    "updatedMask": 3,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 2
+  },
+  {
+    "alpha": "current",
+    "beta": "dirty",
+    "pullMask": 3,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "current",
+    "beta": "diverged",
+    "pullMask": 3,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "current",
+    "beta": "offline",
+    "pullMask": 3,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "current",
+    "beta": "inspect",
+    "pullMask": 1,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "behind",
+    "beta": "absent",
+    "pullMask": 1,
+    "updatedMask": 1,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 1
+  },
+  {
+    "alpha": "behind",
+    "beta": "local",
+    "pullMask": 1,
+    "updatedMask": 1,
+    "failedMask": 0,
+    "localMask": 2,
+    "advancedMask": 1
+  },
+  {
+    "alpha": "behind",
+    "beta": "current",
+    "pullMask": 3,
+    "updatedMask": 3,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 1
+  },
+  {
+    "alpha": "behind",
+    "beta": "behind",
+    "pullMask": 3,
+    "updatedMask": 3,
+    "failedMask": 0,
+    "localMask": 0,
+    "advancedMask": 3
+  },
+  {
+    "alpha": "behind",
+    "beta": "dirty",
+    "pullMask": 3,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 1
+  },
+  {
+    "alpha": "behind",
+    "beta": "diverged",
+    "pullMask": 3,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 1
+  },
+  {
+    "alpha": "behind",
+    "beta": "offline",
+    "pullMask": 3,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 1
+  },
+  {
+    "alpha": "behind",
+    "beta": "inspect",
+    "pullMask": 1,
+    "updatedMask": 1,
+    "failedMask": 2,
+    "localMask": 0,
+    "advancedMask": 1
+  },
+  {
+    "alpha": "dirty",
+    "beta": "absent",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "dirty",
+    "beta": "local",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 2,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "dirty",
+    "beta": "current",
+    "pullMask": 3,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "dirty",
+    "beta": "behind",
+    "pullMask": 3,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 2
+  },
+  {
+    "alpha": "dirty",
+    "beta": "dirty",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "dirty",
+    "beta": "diverged",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "dirty",
+    "beta": "offline",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "dirty",
+    "beta": "inspect",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "diverged",
+    "beta": "absent",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "diverged",
+    "beta": "local",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 2,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "diverged",
+    "beta": "current",
+    "pullMask": 3,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "diverged",
+    "beta": "behind",
+    "pullMask": 3,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 2
+  },
+  {
+    "alpha": "diverged",
+    "beta": "dirty",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "diverged",
+    "beta": "diverged",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "diverged",
+    "beta": "offline",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "diverged",
+    "beta": "inspect",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "offline",
+    "beta": "absent",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "offline",
+    "beta": "local",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 2,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "offline",
+    "beta": "current",
+    "pullMask": 3,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "offline",
+    "beta": "behind",
+    "pullMask": 3,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 2
+  },
+  {
+    "alpha": "offline",
+    "beta": "dirty",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "offline",
+    "beta": "diverged",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "offline",
+    "beta": "offline",
+    "pullMask": 3,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "offline",
+    "beta": "inspect",
+    "pullMask": 1,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "inspect",
+    "beta": "absent",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "inspect",
+    "beta": "local",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 1,
+    "localMask": 2,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "inspect",
+    "beta": "current",
+    "pullMask": 2,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "inspect",
+    "beta": "behind",
+    "pullMask": 2,
+    "updatedMask": 2,
+    "failedMask": 1,
+    "localMask": 0,
+    "advancedMask": 2
+  },
+  {
+    "alpha": "inspect",
+    "beta": "dirty",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "inspect",
+    "beta": "diverged",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "inspect",
+    "beta": "offline",
+    "pullMask": 2,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  },
+  {
+    "alpha": "inspect",
+    "beta": "inspect",
+    "pullMask": 0,
+    "updatedMask": 0,
+    "failedMask": 3,
+    "localMask": 0,
+    "advancedMask": 0
+  }
+]

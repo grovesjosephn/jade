@@ -1,0 +1,1474 @@
+[
+  {
+    "dirtyMask": 0,
+    "fault": "none",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "inspect",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "inspect",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "empty",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "empty",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "operation",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "operation",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "branch",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "branch",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "add",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "add",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "add-after",
+    "index": 0,
+    "ok": false,
+    "undone": false,
+    "createdMask": 1,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "add-after",
+    "index": 1,
+    "ok": false,
+    "undone": false,
+    "createdMask": 2,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "wrong-head",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "wrong-head",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "stash",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "stash",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "apply",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "apply",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "restore",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "restore",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "drop",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 0,
+    "fault": "drop",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "none",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 1,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "inspect",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "inspect",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "empty",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "empty",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "operation",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "operation",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "branch",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "branch",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "add",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "add",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "add-after",
+    "index": 0,
+    "ok": false,
+    "undone": false,
+    "createdMask": 1,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "add-after",
+    "index": 1,
+    "ok": false,
+    "undone": false,
+    "createdMask": 2,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "wrong-head",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "wrong-head",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "stash",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "not-moved",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "stash",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 1,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "apply",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 1,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "restored",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "apply",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 1,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "restore",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 1,
+    "work": [
+      "stashed",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "restore",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 1,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "drop",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 1,
+    "stashMask": 1,
+    "work": [
+      "moved",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 1,
+    "fault": "drop",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 1,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "clean"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "none",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 2,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "inspect",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "inspect",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "empty",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "empty",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "operation",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "operation",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "branch",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "branch",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "add",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "add",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "add-after",
+    "index": 0,
+    "ok": false,
+    "undone": false,
+    "createdMask": 1,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "add-after",
+    "index": 1,
+    "ok": false,
+    "undone": false,
+    "createdMask": 2,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "wrong-head",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "wrong-head",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "stash",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 2,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "stash",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "not-moved"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "apply",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 2,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "apply",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 2,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "restored"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "restore",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 2,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "restore",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 0,
+    "stashMask": 2,
+    "work": [
+      "clean",
+      "stashed"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "drop",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 2,
+    "stashMask": 0,
+    "work": [
+      "clean",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 2,
+    "fault": "drop",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 2,
+    "stashMask": 2,
+    "work": [
+      "clean",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "none",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 3,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "inspect",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "inspect",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "empty",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "empty",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "operation",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "operation",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "branch",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "branch",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "add",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "add",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "add-after",
+    "index": 0,
+    "ok": false,
+    "undone": false,
+    "createdMask": 1,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "add-after",
+    "index": 1,
+    "ok": false,
+    "undone": false,
+    "createdMask": 2,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "wrong-head",
+    "index": 0,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "wrong-head",
+    "index": 1,
+    "ok": false,
+    "undone": true,
+    "createdMask": 0,
+    "recordedMask": 0,
+    "sourceMask": 3,
+    "destMask": 0,
+    "stashMask": 0,
+    "work": [
+      "none",
+      "none"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "stash",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 1,
+    "destMask": 2,
+    "stashMask": 0,
+    "work": [
+      "not-moved",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "stash",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 2,
+    "destMask": 1,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "not-moved"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "apply",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 1,
+    "destMask": 2,
+    "stashMask": 0,
+    "work": [
+      "restored",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "apply",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 2,
+    "destMask": 1,
+    "stashMask": 0,
+    "work": [
+      "moved",
+      "restored"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "restore",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 2,
+    "stashMask": 1,
+    "work": [
+      "stashed",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "restore",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 1,
+    "stashMask": 2,
+    "work": [
+      "moved",
+      "stashed"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "drop",
+    "index": 0,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 3,
+    "stashMask": 1,
+    "work": [
+      "moved",
+      "moved"
+    ]
+  },
+  {
+    "dirtyMask": 3,
+    "fault": "drop",
+    "index": 1,
+    "ok": true,
+    "undone": false,
+    "createdMask": 3,
+    "recordedMask": 3,
+    "sourceMask": 0,
+    "destMask": 3,
+    "stashMask": 2,
+    "work": [
+      "moved",
+      "moved"
+    ]
+  }
+]

@@ -1,0 +1,100 @@
+namespace jade_workspace_update
+
+// Both bare repos exist. Bit 0 represents alpha, bit 1 beta.
+struct Scenario { alpha: str, beta: str }
+@derive(Copy) struct Outcome {
+    lookups: u64 = 0, fetches: u64 = 0, merges: u64 = 0,
+    merged: u64 = 0, current: u64 = 0, failed: u64 = 0, localOnly: u64 = 0
+}
+
+fn scenarios() -> Vec<Scenario> {
+    let cases = Vec<Scenario>.new()
+    let states = ["absent", "local", "inspect", "lookup", "offline", "current", "behind", "diverged", "conflict", "dirty"]
+    for alpha in states {
+        for beta in states {
+            cases.push(Scenario { alpha: alpha.clone(), beta: beta.clone() })
+        }
+    }
+    move cases
+}
+
+fn updateApp(mut result: Outcome, state: str, bit: u64) {
+    if state == "absent" { return }
+    if state == "inspect" {
+        result.failed = result.failed | bit
+        return
+    }
+    if state == "local" {
+        result.localOnly = result.localOnly | bit
+        return
+    }
+
+    // Only the behind case pins a branch in config.
+    if state != "behind" {
+        result.lookups = result.lookups | bit
+        if state == "lookup" {
+            result.failed = result.failed | bit
+            return
+        }
+    }
+    result.fetches = result.fetches | bit
+    if state == "offline" {
+        result.failed = result.failed | bit
+        return
+    }
+
+    // Diverged histories merge cleanly here. Dirty edits overlap incoming changes.
+    result.merges = result.merges | bit
+    if state == "conflict" || state == "dirty" {
+        result.failed = result.failed | bit
+    } else if state == "current" {
+        result.current = result.current | bit
+    } else {
+        result.merged = result.merged | bit
+    }
+}
+
+fn update(s: Scenario) -> Outcome {
+    let result = Outcome {}
+    updateApp(mut result, s.alpha, 1)
+    updateApp(mut result, s.beta, 2)
+    result
+}
+
+test "each present app gets one outcome and only fetched apps reach merge" {
+    let cases = scenarios()
+    assert cases.len() == 100
+    for s in cases {
+        let r = update(s)
+        let success = r.merged | r.current
+        assert (r.merged & r.current) == 0
+        assert (r.failed & r.localOnly) == 0
+        assert (success & (r.failed | r.localOnly)) == 0
+        let reported = success | r.failed | r.localOnly
+        let bit = 1u64
+        for state in [s.alpha.clone(), s.beta.clone()] {
+            let published = state != "absent" && state != "local" && state != "inspect"
+            assert ((reported & bit) != 0) == (state != "absent")
+            assert ((r.localOnly & bit) != 0) == (state == "local")
+            assert ((r.lookups & bit) != 0) == (published && state != "behind")
+            assert ((r.fetches & bit) != 0) == (published && state != "lookup")
+            assert ((r.merges & bit) != 0) == ((r.fetches & bit) != 0 && state != "offline")
+            assert ((r.current & bit) != 0) == (state == "current")
+            assert ((r.merged & bit) != 0) == (state == "behind" || state == "diverged")
+            bit *= 2
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cases = scenarios()
+    std.sys.Stdio.write_out("[")?
+    let first = true
+    for s in cases {
+        let r = update(s)
+        if !first { std.sys.Stdio.write_out(",")? }
+        first = false
+        std.sys.Stdio.write_out("{\"alpha\":\"${s.alpha}\",\"beta\":\"${s.beta}\",\"lookupMask\":${r.lookups},\"fetchMask\":${r.fetches},\"mergeMask\":${r.merges},\"mergedMask\":${r.merged},\"currentMask\":${r.current},\"failedMask\":${r.failed},\"localMask\":${r.localOnly}}")?
+    }
+    std.sys.Stdio.write_out("]\n")?
+}

@@ -14,7 +14,7 @@ import { getAppDefaultBranch } from "../../core/config.ts";
 import type { ConfigBackend } from "../../core/config-backend.ts";
 import { hubArgs } from "../../core/hub.ts";
 
-const workspaceUpdateEffect = Effect.fn("jade.workspace.update")(function* (args: {
+export const workspaceUpdateEffect = Effect.fn("jade.workspace.update")(function* (args: {
   group?: string;
   hub?: unknown;
   workspace?: unknown;
@@ -68,9 +68,16 @@ const workspaceUpdateEffect = Effect.fn("jade.workspace.update")(function* (args
       })
     );
     if (Result.isFailure(outcome)) {
-      const error = outcome.failure.cause;
+      const error = outcome.failure.message;
+      const reasons: Record<string, string> = {
+        hasOrigin: "origin inspection failed",
+        getDefaultBranch: "default branch lookup failed",
+        fetch: "fetch failed",
+        mergeBranch: `merge failed — resolve manually in ${appWorktreePath}`,
+      };
+      const reason = reasons[outcome.failure.method] ?? "update failed";
       s.stop(`${appName}: failed`);
-      log.warn(`${appName}: merge failed — resolve manually in ${appWorktreePath}\n  ${error}`);
+      log.warn(`${appName}: ${reason}\n  ${error}`);
       failed.push({ name: appName, error });
     }
   }

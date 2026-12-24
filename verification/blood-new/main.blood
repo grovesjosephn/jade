@@ -1,0 +1,93 @@
+namespace jade_new
+
+// Choose three of four hub apps so the workspace always uses subset metadata.
+// Bit 0 is alpha, bit 1 beta and bit 2 gamma.
+struct Scenario { existingBranch: bool, fault: str, index: u64 }
+@derive(Copy) struct Workspace { branches: u64, created: u64 = 0, recorded: u64 = 0 }
+
+fn scenarios() -> Vec<Scenario> {
+    let cases = Vec<Scenario>.new()
+    let faults = ["fail-before", "fail-after", "cancel-before", "cancel-after"]
+    let flags = [false, true]
+    for existingBranch in flags {
+        cases.push(Scenario { existingBranch, fault: "none", index: 0 })
+        for fault in faults {
+            for index in 0u64..3 {
+                cases.push(Scenario { existingBranch, fault: fault.clone(), index })
+            }
+        }
+    }
+    move cases
+}
+
+fn initial(s: Scenario) -> Workspace {
+    Workspace { branches: if s.existingBranch { 7u64 } else { 0u64 } }
+}
+
+fn attempt(mut state: Workspace, s: Scenario) {
+    let acknowledged = 0u64
+    for app in 0u64..3 {
+        let bit = 1u64 << app
+        if (state.created & bit) != 0 { continue }
+        if app == s.index && s.fault == "cancel-before" {
+            state.recorded = state.created
+            return
+        }
+        if app == s.index && s.fault == "fail-before" { continue }
+        // Git reuses an existing branch or creates it with the worktree.
+        state.branches = state.branches | bit
+        state.created = state.created | bit
+        if app == s.index && s.fault == "cancel-after" {
+            state.recorded = state.created
+            return
+        }
+        if app == s.index && s.fault == "fail-after" { continue }
+        acknowledged += 1
+    }
+    // At least one add succeeds under this bound. Metadata also includes skipped apps.
+    if acknowledged > 0 { state.recorded = 7 }
+}
+
+fn retry(state: Workspace) -> bool {
+    if state.created == 7 { return false }
+    let remaining = state
+    attempt(mut remaining, Scenario { existingBranch: false, fault: "none", index: 0 })
+    remaining.created == 7 && remaining.recorded == 7 && remaining.branches == 7
+}
+
+test "interrupt recovery, skipped selections, branch preservation and retry" {
+    let cases = scenarios()
+    assert cases.len() == 26
+    for s in cases {
+        let state = initial(s)
+        attempt(mut state, s)
+        let bit = 1u64 << s.index
+        if s.fault == "cancel-before" || s.fault == "cancel-after" {
+            let end = if s.fault == "cancel-after" { bit * 2 } else { bit }
+            assert state.created == end - 1
+            assert state.recorded == state.created
+        } else {
+            let missing = if s.fault == "fail-before" { bit } else { 0u64 }
+            assert state.created == 7u64 - missing
+            assert state.recorded == 7
+        }
+        if s.existingBranch { assert state.branches == 7 }
+        else { assert state.branches == state.created }
+        assert retry(state) == (state.created != 7)
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cases = scenarios()
+    std.sys.Stdio.write_out("[")?
+    let first = true
+    for s in cases {
+        let state = initial(s)
+        attempt(mut state, s)
+        let retried = retry(state)
+        if !first { std.sys.Stdio.write_out(",")? }
+        first = false
+        std.sys.Stdio.write_out("{\"existingBranch\":${s.existingBranch},\"fault\":\"${s.fault}\",\"index\":${s.index},\"createdMask\":${state.created},\"recordedMask\":${state.recorded},\"retryCompletes\":$retried}")?
+    }
+    std.sys.Stdio.write_out("]\n")?
+}

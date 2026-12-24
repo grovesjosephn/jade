@@ -1,0 +1,80 @@
+namespace jade_update
+
+// Both bare repos exist. Bit 0 represents alpha, bit 1 beta.
+struct Scenario { alpha: str, beta: str }
+@derive(Copy) struct Outcome {
+    pulls: u64 = 0, updated: u64 = 0, failed: u64 = 0,
+    localOnly: u64 = 0, advanced: u64 = 0
+}
+
+fn scenarios() -> Vec<Scenario> {
+    let cases = Vec<Scenario>.new()
+    let states = ["absent", "local", "current", "behind", "dirty", "diverged", "offline", "inspect"]
+    for alpha in states {
+        for beta in states {
+            cases.push(Scenario { alpha: alpha.clone(), beta: beta.clone() })
+        }
+    }
+    move cases
+}
+
+fn updateApp(mut result: Outcome, state: str, bit: u64) {
+    if state == "absent" { return }
+    if state == "inspect" {
+        result.failed = result.failed | bit
+        return
+    }
+    if state == "local" {
+        result.localOnly = result.localOnly | bit
+        return
+    }
+
+    result.pulls = result.pulls | bit
+    // Dirty means incoming changes would overwrite a local edit.
+    if state == "dirty" || state == "diverged" || state == "offline" {
+        result.failed = result.failed | bit
+        return
+    }
+    if state == "behind" { result.advanced = result.advanced | bit }
+    result.updated = result.updated | bit
+}
+
+fn update(s: Scenario) -> Outcome {
+    let result = Outcome {}
+    updateApp(mut result, s.alpha, 1)
+    updateApp(mut result, s.beta, 2)
+    result
+}
+
+test "each present app has one outcome even if the previous app failed" {
+    let cases = scenarios()
+    assert cases.len() == 64
+    for s in cases {
+        let r = update(s)
+        assert (r.updated & r.failed) == 0
+        assert ((r.updated | r.failed) & r.localOnly) == 0
+        let reported = r.updated | r.failed | r.localOnly
+        let bit = 1u64
+        for state in [s.alpha.clone(), s.beta.clone()] {
+            assert ((reported & bit) != 0) == (state != "absent")
+            assert ((r.localOnly & bit) != 0) == (state == "local")
+            assert ((r.pulls & bit) != 0) == (state != "absent" && state != "local" && state != "inspect")
+            assert ((r.updated & bit) != 0) == (state == "current" || state == "behind")
+            assert ((r.advanced & bit) != 0) == (state == "behind")
+            bit *= 2
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cases = scenarios()
+    std.sys.Stdio.write_out("[")?
+    let first = true
+    for s in cases {
+        let r = update(s)
+        if !first { std.sys.Stdio.write_out(",")? }
+        first = false
+        std.sys.Stdio.write_out("{\"alpha\":\"${s.alpha}\",\"beta\":\"${s.beta}\",\"pullMask\":${r.pulls},\"updatedMask\":${r.updated},\"failedMask\":${r.failed},\"localMask\":${r.localOnly},\"advancedMask\":${r.advanced}}")?
+    }
+    std.sys.Stdio.write_out("]\n")?
+}
