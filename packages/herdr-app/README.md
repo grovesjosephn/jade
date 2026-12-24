@@ -40,5 +40,6 @@ is its old name and still works) and
 ## Develop
 
 `mods/jade/model.js` holds the logic and has no imports, so `test/model.test.ts`
-runs under `bun test`. `main.js` is the view. Check a change with
+runs under `bun test`. `main.js` is the view's state and actions, and `draw.js`
+draws it. Check a change with
 `herdr-app check ~/.config/herdr-app/mods/jade` after installing it.

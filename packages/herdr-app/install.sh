@@ -12,7 +12,7 @@ dest="$home/mods/jade"
 [[ -d "$home/mods" ]] || { echo "No Herdr app home at $home (set HERDR_APP_HOME)." >&2; exit 1; }
 if [[ -L "$dest" ]]; then rm "$dest"; fi
 mkdir -p "$dest/icons"
-cp "$src"/main.js "$src"/model.js "$src"/mod.json "$dest"/
+cp "$src"/*.js "$src"/mod.json "$dest"/
 cp "$src"/icons/*.svg "$dest"/icons/
 echo "Installed: $dest"
 if command -v herdr-app >/dev/null; then herdr-app check "$dest"; fi
