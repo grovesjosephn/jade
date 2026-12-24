@@ -7,7 +7,7 @@ import { effectCommand, runCommand } from "../runtime/runtime.ts";
 import { Files, Git, core } from "../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, spinner } from "../adapters/ui.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import { hubArgs } from "../core/hub.ts";
 import { findUnmanagedCheckout, isDirectCheckout, isSafeGitOperand } from "../core/layout.ts";

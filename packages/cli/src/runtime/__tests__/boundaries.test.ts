@@ -12,7 +12,7 @@ import * as Exit from "effect/Exit";
 import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { GitError } from "../../adapters/git-process.ts";
+import { GitError } from "../../adapters/git/process.ts";
 import { makeImportCommand } from "../../commands/import.ts";
 import { makeReviewCommand } from "../../commands/review.ts";
 import { makeUpdateCommand } from "../../commands/update.ts";
@@ -201,7 +201,7 @@ describe("commands swallow nothing new, and still clean up", () => {
     for (const thrown of [gitError, bug]) {
       const git = {
         ...fx.mock.git,
-        inspectImportSource: (await import("../../adapters/git-backend.ts")).realGitBackend.inspectImportSource,
+        inspectImportSource: (await import("../../adapters/git/backend.ts")).realGitBackend.inspectImportSource,
         sourceHasBranch: async (_: string, branch: string) => branch === "main",
         importBare: async (_: string, bare: string) => void (await Bun.write(join(bare, "HEAD"), "x")),
         worktreeAdd: throwing(thrown),

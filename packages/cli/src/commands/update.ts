@@ -9,7 +9,7 @@ import { Files, Git, core } from "../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, log, spinner } from "../adapters/ui.ts";
 import { directCheckoutProblem, getBarePath, getWorkspacePath, listBareRepos } from "../core/layout.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import { hubArgs } from "../core/hub.ts";
 import { withWork } from "../runtime/run-context.ts";

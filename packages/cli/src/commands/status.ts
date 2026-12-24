@@ -3,14 +3,14 @@ import { currentHubWorkspace, getCurrentWorkspace, getWorkspacePath, listWorktre
 import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
 import { readWorkspaceMeta } from "../core/workspace-meta.ts";
 import * as Effect from "effect/Effect";
-import type { GitBackend } from "../adapters/git-backend.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
 import { buildAttention, collectApps, type AppReport, type Attention } from "../core/health.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { ConfigBackend } from "../core/config-backend.ts";
 import { findTuiWorkspaceByLabel, type HerdrTuiRunner } from "../adapters/herdr-tui.ts";
 import pkg from "../../package.json" with { type: "json" };
 import { hubArgs } from "../core/hub.ts";
-import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import type { GitDiscoveryBackend } from "../adapters/git/discovery.ts";
 import { CommandFailed, HubNotFound } from "../runtime/errors.ts";
 import { catchCall, mapCallError } from "../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../runtime/runtime.ts";

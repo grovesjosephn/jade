@@ -1,5 +1,5 @@
 import { resolve, sep } from "path";
-import type { GitDiscoveryBackend, ListedWorktree, RepoLocation } from "../adapters/git-discovery.ts";
+import type { GitDiscoveryBackend, ListedWorktree, RepoLocation } from "../adapters/git/discovery.ts";
 
 /** A repo in the fake world */
 export interface FakeRepo {

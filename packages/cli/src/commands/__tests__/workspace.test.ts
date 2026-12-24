@@ -434,7 +434,7 @@ describe("workspace remove command", () => {
 
     test("says unmerged only for git's not-fully-merged refusal, and gives other reasons as they are", async () => {
       const { hubPath, git, fs } = await setup(["a", "b", "c"]);
-      const { GitError } = await import("../../adapters/git-process.ts");
+      const { GitError } = await import("../../adapters/git/process.ts");
       const failing = {
         ...git,
         deleteBranch: async (cwd: string, branch: string) => {

@@ -3,10 +3,10 @@ import { chmod } from "fs/promises";
 import { existsSync, realpathSync } from "fs";
 import { join } from "path";
 import { $ } from "bun";
-import { gitCheckImport } from "../git-import.ts";
-import { realGitProcessRunner } from "../git-process.ts";
-import { importBlockers } from "../../core/import-check.ts";
-import { createLocalGitRepo, createTempDir } from "../../test/helpers.ts";
+import { gitCheckImport } from "../import.ts";
+import { realGitProcessRunner } from "../process.ts";
+import { importBlockers } from "../../../core/import-check.ts";
+import { createLocalGitRepo, createTempDir } from "../../../test/helpers.ts";
 
 describe("checking an import source", () => {
   let tempDir: Awaited<ReturnType<typeof createTempDir>>;

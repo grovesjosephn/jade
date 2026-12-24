@@ -3,7 +3,7 @@ import { getBarePath } from "./layout.ts";
 import { getAppDefaultBranch, type JadeConfig } from "./config.ts";
 import { redactUrls } from "./redact.ts";
 import { buildOrgRepoUrl, normalizeOrgUrl } from "./repo-url.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
 import { ghRepoPrefix, type GhRunner } from "../adapters/gh.ts";
 import { inWork } from "../runtime/run-context.ts";
 

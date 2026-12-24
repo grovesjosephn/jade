@@ -10,9 +10,9 @@ import { getAppNames } from "../../core/config.ts";
 import { readWorkspaceMeta } from "../../core/workspace-meta.ts";
 import { resolveWorkspace } from "../../core/workspace.ts";
 import { buildAttention, collectApps } from "../../core/health.ts";
-import { realGitBackend } from "../../adapters/git-backend.ts";
+import { realGitBackend } from "../../adapters/git/backend.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
-import { gitCheckImport } from "../../adapters/git-import.ts";
+import { gitCheckImport } from "../../adapters/git/import.ts";
 import { importBlockers } from "../../core/import-check.ts";
 
 describe("planImport", () => {

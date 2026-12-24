@@ -1,6 +1,6 @@
 import { resolve } from "path";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
 import type { GhRunner } from "../adapters/gh.ts";
 import type { ConfigBackend } from "./config-backend.ts";
 import { addAppToConfig } from "./config.ts";

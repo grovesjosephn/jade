@@ -1,6 +1,6 @@
 import { basename, dirname, resolve } from "path";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type GitDiscoveryBackend, type ListedWorktree, type RepoLocation, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import { type GitDiscoveryBackend, type ListedWorktree, type RepoLocation, realGitDiscoveryBackend } from "../adapters/git/discovery.ts";
 import { resolveHub } from "./hub.ts";
 import { findHub, currentHubWorkspace } from "./layout.ts";
 import { hasWorkspaceMarker, readStandaloneMeta } from "./workspace-meta.ts";

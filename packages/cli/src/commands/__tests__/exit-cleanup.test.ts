@@ -17,7 +17,7 @@ import { makeImportCommand } from "../import.ts";
 import { makeOpenCommand } from "../open.ts";
 import { makeRemoveCommand } from "../remove.ts";
 import { makeReviewCommand } from "../review.ts";
-import { realMoveWorkBackend, type MoveWorkBackend } from "../../adapters/git-move-work.ts";
+import { realMoveWorkBackend, type MoveWorkBackend } from "../../adapters/git/move-work.ts";
 import { defaultAttachTmux } from "../../adapters/tmux.ts";
 import { runJadeExit } from "../../runtime/runtime.ts";
 import { createLocalGitRepo, expectsExit, withCapturedConsole } from "../../test/helpers.ts";

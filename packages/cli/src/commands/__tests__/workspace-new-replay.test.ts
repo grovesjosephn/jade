@@ -3,7 +3,7 @@ import { existsSync } from "fs";
 import { mkdir } from "fs/promises";
 import { basename, join } from "path";
 import { readNewFixtures, scenarioKey } from "../../../../../verification/new-protocol.ts";
-import type { GitBackend } from "../../adapters/git-backend.ts";
+import type { GitBackend } from "../../adapters/git/backend.ts";
 import { readWorkspaceMeta } from "../../core/workspace-meta.ts";
 import { runJade } from "../../runtime/runtime.ts";
 import { createTempDir, withCapturedConsole } from "../../test/helpers.ts";

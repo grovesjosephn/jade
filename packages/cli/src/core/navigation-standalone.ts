@@ -1,5 +1,5 @@
 import { basename } from "path";
-import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import type { GitDiscoveryBackend } from "../adapters/git/discovery.ts";
 import { type Home, type PreHubContext, contextWorktrees, homesScope } from "./context.ts";
 import { type NavigationApp, type NavigationProvider, type NavigationTarget, unmanagedTargetName } from "./navigation.ts";
 import { inWork } from "../runtime/run-context.ts";

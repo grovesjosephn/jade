@@ -3,8 +3,8 @@ import { writeFile, mkdir } from "fs/promises";
 import { existsSync } from "fs";
 import { join } from "path";
 import { $ } from "bun";
-import { realMoveWorkBackend as mover } from "../git-move-work.ts";
-import { createLocalGitRepo, createTempDir, type TempDir } from "../../test/helpers.ts";
+import { realMoveWorkBackend as mover } from "../move-work.ts";
+import { createLocalGitRepo, createTempDir, type TempDir } from "../../../test/helpers.ts";
 
 describe("git-move-work", () => {
   let tmp: TempDir;

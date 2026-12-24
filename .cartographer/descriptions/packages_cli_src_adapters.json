@@ -20,37 +20,37 @@
       "description": "Runs gh and builds repository arguments for GitHub operations.",
       "sha": "fb954ea39bc0"
     },
-    "packages/cli/src/adapters/git-backend.ts": {
+    "packages/cli/src/adapters/git/backend.ts": {
       "name": "Git service contract",
       "description": "Groups Git operations behind a replaceable backend for commands and tests.",
       "sha": "aa196967352d"
     },
-    "packages/cli/src/adapters/git-discovery.ts": {
+    "packages/cli/src/adapters/git/discovery.ts": {
       "name": "Repository discovery",
       "description": "Distinguishes clones from linked worktrees and detects their default branches.",
       "sha": "9631bb18c51c"
     },
-    "packages/cli/src/adapters/git-import.ts": {
+    "packages/cli/src/adapters/git/import.ts": {
       "name": "Working copy import",
       "description": "Inspects the source repository, imports its history and carries local changes into a worktree.",
       "sha": "145cf522fa59"
     },
-    "packages/cli/src/adapters/git-move-work.ts": {
+    "packages/cli/src/adapters/git/move-work.ts": {
       "name": "Move pending changes",
       "description": "Transfers uncommitted work between checkouts when forking a workspace.",
       "sha": "74a14c94263a"
     },
-    "packages/cli/src/adapters/git-process.ts": {
+    "packages/cli/src/adapters/git/process.ts": {
       "name": "Git process runner",
       "description": "Selects the Git binary and sets predictable output and configuration for subprocesses.",
       "sha": "419a4d52f2e7"
     },
-    "packages/cli/src/adapters/git-worktrees.ts": {
+    "packages/cli/src/adapters/git/worktree-lister.ts": {
       "name": "Worktree inventory",
       "description": "Parses Git’s machine-readable worktree listing into paths and branch records.",
       "sha": "1f84dcaeb1cb"
     },
-    "packages/cli/src/adapters/git.ts": {
+    "packages/cli/src/adapters/git/worktrees.ts": {
       "name": "Repository operations",
       "description": "Clones repositories, manages worktrees and parses branch and file status.",
       "sha": "b6cb792ab035"

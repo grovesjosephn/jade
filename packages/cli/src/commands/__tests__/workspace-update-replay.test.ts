@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdir } from "fs/promises";
 import { basename, join } from "path";
 import { readWorkspaceUpdateFixtures, scenarioKey } from "../../../../../verification/workspace-update-protocol.ts";
-import { realGitBackend, type GitBackend } from "../../adapters/git-backend.ts";
+import { realGitBackend, type GitBackend } from "../../adapters/git/backend.ts";
 import { writeConfig } from "../../core/config.ts";
 import { runJade } from "../../runtime/runtime.ts";
 import { createBareClone, createLocalGitRepo, createTempDir, withCapturedConsole } from "../../test/helpers.ts";

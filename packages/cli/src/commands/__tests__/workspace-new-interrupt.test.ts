@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "fs";
 import { join } from "path";
-import type { GitBackend } from "../../adapters/git-backend.ts";
+import type { GitBackend } from "../../adapters/git/backend.ts";
 import { readWorkspaceMeta } from "../../core/workspace-meta.ts";
 import { runJade } from "../../runtime/runtime.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";

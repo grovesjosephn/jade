@@ -1,7 +1,7 @@
 import { resolve } from "path";
-import { fsExists } from "./fs.ts";
-import { type GitProcessRunner, realGitProcessRunner } from "./git-process.ts";
-import { exits } from "./process.ts";
+import { fsExists } from "../fs.ts";
+import { type GitProcessRunner, realGitProcessRunner } from "./process.ts";
+import { exits } from "../process.ts";
 
 /**
  * Moving uncommitted work between two worktrees of one repo, for `jade fork`.

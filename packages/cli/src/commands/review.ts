@@ -10,7 +10,7 @@ import { resolve } from "path";
 import { intro, outro, log, spinner } from "../adapters/ui.ts";
 import { directCheckoutProblem, getBarePath, getWorkspacePath, isUsableName } from "../core/layout.ts";
 import { resolveWorkspace } from "../core/workspace.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { ConfigBackend } from "../core/config-backend.ts";
 import { readWorkspaceMeta, writeWorkspaceMeta, type WorkspaceMeta } from "../core/workspace-meta.ts";

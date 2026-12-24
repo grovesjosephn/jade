@@ -1,11 +1,11 @@
 import { existsSync } from "fs";
 import { cp, lstat, mkdir, readdir } from "fs/promises";
 import { dirname, isAbsolute, resolve } from "path";
-import { redactUrls } from "../core/redact.ts";
-import { fsExists, fsRemove } from "./fs.ts";
-import { classifyRepo, detectDefaultBranch } from "./git-discovery.ts";
-import { realGitProcessRunner } from "./git-process.ts";
-import { type ExpectedExit, exits } from "./process.ts";
+import { redactUrls } from "../../core/redact.ts";
+import { fsExists, fsRemove } from "../fs.ts";
+import { classifyRepo, detectDefaultBranch } from "./discovery.ts";
+import { realGitProcessRunner } from "./process.ts";
+import { type ExpectedExit, exits } from "../process.ts";
 
 /**
  * Git operations behind `jade import`: turning an ordinary clone (a directory

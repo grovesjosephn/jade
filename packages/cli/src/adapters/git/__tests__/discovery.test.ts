@@ -8,9 +8,9 @@ import {
   detectDefaultBranch,
   parseWorktreeList,
   realGitDiscoveryBackend,
-} from "../git-discovery.ts";
-import type { GitProcessRunner } from "../git-process.ts";
-import { createLocalGitRepo, createTempDir } from "../../test/helpers.ts";
+} from "../discovery.ts";
+import type { GitProcessRunner } from "../process.ts";
+import { createLocalGitRepo, createTempDir } from "../../../test/helpers.ts";
 
 /** classifyRepo's one question */
 const CLASSIFY =

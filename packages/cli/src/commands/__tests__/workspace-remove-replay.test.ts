@@ -4,7 +4,7 @@ import { mkdir } from "fs/promises";
 import { basename, join } from "path";
 import { readRemoveFixtures } from "../../../../../verification/remove-protocol.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
-import type { GitBackend } from "../../adapters/git-backend.ts";
+import type { GitBackend } from "../../adapters/git/backend.ts";
 import { log } from "../../adapters/ui.ts";
 import { runJade } from "../../runtime/runtime.ts";
 import { createTempDir, withCapturedConsole } from "../../test/helpers.ts";

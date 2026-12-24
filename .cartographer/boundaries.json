@@ -890,7 +890,7 @@
   },
   "links": [
     {
-      "from": "f:packages/cli/src/adapters/git-process.ts",
+      "from": "f:packages/cli/src/adapters/git/process.ts",
       "to": "n:git",
       "kind": "call",
       "label": "Runs Git",
@@ -931,7 +931,7 @@
       "note": "The desktop panel joins Jade status with live agents. Each card connects a branch to the people or agents working there."
     },
     {
-      "ref": "f:packages/cli/src/adapters/git-process.ts",
+      "ref": "f:packages/cli/src/adapters/git/process.ts",
       "title": "Reach Git through one runner",
       "note": "Git calls share a process runner. The runner controls the executable and keeps Git messages predictable for parsing."
     },
@@ -960,15 +960,15 @@
           "note": "Select the apps and request one worktree each."
         },
         {
-          "ref": "f:packages/cli/src/adapters/git-backend.ts",
+          "ref": "f:packages/cli/src/adapters/git/backend.ts",
           "note": "Use the Git backend."
         },
         {
-          "ref": "f:packages/cli/src/adapters/git.ts",
+          "ref": "f:packages/cli/src/adapters/git/worktrees.ts",
           "note": "Build the worktree arguments."
         },
         {
-          "ref": "f:packages/cli/src/adapters/git-process.ts",
+          "ref": "f:packages/cli/src/adapters/git/process.ts",
           "note": "Choose the Git executable."
         },
         {

@@ -1,6 +1,6 @@
 import { resolve } from "path";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
+import { type GitBackend, realGitBackend } from "../adapters/git/backend.ts";
 import { copyEnvToWorktree } from "./env.ts";
 import { hubArgs } from "./hub.ts";
 import { getBarePath, getWorkspacePath } from "./layout.ts";

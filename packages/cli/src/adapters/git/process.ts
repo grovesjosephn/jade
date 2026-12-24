@@ -1,5 +1,5 @@
-import { redactUrls } from "../core/redact.ts";
-import { type ExpectedExit, resolveBin, runProcess } from "./process.ts";
+import { redactUrls } from "../../core/redact.ts";
+import { type ExpectedExit, resolveBin, runProcess } from "../process.ts";
 
 export interface GitProcessResult {
   stdout: string;
@@ -21,7 +21,7 @@ interface GitRunOptions {
 }
 
 /**
- * Injectable git subprocess runner. adapters/git.ts and adapters/git-import.ts
+ * Injectable git subprocess runner. The other files in adapters/git/
  * call it — it gives them one place to invoke `git` (argv only, no shell) and
  * one typed failure shape.
  */

@@ -8,8 +8,8 @@ import {
   gitPublish,
   gitUnpushedBranches,
   gitWorktreeAdd,
-} from "../git.ts";
-import { createTempDir } from "../../test/helpers.ts";
+} from "../worktrees.ts";
+import { createTempDir } from "../../../test/helpers.ts";
 
 /**
  * Real-git coverage for `jade create` / `jade publish` and the remove guard.

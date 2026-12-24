@@ -1,6 +1,6 @@
 import { mkdir } from "fs/promises";
 import { createHubFixture, type HubFixture } from "./hub-fixture.ts";
-import type { RawWorktree, WorktreeLister } from "../adapters/git-worktrees.ts";
+import type { RawWorktree, WorktreeLister } from "../adapters/git/worktree-lister.ts";
 
 export interface NavigationFixture extends HubFixture {
   /** Worktrees git reports per bare repo, on top of the ones in the layout */

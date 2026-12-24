@@ -15,13 +15,13 @@ import {
   gitRemoveBareRepo,
   gitStatus,
   parseStatusPorcelain,
-} from "../git.ts";
-import { GitError } from "../git-process.ts";
+} from "../worktrees.ts";
+import { GitError } from "../process.ts";
 import {
   createTempDir,
   createLocalGitRepo,
   createBareClone,
-} from "../../test/helpers.ts";
+} from "../../../test/helpers.ts";
 
 describe("git", () => {
   let tempDir: Awaited<ReturnType<typeof createTempDir>>;

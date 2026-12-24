@@ -18,14 +18,14 @@ import {
 import { addAppToConfig } from "../core/config.ts";
 import { redactUrls } from "../core/redact.ts";
 import { buildOrgRepoUrl, deriveAppName, isRepoUrl } from "../core/repo-url.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { ConfigBackend } from "../core/config-backend.ts";
 import { hubArgs, resolveHub } from "../core/hub.ts";
 import { addAppToWorkspace } from "../core/workspace-apps.ts";
 import { createLocalApp } from "../core/create-app.ts";
 import { runGh as defaultRunGh, type GhRunner } from "../adapters/gh.ts";
-import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import type { GitDiscoveryBackend } from "../adapters/git/discovery.ts";
 import { resolveContext } from "../core/context.ts";
 import { addToStandaloneWorkspace, planStandaloneAdd } from "../core/standalone-add.ts";
 import { withWork } from "../runtime/run-context.ts";

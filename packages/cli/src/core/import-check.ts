@@ -1,4 +1,4 @@
-import type { ImportCheck } from "../adapters/git-import.ts";
+import type { ImportCheck } from "../adapters/git/import.ts";
 
 /**
  * Reading an ImportCheck: blockers are data that exists only in the source,

@@ -1,8 +1,8 @@
-import { realGitProcessRunner, type GitProcessRunner } from "./git-process.ts";
+import { realGitProcessRunner, type GitProcessRunner } from "./process.ts";
 
 /**
  * One entry of `git worktree list --porcelain`, with nothing dropped. The
- * parser in git.ts keeps only worktrees on a branch, which is right for the
+ * parser in worktrees.ts keeps only worktrees on a branch, which is right for the
  * add/remove paths but hides detached ones, and a detached worktree somebody
  * made by hand is exactly what `jade list` has to show.
  */

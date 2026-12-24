@@ -1,8 +1,8 @@
-import { fsExists, fsRemove } from "./fs.ts";
-import { GitError, realGitProcessRunner } from "./git-process.ts";
-import { exitSaying, exits } from "./process.ts";
-import { detectDefaultBranch } from "./git-discovery.ts";
-import type { WorktreeAddOptions, WorktreeRemoveOptions } from "./git-backend.ts";
+import { fsExists, fsRemove } from "../fs.ts";
+import { GitError, realGitProcessRunner } from "./process.ts";
+import { exitSaying, exits } from "../process.ts";
+import { detectDefaultBranch } from "./discovery.ts";
+import type { WorktreeAddOptions, WorktreeRemoveOptions } from "./backend.ts";
 
 export interface WorktreeInfo {
   path: string;

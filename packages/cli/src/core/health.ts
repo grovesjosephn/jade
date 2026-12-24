@@ -1,8 +1,8 @@
 import { resolve } from "path";
 import type { ResolvedWorkspace } from "./workspace.ts";
 import { getAppEnvSourcePath } from "./env.ts";
-import type { GitBackend, WorktreeStatus } from "../adapters/git-backend.ts";
-import type { BaseComparison } from "../adapters/git.ts";
+import type { GitBackend, WorktreeStatus } from "../adapters/git/backend.ts";
+import type { BaseComparison } from "../adapters/git/worktrees.ts";
 import { redactUrls } from "./redact.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import { getAppDefaultBranch, type JadeConfig } from "./config.ts";

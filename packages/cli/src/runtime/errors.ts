@@ -1,5 +1,5 @@
 import * as Data from "effect/Data";
-import { GitError } from "../adapters/git-process.ts";
+import { GitError } from "../adapters/git/process.ts";
 import { redactUrls } from "../core/redact.ts";
 
 /**

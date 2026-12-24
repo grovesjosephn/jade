@@ -31,8 +31,8 @@ export interface WorktreeRemoveOptions {
   force?: boolean;
 }
 
-import type { BaseComparison, CheckoutHazard, CheckoutState } from "./git.ts";
-import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./git-import.ts";
+import type { BaseComparison, CheckoutHazard, CheckoutState } from "./worktrees.ts";
+import type { ImportSource, CarriedWork, SourceRemote, ImportCheck } from "./import.ts";
 
 export interface GitBackend {
   cloneBare(url: string, destPath: string): Promise<void>;
@@ -120,8 +120,8 @@ import {
   gitOriginUrl,
   gitUnpushedBranches,
   gitPublish,
-} from "./git.ts";
-import { gitCarryWork, gitCheckImport, gitImportBare, gitInspectImportSource, gitSourceHasBranch } from "./git-import.ts";
+} from "./worktrees.ts";
+import { gitCarryWork, gitCheckImport, gitImportBare, gitInspectImportSource, gitSourceHasBranch } from "./import.ts";
 
 /**
  * Real git backend — delegates to the actual git utilities.

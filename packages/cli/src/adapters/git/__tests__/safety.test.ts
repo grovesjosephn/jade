@@ -2,8 +2,8 @@ import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { existsSync } from "fs";
 import { $ } from "bun";
-import { gitGetDefaultBranch, gitWorktreeAdd, gitWorktreeList, gitWorktreeRemove } from "../git.ts";
-import { createTempDir, createBareClone } from "../../test/helpers.ts";
+import { gitGetDefaultBranch, gitWorktreeAdd, gitWorktreeList, gitWorktreeRemove } from "../worktrees.ts";
+import { createTempDir, createBareClone } from "../../../test/helpers.ts";
 
 /**
  * Real-git coverage for the safety rules: worktrees aren't force-removed,

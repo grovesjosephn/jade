@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import type * as Tracer from "effect/Tracer";
-import { GitError } from "../cli/src/adapters/git-process.ts";
+import { GitError } from "../cli/src/adapters/git/process.ts";
 import { runProcess } from "../cli/src/adapters/process.ts";
 import { requestError } from "./errors.ts";
 import { makeRuntime, runTool } from "./runtime.ts";

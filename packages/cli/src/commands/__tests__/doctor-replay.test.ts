@@ -6,7 +6,7 @@ import {
   readDoctorFixtures, scenarioKey, type DoctorCondition, type DoctorScenario,
 } from "../../../../../verification/doctor-protocol.ts";
 import { realFileSystemBackend, type FileSystemBackend } from "../../adapters/fs-backend.ts";
-import { realGitBackend, type GitBackend } from "../../adapters/git-backend.ts";
+import { realGitBackend, type GitBackend } from "../../adapters/git/backend.ts";
 import { writeConfig } from "../../core/config.ts";
 import { readWorkspaceMeta } from "../../core/workspace-meta.ts";
 import { runJade } from "../../runtime/runtime.ts";

@@ -1,10 +1,10 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { type GitBackend, realGitBackend } from "../adapters/git-backend.ts";
+import { type GitBackend, realGitBackend } from "../adapters/git/backend.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
-import { type WorktreeLister, realWorktreeLister } from "../adapters/git-worktrees.ts";
+import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git/discovery.ts";
+import { type WorktreeLister, realWorktreeLister } from "../adapters/git/worktree-lister.ts";
 import { type HerdrTuiRunner, defaultRunHerdrTui } from "../adapters/herdr-tui.ts";
 import { type HerdrCoreRunner, defaultRunHerdrCore } from "../adapters/herdr-core.ts";
 import { type ConfigBackend, realConfigBackend } from "../core/config-backend.ts";

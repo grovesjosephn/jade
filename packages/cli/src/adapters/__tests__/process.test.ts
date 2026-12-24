@@ -2,7 +2,7 @@ import { describe, test, expect, afterEach } from "bun:test";
 import { chmod } from "fs/promises";
 import { join } from "path";
 import { resolveBin, runProcess } from "../process.ts";
-import { realGitProcessRunner } from "../git-process.ts";
+import { realGitProcessRunner } from "../git/process.ts";
 import { runGh } from "../gh.ts";
 import { createTempDir } from "../../test/helpers.ts";
 

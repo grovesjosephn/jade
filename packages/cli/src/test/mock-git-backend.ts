@@ -1,14 +1,14 @@
 import { mkdir, rm } from "fs/promises";
 import { join } from "path";
-import type { BaseComparison, CheckoutHazard, CheckoutState } from "../adapters/git.ts";
+import type { BaseComparison, CheckoutHazard, CheckoutState } from "../adapters/git/worktrees.ts";
 import type {
   GitBackend,
   WorktreeAddOptions,
   WorktreeInfo,
   WorktreeRemoveOptions,
   WorktreeStatus,
-} from "../adapters/git-backend.ts";
-import type { ImportSource, SourceRemote } from "../adapters/git-import.ts";
+} from "../adapters/git/backend.ts";
+import type { ImportSource, SourceRemote } from "../adapters/git/import.ts";
 
 /**
  * In-memory state that the mock backend tracks per bare repo path.

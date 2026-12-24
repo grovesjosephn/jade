@@ -1,8 +1,8 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { $ } from "bun";
-import { gitFastForwardToOrigin, gitFetch, gitListBranches, gitWorktreeAdd, resolveStartPoint } from "../git.ts";
-import { createTempDir, createLocalGitRepo, createBareClone } from "../../test/helpers.ts";
+import { gitFastForwardToOrigin, gitFetch, gitListBranches, gitWorktreeAdd, resolveStartPoint } from "../worktrees.ts";
+import { createTempDir, createLocalGitRepo, createBareClone } from "../../../test/helpers.ts";
 
 /**
  * Real-git coverage for the branch behaviour `workspace add --from` and

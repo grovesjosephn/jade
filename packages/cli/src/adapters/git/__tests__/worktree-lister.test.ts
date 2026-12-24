@@ -1,8 +1,8 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { $ } from "bun";
-import { parseWorktreePorcelain, realWorktreeLister } from "../git-worktrees.ts";
-import { createTempDir, createLocalGitRepo, createBareClone } from "../../test/helpers.ts";
+import { parseWorktreePorcelain, realWorktreeLister } from "../worktree-lister.ts";
+import { createTempDir, createLocalGitRepo, createBareClone } from "../../../test/helpers.ts";
 
 const PORCELAIN = [
   "worktree /hub/.bare/api",
@@ -81,7 +81,7 @@ describe("realWorktreeLister", () => {
     if (tempDir) await tempDir.cleanup();
   });
 
-  test("sees a detached worktree that git.ts's parser drops", async () => {
+  test("sees a detached worktree that worktrees.ts's parser drops", async () => {
     tempDir = await createTempDir();
     const source = await createLocalGitRepo(join(tempDir.path, "source"));
     const bare = await createBareClone(source, join(tempDir.path, "api.git"));

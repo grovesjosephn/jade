@@ -1,7 +1,7 @@
 import { dirname, resolve } from "path";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
-import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
+import type { GitDiscoveryBackend } from "../adapters/git/discovery.ts";
 import { contextWorktrees, type Home, type PreHubContext, type StandaloneWorkspace } from "./context.ts";
 import { isUsableName, placeStandaloneWorkspace, standaloneTargetState } from "./layout.ts";
 import { readStandaloneMeta, writeWorkspaceMeta } from "./workspace-meta.ts";

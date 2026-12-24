@@ -1,8 +1,8 @@
 import { relative, resolve, sep } from "path";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
-import type { GitBackend } from "../adapters/git-backend.ts";
-import type { GitDiscoveryBackend } from "../adapters/git-discovery.ts";
-import type { CheckoutState, MoveWorkBackend } from "../adapters/git-move-work.ts";
+import type { GitBackend } from "../adapters/git/backend.ts";
+import type { GitDiscoveryBackend } from "../adapters/git/discovery.ts";
+import type { CheckoutState, MoveWorkBackend } from "../adapters/git/move-work.ts";
 import type { Home, PreHubContext } from "./context.ts";
 import { copyEnvFromWorktree } from "./env.ts";
 import {
@@ -258,7 +258,7 @@ export type ForkResult =
  *    are removed again (they're clean), with their branches, and the sources
  *    are untouched.
  * 3. Record the workspace (marker or hub metadata).
- * 4. Move each source's uncommitted work across (adapters/git-move-work.ts).
+ * 4. Move each source's uncommitted work across (adapters/git/move-work.ts).
  *    The same commit on both sides means it applies cleanly; if it doesn't,
  *    it goes back to the source, and failing that stays in the stash list.
  * 5. Copy `.env` from the source worktree where the new worktree has none

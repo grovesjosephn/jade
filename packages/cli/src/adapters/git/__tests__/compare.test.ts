@@ -1,8 +1,8 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { $ } from "bun";
-import { gitCompareToBase, gitOriginUrl, gitWorktreeAdd } from "../git.ts";
-import { createTempDir, createLocalGitRepo, createBareClone } from "../../test/helpers.ts";
+import { gitCompareToBase, gitOriginUrl, gitWorktreeAdd } from "../worktrees.ts";
+import { createTempDir, createLocalGitRepo, createBareClone } from "../../../test/helpers.ts";
 
 /** Commit an empty change so histories can be built without touching files. */
 async function commit(repo: string, message: string) {

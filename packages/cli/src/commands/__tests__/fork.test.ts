@@ -8,9 +8,9 @@ import { makeWorkspaceNewCommand } from "../workspace/new.ts";
 import initCommand from "../init.ts";
 import { createLocalGitRepo, createTempDir, expectsExit, type TempDir } from "../../test/helpers.ts";
 import { readStandaloneMeta, readWorkspaceMeta } from "../../core/workspace-meta.ts";
-import { realGitBackend, type GitBackend } from "../../adapters/git-backend.ts";
+import { realGitBackend, type GitBackend } from "../../adapters/git/backend.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
-import { realMoveWorkBackend, type MoveWorkBackend } from "../../adapters/git-move-work.ts";
+import { realMoveWorkBackend, type MoveWorkBackend } from "../../adapters/git/move-work.ts";
 import { forkWorkspace, planStandaloneFork, type ForkPlan } from "../../core/workspace-fork.ts";
 import type { Home } from "../../core/context.ts";
 

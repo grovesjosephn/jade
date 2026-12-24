@@ -1,8 +1,8 @@
 import { realpath } from "fs/promises";
 import { resolve } from "path";
-import { fsExists } from "./fs.ts";
-import { type GitProcessRunner, realGitProcessRunner } from "./git-process.ts";
-import { type ExpectedExit, exitSaying, exits } from "./process.ts";
+import { fsExists } from "../fs.ts";
+import { type GitProcessRunner, realGitProcessRunner } from "./process.ts";
+import { type ExpectedExit, exitSaying, exits } from "../process.ts";
 
 /**
  * Read-only git calls for finding out where jade is: what kind of repo a
@@ -75,7 +75,7 @@ async function output(
 }
 
 /**
- * Parse `git worktree list --porcelain`. Unlike adapters/git.ts's parser,
+ * Parse `git worktree list --porcelain`. Unlike git/worktrees.ts's parser,
  * detached worktrees are kept (branch null). The first entry is the main
  * checkout, unless it's `bare`, in which case it's left out and no entry is
  * the main one.

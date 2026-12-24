@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import { intro, outro, log, setJsonMode } from "../adapters/ui.ts";
 import { currentHubWorkspace, findUnmanagedCheckout, getBarePath, insideUnmanaged, listWorktreeDirs } from "../core/layout.ts";
 import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
-import type { GitBackend, WorktreeStatus } from "../adapters/git-backend.ts";
+import type { GitBackend, WorktreeStatus } from "../adapters/git/backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { ConfigBackend } from "../core/config-backend.ts";
 import { CommandFailed, HubNotFound } from "../runtime/errors.ts";

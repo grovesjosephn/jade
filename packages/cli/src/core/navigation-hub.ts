@@ -1,9 +1,9 @@
 import { realpath } from "fs/promises";
 import { resolve } from "path";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
-import { type GitBackend, type WorktreeStatus, realGitBackend } from "../adapters/git-backend.ts";
-import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git-discovery.ts";
-import { type WorktreeLister, realWorktreeLister } from "../adapters/git-worktrees.ts";
+import { type GitBackend, type WorktreeStatus, realGitBackend } from "../adapters/git/backend.ts";
+import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/git/discovery.ts";
+import { type WorktreeLister, realWorktreeLister } from "../adapters/git/worktree-lister.ts";
 import { getAppNames, readConfig } from "./config.ts";
 import { resolveLocation } from "./context.ts";
 import { getBarePath, getWorkspacePath, listBareRepos, listWorktreeDirs } from "./layout.ts";
