@@ -1,5 +1,6 @@
 import { resolve } from "path";
-import { getBarePath, getWorkspacePath, isDirectCheckout, listBareRepos } from "./layout.ts";
+import { getBarePath, getWorkspacePath } from "./layout.ts";
+import { isDirectCheckout, listBareRepos } from "./hub-scan.ts";
 import { getAppNames, readConfig } from "./config.ts";
 import { type FileSystemBackend, realFileSystemBackend } from "../adapters/fs-backend.ts";
 import { inWork } from "../runtime/run-context.ts";

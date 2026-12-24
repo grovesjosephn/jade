@@ -4,14 +4,9 @@ import type { GitBackend } from "../adapters/git/backend.ts";
 import type { GhRunner } from "../adapters/gh.ts";
 import type { ConfigBackend } from "./config-backend.ts";
 import { addAppToConfig } from "./config.ts";
-import {
-  currentHubWorkspace,
-  directCheckoutProblem,
-  getBarePath,
-  getWorkspacePath,
-  isUsableName,
-  listWorktreeDirs,
-} from "./layout.ts";
+import { currentHubWorkspace, directCheckoutProblem, listWorktreeDirs } from "./hub-scan.ts";
+import { getBarePath, getWorkspacePath } from "./layout.ts";
+import { isUsableName } from "./names.ts";
 import { publishApp } from "./publish.ts";
 import { recordAppBranch } from "./workspace-meta.ts";
 import { inWork } from "../runtime/run-context.ts";

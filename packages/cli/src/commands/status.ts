@@ -1,5 +1,6 @@
 import { defineCommand } from "citty";
-import { currentHubWorkspace, getCurrentWorkspace, getWorkspacePath, listWorktreeDirs } from "../core/layout.ts";
+import { currentHubWorkspace, listWorktreeDirs } from "../core/hub-scan.ts";
+import { getCurrentWorkspace, getWorkspacePath } from "../core/layout.ts";
 import { resolveWorkspace, type ResolvedWorkspace } from "../core/workspace.ts";
 import { readWorkspaceMeta } from "../core/workspace-meta.ts";
 import * as Effect from "effect/Effect";

@@ -6,7 +6,8 @@ import { type GitDiscoveryBackend, realGitDiscoveryBackend } from "../adapters/g
 import { type WorktreeLister, realWorktreeLister } from "../adapters/git/worktree-lister.ts";
 import { getAppNames, readConfig } from "./config.ts";
 import { resolveLocation } from "./context.ts";
-import { getBarePath, getWorkspacePath, listBareRepos, listWorktreeDirs } from "./layout.ts";
+import { getBarePath, getWorkspacePath } from "./layout.ts";
+import { listBareRepos, listWorktreeDirs } from "./hub-scan.ts";
 import {
   type NavigationApp,
   type NavigationProvider,

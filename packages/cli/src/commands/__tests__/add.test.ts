@@ -1,7 +1,7 @@
 import { describe, test, expect, afterEach } from "bun:test";
 import { join } from "path";
 import { getAppNames } from "../../core/config.ts";
-import { listBareRepos } from "../../core/layout.ts";
+import { listBareRepos } from "../../core/hub-scan.ts";
 import { makeAddCommand } from "../add.ts";
 import { isRepoUrl, buildOrgRepoUrl, deriveAppName } from "../../core/repo-url.ts";
 import { createTempDir } from "../../test/helpers.ts";

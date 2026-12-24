@@ -5,7 +5,7 @@ import { mapCallError } from "../../runtime/instrument.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
 import { GitDiscovery, core } from "../../runtime/services.ts";
 import { intro, outro, log } from "../../adapters/ui.ts";
-import { currentHubWorkspace, listBareRepos } from "../../core/layout.ts";
+import { currentHubWorkspace, listBareRepos } from "../../core/hub-scan.ts";
 import type { GitBackend } from "../../adapters/git/backend.ts";
 import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
 import { resolveHub } from "../../core/hub.ts";

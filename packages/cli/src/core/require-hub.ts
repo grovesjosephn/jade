@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import { CommandFailed, HubNotFound } from "../runtime/errors.ts";
 import { CurrentDirectory, core } from "../runtime/services.ts";
 import { resolveHub } from "./hub.ts";
-import { currentHubWorkspace, findUnmanagedCheckout, insideUnmanaged, listWorktreeDirs } from "./layout.ts";
+import { currentHubWorkspace, findUnmanagedCheckout, insideUnmanaged, listWorktreeDirs } from "./hub-scan.ts";
 
 /** `resolveHub` for a command that only works in a hub: the hub, or the usual refusal */
 export const requireHub = Effect.fn("jade.requireHub")(function* (

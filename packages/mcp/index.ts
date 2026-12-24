@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import * as Effect from "effect/Effect";
 import { z } from "zod";
-import { isUsableName } from "../cli/src/core/layout.ts";
+import { isUsableName } from "../cli/src/core/names.ts";
 import type { ToolError } from "./errors.ts";
 import { makeRuntime, runTool, type ToolRequest } from "./runtime.ts";
 import { Jade } from "./service.ts";

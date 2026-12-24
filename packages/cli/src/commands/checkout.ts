@@ -10,7 +10,8 @@ import { intro, outro, spinner } from "../adapters/ui.ts";
 import type { GitBackend } from "../adapters/git/backend.ts";
 import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import { hubArgs } from "../core/hub.ts";
-import { findUnmanagedCheckout, isDirectCheckout, isSafeGitOperand } from "../core/layout.ts";
+import { findUnmanagedCheckout, isDirectCheckout } from "../core/hub-scan.ts";
+import { isSafeGitOperand } from "../core/names.ts";
 import { withWork } from "../runtime/run-context.ts";
 
 export interface CheckoutArgs {

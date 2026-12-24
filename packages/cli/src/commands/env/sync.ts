@@ -5,7 +5,7 @@ import { CommandFailed } from "../../runtime/errors.ts";
 import { effectCommand, runCommand } from "../../runtime/runtime.ts";
 import { Files, core } from "../../runtime/services.ts";
 import { intro, outro, log, spinner } from "../../adapters/ui.ts";
-import { listBareRepos, listWorktreeDirs } from "../../core/layout.ts";
+import { listBareRepos, listWorktreeDirs } from "../../core/hub-scan.ts";
 import { getEnvDirPath, syncEnvToWorkspace } from "../../core/env.ts";
 import type { FileSystemBackend } from "../../adapters/fs-backend.ts";
 import { hubArgs } from "../../core/hub.ts";

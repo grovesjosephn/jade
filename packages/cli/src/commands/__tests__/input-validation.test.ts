@@ -9,7 +9,7 @@ import { makeWorkspaceRemoveCommand } from "../workspace/remove.ts";
 import { realFileSystemBackend } from "../../adapters/fs-backend.ts";
 import { realConfigBackend } from "../../core/config-backend.ts";
 import { GitError } from "../../adapters/git/process.ts";
-import { isSafeGitOperand } from "../../core/layout.ts";
+import { isSafeGitOperand } from "../../core/names.ts";
 import { redactUrls } from "../../core/redact.ts";
 import { createHubFixture, type HubFixture } from "../../test/hub-fixture.ts";
 import { expectsExit } from "../../test/helpers.ts";

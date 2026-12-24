@@ -12,7 +12,7 @@ import { type MoveWorkBackend, realMoveWorkBackend } from "../adapters/git/move-
 import { requestCd as defaultRequestCd } from "../adapters/shell-cd.ts";
 import { resolveLocation } from "../core/context.ts";
 import { hubArgs } from "../core/hub.ts";
-import { isUsableName } from "../core/layout.ts";
+import { isUsableName } from "../core/names.ts";
 import {
   type ForkedApp,
   type ForkPlan,

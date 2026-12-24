@@ -5,16 +5,9 @@ import type { GitDiscoveryBackend } from "../adapters/git/discovery.ts";
 import type { CheckoutState, MoveWorkBackend } from "../adapters/git/move-work.ts";
 import type { Home, PreHubContext } from "./context.ts";
 import { copyEnvFromWorktree } from "./env.ts";
-import {
-  currentHubWorkspace,
-  findUnmanagedCheckout,
-  getBarePath,
-  getWorkspacePath,
-  insideUnmanaged,
-  listBareRepos,
-  placeStandaloneWorkspace,
-  standaloneTargetState,
-} from "./layout.ts";
+import { currentHubWorkspace, findUnmanagedCheckout, insideUnmanaged, listBareRepos } from "./hub-scan.ts";
+import { getBarePath, getWorkspacePath } from "./layout.ts";
+import { placeStandaloneWorkspace, standaloneTargetState } from "./standalone-placement.ts";
 import { recordWorkspaceApps } from "./workspace-apps.ts";
 import { writeWorkspaceMeta } from "./workspace-meta.ts";
 import { copyHomeEnv } from "./workspace-standalone.ts";

@@ -103,7 +103,7 @@ from git, never stored.
 `jade list` shows it and `jade switch <app>@<branch>` goes to it, but jade never
 changes it, and removes it only with `jade remove <app> -f`.
 
-**Unmanaged checkout** (`findUnmanagedCheckout` in `core/layout.ts`). In a hub, a
+**Unmanaged checkout** (`findUnmanagedCheckout` in `core/hub-scan.ts`). In a hub, a
 Git checkout, a clone or an unmanaged worktree, that isn't `main/<app>` or
 `workspace/<name>/<app>`: `workspace/<name>/` or `main/` with its own `.git`, or a
 checkout beside a workspace's apps. It's never a workspace, and inside it there is

@@ -3,7 +3,7 @@ import type { FileSystemBackend } from "../adapters/fs-backend.ts";
 import type { GitBackend } from "../adapters/git/backend.ts";
 import type { GitDiscoveryBackend } from "../adapters/git/discovery.ts";
 import { type Home, type PreHubContext, type StandaloneWorkspace, isHomeClone } from "./context.ts";
-import { isSafeGitOperand, isUsableName } from "./layout.ts";
+import { isSafeGitOperand, isUsableName } from "./names.ts";
 import { deriveAppName, isRepoUrl } from "./repo-url.ts";
 import { type StandaloneAppResult, createStandaloneWorkspace, planStandaloneWorkspace } from "./workspace-standalone.ts";
 import { inWork } from "../runtime/run-context.ts";

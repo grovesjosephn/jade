@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createBareClone, createLocalGitRepo, createTempDir } from "../../test/helpers.ts";
 import { resolveContext } from "../context.ts";
-import { listWorktreeDirs } from "../layout.ts";
+import { listWorktreeDirs } from "../hub-scan.ts";
 import { resolveNavigation } from "../navigation-hub.ts";
 import { resolveWorkspace } from "../workspace.ts";
 

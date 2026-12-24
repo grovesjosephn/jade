@@ -7,14 +7,9 @@ import { effectCommand, runCommand } from "../runtime/runtime.ts";
 import { Config, Files, Git, GitDiscovery, core } from "../runtime/services.ts";
 import { resolve } from "path";
 import { intro, outro, cancel, log, spinner, progressReporter } from "../adapters/ui.ts";
-import {
-  currentHubWorkspace,
-  directCheckoutProblem,
-  getBarePath,
-  getWorkspacePath,
-  isSafeGitOperand,
-  isUsableName,
-} from "../core/layout.ts";
+import { currentHubWorkspace, directCheckoutProblem } from "../core/hub-scan.ts";
+import { getBarePath, getWorkspacePath } from "../core/layout.ts";
+import { isSafeGitOperand, isUsableName } from "../core/names.ts";
 import { addAppToConfig } from "../core/config.ts";
 import { redactUrls } from "../core/redact.ts";
 import { buildOrgRepoUrl, deriveAppName, isRepoUrl } from "../core/repo-url.ts";
