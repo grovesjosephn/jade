@@ -41,6 +41,9 @@ and worktrees, and may copy `.env` files. Review the name and app selection
 before approving a call. The response lists newly added apps in `apps`,
 existing selections in `present` and individual failures in `failed`. Check
 `failed` even on success because some worktrees may have been added.
+If no app could be added the call is an error. Git can make a worktree and then
+fail, in a `post-checkout` hook for example: the error then names what is in the
+workspace, which Jade keeps and records.
 Tools accept no path overrides. Jade can discover parent hubs and linked
 worktrees outside the starting directory. Use a trusted client and project
 because results can include absolute paths, branch names and commit IDs.
