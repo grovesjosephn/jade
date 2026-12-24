@@ -370,25 +370,3 @@ export async function gitCheckoutState(cwd: string): Promise<CheckoutState | nul
   );
   return exitCode === 0 ? parseCheckoutState(stdout) : null;
 }
-
-/**
- * Commit changes
- */
-export async function gitCommit(cwd: string, message: string): Promise<void> {
-  await realGitProcessRunner.run(["commit", "-m", message], { cwd });
-}
-
-/**
- * Add files to staging
- */
-export async function gitAdd(cwd: string, files: string[]): Promise<void> {
-  await realGitProcessRunner.run(["add", ...files], { cwd });
-}
-
-/**
- * Check if a branch exists in worktrees
- */
-export async function isBranchCheckedOut(cwd: string, branch: string): Promise<boolean> {
-  const worktrees = await gitWorktreeList(cwd);
-  return worktrees.some((wt) => wt.branch === branch);
-}

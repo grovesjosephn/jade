@@ -53,7 +53,7 @@
     "packages/cli/src/adapters/git/worktrees.ts": {
       "name": "Worktree and checkout operations",
       "description": "Adds, lists and removes worktrees, checks out branches and reads their uncommitted changes.",
-      "sha": "3a3fabd2c6f2"
+      "sha": "576819af9558"
     }
   }
 }
