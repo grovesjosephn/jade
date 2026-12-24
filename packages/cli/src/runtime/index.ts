@@ -30,11 +30,9 @@
  * - `withWork({ app, workspace })` (Effects) and `inWork({ app, workspace }, fn)`
  *   (Promise code) say what the work is for, in spans and logs.
  *   `observeRun(name, program)` measures a program as one named run.
- * - Programs: the `*Effect` workflows below (list, status, doctor, workspace
- *   new/remove; each the command's work without its printing) and the
- *   services are the supported surface. The Promise functions MCP already imports
- *   (core/context.ts, core/doctor.ts `doctorWorkspace`, ...) keep their
- *   signatures; called inside `runJade` they're traced under its span.
+ * - jade's own operations are the Promise functions in core/ (status-report.ts,
+ *   doctor.ts, ...): call them through `core`, and they're traced under its
+ *   span. Nothing here loads a command.
  */
 export {
   /** @public */ BackendError,
@@ -92,15 +90,3 @@ export {
 export {
   /** @public */ runProcessEffect,
 } from "../adapters/process.ts";
-export {
-  /** @public */ listEffect,
-  /** @public */ type ListJson,
-} from "../commands/list.ts";
-export {
-  /** @public */ workspaceNewEffect,
-  /** @public */ type WorkspaceNewArgs,
-} from "../commands/workspace/new.ts";
-export {
-  /** @public */ workspaceRemoveEffect,
-  /** @public */ type WorkspaceRemoveArgs,
-} from "../commands/workspace/remove.ts";

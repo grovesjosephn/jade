@@ -30,7 +30,7 @@ function renderTarget(target: NavigationTarget, current: string | null): string 
 const NOWHERE = "Not in a jade hub, a git clone, or a folder of clones.";
 
 /** The JSON `jade list --json` prints: one object, for scripts and the herdr-app panel */
-export interface ListJson {
+interface ListJson {
   /** hub, parallel, multi, solo or folder */
   stage: NavigationProvider["stage"];
   /** What is listed: the hub, the home clone, or the folder holding the homes */
@@ -60,10 +60,8 @@ function appFilter(rawArgs: string[] | undefined, app: string | undefined) {
  * What `jade list --json` prints, as an Effect over jade's services. `apps`
  * limits it to those apps, before any git call for the others. Fails with
  * `HubNotFound` when there's nothing to list.
- *
- * @public
  */
-export const listEffect = Effect.fn("jade.list.report")(function* (
+const listEffect = Effect.fn("jade.list.report")(function* (
   args: { hub?: unknown; workspace?: unknown },
   apps?: readonly string[]
 ) {

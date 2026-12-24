@@ -273,7 +273,7 @@ const removeFoundStandalone = Effect.fnUntraced(function* (
   outro(leftover.length === 0 ? `Workspace '${name}' removed!` : `Workspace '${name}' removed; its directory was kept`);
 });
 
-export interface WorkspaceRemoveArgs {
+interface WorkspaceRemoveArgs {
   name: string;
   deleteBranches?: boolean;
   force?: boolean;
@@ -285,8 +285,6 @@ export interface WorkspaceRemoveArgs {
  * `jade workspace remove` as an Effect. Every worktree is checked before any
  * is touched, so a refusal (`CommandFailed`) leaves the workspace whole; a
  * failure or Ctrl-C part-way stops there and says what's already gone.
- *
- * @public
  */
 export const workspaceRemoveEffect = Effect.fn("jade.workspace.remove")(function* (args: WorkspaceRemoveArgs) {
   const name = args.name;
