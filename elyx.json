@@ -1,0 +1,18 @@
+{
+  "name": "jade",
+  "assets": {
+    "include": [
+      "packages/site/design/assets",
+      "docs/brand",
+      "packages/herdr-app/mods/jade/icons"
+    ]
+  },
+  "fonts": {
+    "include": [
+      "packages/site/design/fonts"
+    ]
+  },
+  "git": {
+    "flow": "relaxed"
+  }
+}

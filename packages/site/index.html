@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jade — Git workspaces across repositories</title>
+    <meta
+      name="description"
+      content="Work on multiple changes at once. Jade creates a workspace with every Git repository a change needs and keeps unfinished edits in place."
+    />
+    <link rel="icon" href="/brand/jade-icon-color.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <main class="stage intro">
+      <canvas class="field" aria-hidden="true"></canvas>
+      <div class="hero">
+        <nav aria-label="Jade">
+          <a href="./" aria-label="Restart Jade walkthrough"
+            ><img class="brand" src="/brand/jade-color.svg" alt="Jade"
+          /></a>
+          <a class="source" href="https://github.com/grovesjosephn/jade">GitHub ↗</a>
+          <button class="button install" aria-haspopup="dialog">Install Jade</button>
+        </nav>
+        <section class="walkthrough" aria-label="How Jade works">
+          <div class="copy" aria-live="polite" aria-atomic="true">
+            <div class="eyebrow"><span id="step"></span><span id="chapter">Git workspaces</span></div>
+            <h1>Work across<br />repos.</h1>
+            <p class="lede">
+              Jade gives each task its own folder, with every Git repository it needs on the same branch.
+              Start the next task while the last one is still in progress. Your existing checkouts stay as
+              they are.
+            </p>
+            <div class="slot">
+              <div class="start">
+                <button class="button example">See an example →</button>
+                <button class="button secondary" aria-haspopup="dialog">Install Jade</button>
+              </div>
+              <div class="terminal">
+                <code id="command">ls ~/code</code><samp id="result">api/   stations/   web/   worker/</samp>
+              </div>
+            </div>
+          </div>
+          <figure>
+            <canvas class="kite" aria-hidden="true"></canvas>
+            <figcaption aria-label="Main and active workspaces"></figcaption>
+          </figure>
+        </section>
+        <div class="actions">
+          <span class="hint">Scroll to explore ↓</span>
+          <div class="track" aria-hidden="true"></div>
+          <button id="back">← Previous</button>
+          <button class="button" id="next">Next →</button>
+        </div>
+      </div>
+    </main>
+    <dialog aria-labelledby="install-title">
+      <form method="dialog"><button aria-label="Close installation instructions">×</button></form>
+      <h2 id="install-title">Install Jade</h2>
+      <p>You’ll need Git 2.31 or newer, Bun and a Unix shell.</p>
+      <pre><code>git clone https://github.com/grovesjosephn/jade.git
+cd jade
+bun install
+bun run install-global</code></pre>
+      <a href="https://github.com/grovesjosephn/jade#readme">Read the guide ↗</a>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,862 @@
+use "packages/site/design/fonts/Geologica.ttf"
+use "packages/site/design/fonts/JetBrainsMono.ttf"
+
+import "packages/site/design/assets/arc0.svg" as arc0Art
+import "packages/site/design/tokens/site-colors.elyx" as colors
+import "packages/site/design/components/site-button.elyx" as buttons
+import "docs/brand/jade-color.svg" as jadeLockup
+
+export desktop = frame {
+  left: 0px,
+  top: 0px,
+  width: 1440px,
+  height: 860px,
+  fill: colors.site.ivory,
+  children: [
+    logo,
+    source,
+    installButton,
+    stones,
+    step,
+    rule,
+    chapter,
+    headline,
+    lede,
+    terminal,
+    prompt,
+    command,
+    result,
+    separator,
+    hint,
+    progress0,
+    progress1,
+    progress2,
+    progress3,
+    progress4,
+    progress5,
+    progress6,
+    progress7,
+    progress8,
+    progress9,
+    nextButton,
+    back,
+    dot0,
+    branch0,
+    dot1,
+    branch1,
+    dot2,
+    branch2,
+    dot3,
+    branch3,
+    dot4,
+    branch4
+  ],
+
+  logo = asset {
+    left: 72px,
+    top: 28px,
+    width: 130px,
+    height: 48px,
+    contents: jadeLockup,
+    sizing: .fit
+  }
+
+  source = text {
+    left: 1124px,
+    top: 42px,
+    fill: colors.site.ink,
+    contents: "GitHub ↗",
+    font-size: 16,
+    font-family: "Geologica",
+    font-style: "Medium"
+  }
+
+  installButton = frame : buttons.siteButton {
+    left: 1230px,
+    top: 29px,
+    width: 138px,
+    height: 46px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+    fill[0].color: colors.site.paprika,
+
+    buttonLabel {
+      contents: "Install Jade",
+      font-size: 16
+    }
+  }
+
+  stones = asset {
+    left: 734px,
+    top: 149px,
+    width: 619px,
+    height: 490px,
+    contents: arc0Art,
+    sizing: .fit
+  }
+
+  step = text {
+    left: 72px,
+    top: 194px,
+    fill: colors.site.install-accent,
+    contents: "01 / 10",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  rule = frame {
+    left: 153px,
+    top: 202px,
+    width: 36px,
+    height: 1px,
+    fill: colors.site.ink
+  }
+
+  chapter = text {
+    left: 205px,
+    top: 194px,
+    fill: colors.site.ink,
+    contents: "YOUR REPOS",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  headline = text {
+    left: 72px,
+    top: 236px,
+    fill: colors.site.midnight,
+    contents: "Riders can’t\nunlock bikes.",
+    font-size: 80,
+    font-family: "Geologica",
+    font-style: "Bold",
+    line-height: 1.04,
+    letter-spacing: -5%
+  }
+
+  lede = text {
+    left: 72px,
+    top: 427px,
+    width: 540px,
+    fill: colors.site.ink,
+    subrange: {
+      range: [84, 87],
+      font-size: 19.32,
+      font-family: "JetBrains Mono",
+      font-style: "Bold"
+    },
+    contents: "Let’s walk through an example. You’re redesigning a bike-share app’s ride screen in web when riders report that bikes won’t unlock. Leave your edits where they are.",
+    font-size: 21,
+    font-family: "Geologica",
+    font-style: "Regular",
+    line-height: 1.5
+  }
+
+  terminal = frame {
+    left: 72px,
+    top: 574px,
+    width: 540px,
+    height: 86px,
+    fill: rgb(9.8039%, 10.5882%, 22.3529%),
+    corner-radius: 8px
+  }
+
+  prompt = text {
+    left: 94px,
+    top: 593px,
+    fill: colors.site.prompt,
+    contents: "$",
+    font-size: 16,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  command = text {
+    left: 113px,
+    top: 593px,
+    fill: rgb(100%, 97.6471%, 93.3333%),
+    contents: "ls ~/code",
+    font-size: 16,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  result = text {
+    left: 94px,
+    top: 620px,
+    fill: rgb(74.902%, 76.4706%, 86.2745%),
+    contents: "api/   stations/   web/   worker/",
+    font-size: 16,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  separator = frame {
+    left: 72px,
+    top: 751px,
+    width: 1296px,
+    height: 1px,
+    fill: colors.site.line
+  }
+
+  hint = text {
+    left: 72px,
+    top: 792px,
+    fill: colors.site.ink,
+    contents: "Scroll to explore ↓",
+    font-size: 15,
+    font-family: "Geologica",
+    font-style: "Medium"
+  }
+
+  progress0 = frame {
+    left: 265px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.install-accent,
+    corner-radius: 2px
+  }
+
+  progress1 = frame {
+    left: 344px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress2 = frame {
+    left: 424px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress3 = frame {
+    left: 503px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress4 = frame {
+    left: 582px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress5 = frame {
+    left: 662px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress6 = frame {
+    left: 741px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress7 = frame {
+    left: 821px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress8 = frame {
+    left: 900px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress9 = frame {
+    left: 980px,
+    top: 799px,
+    width: 73px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  nextButton = frame : buttons.siteButton {
+    left: 1236px,
+    top: 774px,
+    width: 132px,
+    height: 54px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+    fill[0].color: colors.site.paprika,
+
+    buttonLabel {
+      contents: "Next →",
+      font-size: 16
+    }
+  }
+
+  back = text {
+    left: 1110px,
+    top: 792px,
+    opacity: 0.4,
+    fill: colors.site.ink,
+    contents: "← Previous",
+    font-size: 16,
+    font-family: "Geologica",
+    font-style: "SemiBold"
+  }
+
+  dot0 = text {
+    left: 1019px,
+    top: 671px,
+    fill: rgb(0%, 67.8431%, 50.9804%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch0 = text {
+    left: 1036px,
+    top: 671px,
+    fill: colors.site.workspace-main,
+    contents: "main",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot1 = text {
+    left: 908px,
+    top: 671px,
+    display: .none,
+    fill: rgb(96.0784%, 41.9608%, 26.2745%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch1 = text {
+    left: 925px,
+    top: 671px,
+    display: .none,
+    fill: colors.site.workspace-unlock,
+    contents: "unlock",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot2 = text {
+    left: 1010px,
+    top: 671px,
+    display: .none,
+    fill: rgb(58.0392%, 43.9216%, 100%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch2 = text {
+    left: 1027px,
+    top: 671px,
+    display: .none,
+    fill: colors.site.workspace-nearby,
+    contents: "nearby",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot3 = text {
+    left: 1096px,
+    top: 671px,
+    display: .none,
+    fill: rgb(93.7255%, 63.9216%, 14.1176%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch3 = text {
+    left: 1113px,
+    top: 671px,
+    display: .none,
+    fill: colors.site.workspace-map,
+    contents: "map",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot4 = text {
+    left: 1164px,
+    top: 671px,
+    display: .none,
+    fill: rgb(12.549%, 61.5686%, 86.6667%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch4 = text {
+    left: 1181px,
+    top: 671px,
+    display: .none,
+    fill: colors.site.workspace-receipts,
+    contents: "receipts",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+}
+
+export phone = frame {
+  left: 1550px,
+  top: 0px,
+  width: 390px,
+  height: 844px,
+  fill: colors.site.ivory,
+  children: [
+    logo,
+    source,
+    installButton,
+    stones,
+    step,
+    rule,
+    chapter,
+    headline,
+    lede,
+    terminal,
+    prompt,
+    command,
+    result,
+    separator,
+    progress0,
+    progress1,
+    progress2,
+    progress3,
+    progress4,
+    progress5,
+    progress6,
+    progress7,
+    progress8,
+    progress9,
+    nextButton,
+    back,
+    dot0,
+    branch0,
+    dot1,
+    branch1,
+    dot2,
+    branch2,
+    dot3,
+    branch3,
+    dot4,
+    branch4
+  ],
+
+  logo = asset {
+    left: 20px,
+    top: 16px,
+    width: 100px,
+    height: 37px,
+    contents: jadeLockup,
+    sizing: .fit
+  }
+
+  source = text {
+    left: 179px,
+    top: 25px,
+    fill: colors.site.ink,
+    contents: "GitHub ↗",
+    font-size: 14,
+    font-family: "Geologica",
+    font-style: "Medium"
+  }
+
+  installButton = frame : buttons.siteButton {
+    left: 260px,
+    top: 14px,
+    width: 111px,
+    height: 40px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+    fill[0].color: colors.site.paprika,
+
+    buttonLabel {
+      contents: "Install Jade",
+      font-size: 14
+    }
+  }
+
+  stones = asset {
+    left: 39px,
+    top: 98px,
+    width: 312px,
+    height: 247px,
+    contents: arc0Art,
+    sizing: .fit
+  }
+
+  step = text {
+    left: 20px,
+    top: 398px,
+    fill: colors.site.install-accent,
+    contents: "01 / 10",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  rule = frame {
+    left: 91px,
+    top: 406px,
+    width: 36px,
+    height: 1px,
+    fill: colors.site.ink
+  }
+
+  chapter = text {
+    left: 143px,
+    top: 398px,
+    fill: colors.site.ink,
+    contents: "YOUR REPOS",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  headline = text {
+    left: 20px,
+    top: 428px,
+    fill: colors.site.midnight,
+    contents: "Riders can’t\nunlock bikes.",
+    font-size: 43,
+    font-family: "Geologica",
+    font-style: "Bold",
+    line-height: 1.04,
+    letter-spacing: -5%
+  }
+
+  lede = text {
+    left: 20px,
+    top: 532px,
+    width: 351px,
+    fill: colors.site.ink,
+    subrange: {
+      range: [84, 87],
+      font-size: 14.72,
+      font-family: "JetBrains Mono",
+      font-style: "Bold"
+    },
+    contents: "Let’s walk through an example. You’re redesigning a bike-share app’s ride screen in web when riders report that bikes won’t unlock. Leave your edits where they are.",
+    font-size: 16,
+    font-family: "Geologica",
+    font-style: "Regular",
+    line-height: 1.4
+  }
+
+  terminal = frame {
+    left: 20px,
+    top: 658px,
+    width: 351px,
+    height: 71px,
+    fill: rgb(9.8039%, 10.5882%, 22.3529%),
+    corner-radius: 8px
+  }
+
+  prompt = text {
+    left: 34px,
+    top: 673px,
+    fill: colors.site.prompt,
+    contents: "$",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  command = text {
+    left: 50px,
+    top: 673px,
+    fill: rgb(100%, 97.6471%, 93.3333%),
+    contents: "ls ~/code",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  result = text {
+    left: 34px,
+    top: 696px,
+    fill: rgb(74.902%, 76.4706%, 86.2745%),
+    contents: "api/   stations/   web/   worker/",
+    font-size: 14,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  separator = frame {
+    left: 20px,
+    top: 773px,
+    width: 351px,
+    height: 1px,
+    fill: colors.site.line
+  }
+
+  progress0 = frame {
+    left: 20px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.install-accent,
+    corner-radius: 2px
+  }
+
+  progress1 = frame {
+    left: 34px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress2 = frame {
+    left: 48px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress3 = frame {
+    left: 63px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress4 = frame {
+    left: 77px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress5 = frame {
+    left: 91px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress6 = frame {
+    left: 106px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress7 = frame {
+    left: 120px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress8 = frame {
+    left: 134px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  progress9 = frame {
+    left: 149px,
+    top: 807px,
+    width: 11px,
+    height: 4px,
+    fill: colors.site.line,
+    corner-radius: 2px
+  }
+
+  nextButton = frame : buttons.siteButton {
+    left: 276px,
+    top: 786px,
+    width: 95px,
+    height: 46px,
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px,
+    fill[0].color: colors.site.paprika,
+
+    buttonLabel {
+      contents: "Next →",
+      font-size: 14
+    }
+  }
+
+  back = text {
+    left: 174px,
+    top: 800px,
+    opacity: 0.4,
+    fill: colors.site.ink,
+    contents: "← Previous",
+    font-size: 14,
+    font-family: "Geologica",
+    font-style: "SemiBold"
+  }
+
+  dot0 = text {
+    left: 172px,
+    top: 355px,
+    fill: rgb(0%, 67.8431%, 50.9804%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch0 = text {
+    left: 189px,
+    top: 355px,
+    fill: colors.site.workspace-main,
+    contents: "main",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot1 = text {
+    left: 78px,
+    top: 355px,
+    display: .none,
+    fill: rgb(96.0784%, 41.9608%, 26.2745%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch1 = text {
+    left: 95px,
+    top: 355px,
+    display: .none,
+    fill: colors.site.workspace-unlock,
+    contents: "unlock",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot2 = text {
+    left: 165px,
+    top: 355px,
+    display: .none,
+    fill: rgb(58.0392%, 43.9216%, 100%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch2 = text {
+    left: 182px,
+    top: 355px,
+    display: .none,
+    fill: colors.site.workspace-nearby,
+    contents: "nearby",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot3 = text {
+    left: 237px,
+    top: 355px,
+    display: .none,
+    fill: rgb(93.7255%, 63.9216%, 14.1176%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch3 = text {
+    left: 254px,
+    top: 355px,
+    display: .none,
+    fill: colors.site.workspace-map,
+    contents: "map",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+
+  dot4 = text {
+    left: 295px,
+    top: 355px,
+    display: .none,
+    fill: rgb(12.549%, 61.5686%, 86.6667%),
+    contents: "◆",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Regular"
+  }
+
+  branch4 = text {
+    left: 312px,
+    top: 355px,
+    display: .none,
+    fill: colors.site.workspace-receipts,
+    contents: "receipts",
+    font-size: 12,
+    font-family: "JetBrains Mono",
+    font-style: "Medium"
+  }
+}

@@ -1,0 +1,25 @@
+import "./site-colors.elyx" as base
+
+@context(appearance="dark")
+file {}
+
+export site = tokens : base.site {
+  workspace-main: rgb(36.0784%, 90.5882%, 74.902%),
+  workspace-unlock: rgb(100%, 59.6078%, 47.0588%),
+  workspace-nearby: rgb(75.6863%, 63.9216%, 100%),
+  workspace-map: rgb(100%, 79.2157%, 39.2157%),
+  workspace-receipts: rgb(45.8824%, 81.1765%, 100%),
+  clone: rgb(31.3726%, 34.1176%, 49.4118%),
+  end: rgb(19.6078%, 11.7647%, 16.4706%),
+  install-accent: rgb(100%, 60%, 45.8824%),
+  ivory: rgb(4.3137%, 5.4902%, 12.549%),
+  midnight: rgb(100%, 97.2549%, 93.3333%),
+  ink: rgb(89.0196%, 90.1961%, 96.0784%),
+  ink-soft: rgb(74.902%, 76.4706%, 86.2745%),
+  paper: rgb(6.6667%, 7.8431%, 16.0784%),
+  line: rgb(20.7843%, 22.3529%, 32.9412%),
+  deep: rgb(3.1373%, 4.3137%, 10.5882%),
+  deep-raised: rgb(15.6863%, 17.6471%, 30.5882%),
+  paprika: rgb(76.0784%, 23.1373%, 10.9804%),
+  emerald: rgb(9.0196%, 45.4902%, 40.3922%)
+}

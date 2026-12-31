@@ -1,0 +1,23 @@
+use "packages/site/design/fonts/Geologica.ttf"
+
+import "packages/site/design/tokens/site-colors.elyx" as colors
+
+// The site's main call to action.
+export siteButton = frame {
+  left: 0px,
+  top: 0px,
+  height: 56px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colors.site.deep,
+  corner-radius: 6px,
+  padding: [0px, 28px],
+  children: buttonLabel,
+
+  buttonLabel = text {
+    fill: colors.site.on-deep,
+    contents: "Install Jade",
+    font-size: 17,
+    font-family: "Geologica",
+    font-style: "SemiBold"
+  }
+}

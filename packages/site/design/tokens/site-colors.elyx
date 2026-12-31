@@ -1,0 +1,31 @@
+import "./site-colors-dark.elyx" as dark
+
+// Colors of the public site, taken from the logo's facets.
+@variants(dark.site)
+export site = tokens {
+  workspace-main: rgb(0%, 41.9608%, 31.7647%),
+  workspace-unlock: rgb(68.2353%, 21.5686%, 10.9804%),
+  workspace-nearby: rgb(39.6078%, 25.8824%, 74.5098%),
+  workspace-map: rgb(52.9412%, 32.9412%, 0%),
+  workspace-receipts: rgb(0%, 38.4314%, 59.6078%),
+  clone: rgb(18.8235%, 20%, 33.3333%),
+  end: rgb(100%, 87.451%, 79.2157%),
+  install-accent: rgb(71.7647%, 21.9608%, 10.9804%),
+  prompt: rgb(28.6275%, 87.451%, 69.8039%),
+  dark-mode: rgb(71.3726%, 63.9216%, 100%),
+  tile-ink: rgb(8.6275%, 9.4118%, 20%),
+  ivory: rgb(100%, 97.65%, 93.33%),
+  paprika: rgb(76.0784%, 23.1373%, 10.9804%),
+  midnight: rgb(10.1961%, 10.9804%, 23.1373%),
+  mint: rgb(45.8824%, 89.8039%, 75.6863%),
+  spring: rgb(13.7255%, 84.3137%, 61.9608%),
+  emerald: rgb(0%, 47.0588%, 37.2549%),
+  deep: rgb(9.8039%, 10.5882%, 22.3529%),
+  deep-raised: rgb(18.8235%, 20%, 33.3333%),
+  ink: rgb(1.9608%, 18.0392%, 15.2941%),
+  ink-soft: rgb(28.6275%, 28.6275%, 38.8235%),
+  paper: rgb(100%, 98.0392%, 94.902%),
+  line: rgb(87.0588%, 85.098%, 87.451%),
+  on-deep: rgb(93.7255%, 100%, 97.2549%),
+  on-deep-soft: rgb(81.5686%, 82.3529%, 92.549%)
+}

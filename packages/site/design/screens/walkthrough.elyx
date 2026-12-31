@@ -1,0 +1,2303 @@
+import "packages/site/design/assets/arc0.svg" as arc0Art
+import "packages/site/design/assets/arc1.svg" as arc1Art
+import "packages/site/design/assets/arc2.svg" as arc2Art
+import "packages/site/design/assets/arc3.svg" as arc3Art
+import "packages/site/design/assets/arc4.svg" as arc4Art
+import "packages/site/design/assets/merge6.svg" as merge6Art
+import "packages/site/design/assets/merge7.svg" as merge7Art
+import "packages/site/design/assets/merge8.svg" as merge8Art
+import "packages/site/design/components/walkthrough.elyx" as walk
+import "packages/site/design/tokens/site-colors.elyx" as colors
+import "docs/brand/jade-color-dark.svg" as darkLogo
+
+desktopRepos = frame : walk.desktop {
+  left: 0px,
+  top: 0px
+}
+
+@with-context(appearance="dark")
+desktopReposNight = frame : desktopRepos {
+  left: 1520px,
+  top: 0px,
+
+  stones {
+    contents: arc0Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopCheckout = frame : walk.desktop {
+  left: 0px,
+  top: 944px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [5, 11],
+    subrange[1].range: [24, 30],
+    subrange[1].fill[0].color: colors.site.workspace-unlock,
+    subrange[2].range: [52, 55],
+    subrange[3].range: [60, 63],
+    subrange[4].range: [119, 125],
+    subrange[4].fill[0].color: colors.site.workspace-unlock,
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[3].font-size: 19.32,
+    subrange[4].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[4].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    subrange[4].font-style: "Bold",
+    contents: "From ~/code, create the unlock workspace. Jade puts web and api side by side in one folder, each on a new branch named unlock."
+  }
+
+  command {
+    subrange[0].range: [9, 15],
+    subrange[0].fill[0].color: rgb(100%, 59.6078%, 47.0588%),
+    contents: "jade new unlock --apps web,api"
+  }
+
+  result {
+    subrange[0].range: [0, 6],
+    subrange[0].fill[0].color: rgb(100%, 59.6078%, 47.0588%),
+    contents: "unlock/  →  web  +  api"
+  }
+
+  dot0 {
+    left: 976px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 993px,
+    top: 671px
+  }
+
+  dot1 {
+    left: 1044px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 1061px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc1Art
+  }
+
+  step {
+    contents: "02 / 10"
+  }
+
+  chapter {
+    contents: "TWO REPOS"
+  }
+
+  headline {
+    contents: "One fix.\nTwo repos."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopCheckoutNight = frame : desktopCheckout {
+  left: 1520px,
+  top: 944px,
+
+  stones {
+    contents: arc1Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopSearch = frame : walk.desktop {
+  left: 0px,
+  top: 1888px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [28, 34],
+    subrange[0].fill[0].color: colors.site.workspace-unlock,
+    subrange[1].range: [88, 94],
+    subrange[1].fill[0].color: colors.site.workspace-nearby,
+    subrange[2].range: [119, 122],
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "While reviewers look at the unlock fix, try a better way to rank nearby docks. Create a nearby workspace with just the api repo."
+  }
+
+  command {
+    subrange[0].range: [9, 15],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "jade new nearby --apps api"
+  }
+
+  result {
+    subrange[0].range: [0, 6],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "nearby/  →  api"
+  }
+
+  dot0 {
+    left: 933px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 950px,
+    top: 671px
+  }
+
+  dot1 {
+    left: 1002px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 1018px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 1088px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 1105px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc2Art
+  }
+
+  step {
+    contents: "03 / 10"
+  }
+
+  chapter {
+    contents: "ONE REPO"
+  }
+
+  headline {
+    contents: "Start small\nduring review."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopSearchNight = frame : desktopSearch {
+  left: 1520px,
+  top: 1888px,
+
+  stones {
+    contents: arc2Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopExpand = frame : walk.desktop {
+  left: 0px,
+  top: 2832px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [27, 35],
+    subrange[1].range: [68, 76],
+    subrange[2].range: [81, 84],
+    subrange[3].range: [88, 94],
+    subrange[3].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[3].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    contents: "The new ranking works. Run jade new again with the same name to add stations and web to nearby. One crystal still represents all three repos."
+  }
+
+  command {
+    subrange[0].range: [9, 15],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "jade new nearby --apps stations,web"
+  }
+
+  result {
+    subrange[0].range: [0, 6],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "nearby/  →  api  +  stations  +  web"
+  }
+
+  dot0 {
+    left: 933px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 950px,
+    top: 671px
+  }
+
+  dot1 {
+    left: 1002px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 1018px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 1088px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 1105px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc2Art
+  }
+
+  step {
+    contents: "04 / 10"
+  }
+
+  chapter {
+    contents: "THREE REPOS"
+  }
+
+  headline {
+    contents: "Add two more\nrepos."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopExpandNight = frame : desktopExpand {
+  left: 1520px,
+  top: 2832px,
+
+  stones {
+    contents: arc2Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopCopy = frame : walk.desktop {
+  left: 0px,
+  top: 3776px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [9, 12],
+    subrange[0].fill[0].color: colors.site.workspace-map,
+    subrange[1].range: [27, 30],
+    subrange[2].range: [115, 121],
+    subrange[2].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "Create a map workspace for web. Open it in your coding agent to fix the blank map screen while you keep working in nearby."
+  }
+
+  command {
+    subrange[0].range: [9, 12],
+    subrange[0].fill[0].color: rgb(100%, 79.2157%, 39.2157%),
+    contents: "jade new map --apps web"
+  }
+
+  result {
+    subrange[0].range: [0, 3],
+    subrange[0].fill[0].color: rgb(100%, 79.2157%, 39.2157%),
+    contents: "map/  →  web"
+  }
+
+  dot0 {
+    left: 904px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 921px,
+    top: 671px
+  }
+
+  dot1 {
+    left: 972px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 989px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 1057px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 1074px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 1143px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 1160px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc3Art
+  }
+
+  step {
+    contents: "05 / 10"
+  }
+
+  chapter {
+    contents: "AN AGENT TASK"
+  }
+
+  headline {
+    contents: "Give an agent\nits own space."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopCopyNight = frame : desktopCopy {
+  left: 1520px,
+  top: 3776px,
+
+  stones {
+    contents: arc3Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopReceipts = frame : walk.desktop {
+  left: 0px,
+  top: 4720px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [35, 43],
+    subrange[0].fill[0].color: colors.site.workspace-receipts,
+    subrange[1].range: [53, 56],
+    subrange[2].range: [83, 89],
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "Customers get duplicate emails. In receipts, fix how api queues each email and how worker sends it. Your other workspaces stay untouched."
+  }
+
+  command {
+    subrange[0].range: [9, 17],
+    subrange[0].fill[0].color: rgb(45.8824%, 81.1765%, 100%),
+    contents: "jade new receipts --apps api,worker"
+  }
+
+  result {
+    subrange[0].range: [0, 8],
+    subrange[0].fill[0].color: rgb(45.8824%, 81.1765%, 100%),
+    contents: "receipts/  →  api  +  worker"
+  }
+
+  dot0 {
+    left: 852px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 869px,
+    top: 671px
+  }
+
+  dot1 {
+    left: 921px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 938px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 1006px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 1023px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 1092px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 1109px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot4 {
+    left: 1151px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch4 {
+    left: 1168px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc4Art
+  }
+
+  step {
+    contents: "06 / 10"
+  }
+
+  chapter {
+    contents: "PARALLEL WORK"
+  }
+
+  headline {
+    contents: "Stop duplicate\nreceipts."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopReceiptsNight = frame : desktopReceipts {
+  left: 1520px,
+  top: 4720px,
+
+  stones {
+    contents: arc4Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopCheckoutMerged = frame : walk.desktop {
+  left: 0px,
+  top: 5664px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [23, 29],
+    subrange[0].fill[0].color: colors.site.workspace-unlock,
+    subrange[1].range: [48, 54],
+    subrange[2].range: [88, 90],
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "Both pull requests for unlock have merged. From ~/code, remove the clean workspace. The -d flag also deletes branches Git confirms are merged."
+  }
+
+  command {
+    subrange[0].range: [22, 28],
+    subrange[0].fill[0].color: rgb(100%, 59.6078%, 47.0588%),
+    contents: "jade workspace remove unlock -d"
+  }
+
+  dot0 {
+    left: 895px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 912px,
+    top: 671px
+  }
+
+  dot2 {
+    left: 963px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 980px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 1049px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 1066px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot4 {
+    left: 1109px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch4 {
+    left: 1126px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: merge6Art
+  }
+
+  step {
+    contents: "07 / 10"
+  }
+
+  chapter {
+    contents: "UNLOCK MERGED"
+  }
+
+  headline {
+    contents: "Ship the fix.\nClear its space."
+  }
+
+  result {
+    contents: "3 workspaces left"
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopCheckoutMergedNight = frame : desktopCheckoutMerged {
+  left: 1520px,
+  top: 5664px,
+
+  stones {
+    contents: merge6Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopReceiptsMerged = frame : walk.desktop {
+  left: 0px,
+  top: 6608px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress7 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [13, 16],
+    subrange[1].range: [21, 27],
+    subrange[2].range: [48, 56],
+    subrange[2].fill[0].color: colors.site.workspace-receipts,
+    subrange[3].range: [89, 92],
+    subrange[4].range: [102, 108],
+    subrange[4].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[3].font-size: 19.32,
+    subrange[4].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[4].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    subrange[4].font-style: "Bold",
+    contents: "The fixes in api and worker have merged. Remove receipts to clean up both worktrees. The api files in nearby stay put."
+  }
+
+  command {
+    subrange[0].range: [22, 30],
+    subrange[0].fill[0].color: rgb(45.8824%, 81.1765%, 100%),
+    contents: "jade workspace remove receipts -d"
+  }
+
+  dot0 {
+    left: 946px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 963px,
+    top: 671px
+  }
+
+  dot2 {
+    left: 1014px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 1031px,
+    top: 671px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 1100px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 1117px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: merge7Art
+  }
+
+  step {
+    contents: "08 / 10"
+  }
+
+  chapter {
+    contents: "RECEIPTS MERGED"
+  }
+
+  headline {
+    contents: "Clean up both\nrepos at once."
+  }
+
+  result {
+    contents: "2 workspaces left"
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopReceiptsMergedNight = frame : desktopReceiptsMerged {
+  left: 1520px,
+  top: 6608px,
+
+  stones {
+    contents: merge7Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopCopyMerged = frame : walk.desktop {
+  left: 0px,
+  top: 7552px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress7 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress8 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [34, 37],
+    subrange[1].range: [50, 53],
+    subrange[1].fill[0].color: colors.site.workspace-map,
+    subrange[2].range: [104, 110],
+    subrange[2].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "You’ve merged the agent’s edit in web. Remove the map workspace. Your original redesign and the work in nearby are still there."
+  }
+
+  command {
+    subrange[0].range: [22, 25],
+    subrange[0].fill[0].color: rgb(100%, 79.2157%, 39.2157%),
+    contents: "jade workspace remove map -d"
+  }
+
+  dot0 {
+    left: 976px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 993px,
+    top: 671px
+  }
+
+  dot2 {
+    left: 1045px,
+    top: 671px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 1062px,
+    top: 671px,
+    display: .visible
+  }
+
+  stones {
+    contents: merge8Art
+  }
+
+  step {
+    contents: "09 / 10"
+  }
+
+  chapter {
+    contents: "MAP MERGED"
+  }
+
+  headline {
+    contents: "Wrap up the\nagent’s work."
+  }
+
+  result {
+    contents: "1 workspace left"
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopCopyMergedNight = frame : desktopCopyMerged {
+  left: 1520px,
+  top: 7552px,
+
+  stones {
+    contents: merge8Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+desktopSearchMerged = frame : walk.desktop {
+  left: 0px,
+  top: 8496px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress7 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress8 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress9 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [15, 18],
+    subrange[1].range: [20, 28],
+    subrange[2].range: [33, 36],
+    subrange[3].range: [57, 63],
+    subrange[3].fill[0].color: colors.site.workspace-nearby,
+    subrange[4].range: [92, 95],
+    subrange[0].font-size: 19.32,
+    subrange[1].font-size: 19.32,
+    subrange[2].font-size: 19.32,
+    subrange[3].font-size: 19.32,
+    subrange[4].font-size: 19.32,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[4].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    subrange[4].font-style: "Bold",
+    contents: "The changes in api, stations and web have merged. Remove nearby and return to your original web folder. Your local edits are waiting for you."
+  }
+
+  command {
+    subrange[0].range: [22, 28],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "jade workspace remove nearby -d"
+  }
+
+  dot0 {
+    left: 1019px,
+    top: 671px
+  }
+
+  branch0 {
+    left: 1036px,
+    top: 671px
+  }
+
+  step {
+    contents: "10 / 10"
+  }
+
+  chapter {
+    contents: "NEARBY MERGED"
+  }
+
+  headline {
+    contents: "Back to your\nredesign."
+  }
+
+  result {
+    contents: "0 workspaces left"
+  }
+
+  nextButton {
+    buttonLabel {
+      contents: "Replay ↻"
+    }
+  }
+
+  hint {
+    contents: "Scroll up to revisit ↑"
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+desktopSearchMergedNight = frame : desktopSearchMerged {
+  left: 1520px,
+  top: 8496px,
+
+  stones {
+    contents: arc0Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneRepos = frame : walk.phone {
+  left: 3060px,
+  top: 0px
+}
+
+@with-context(appearance="dark")
+phoneReposNight = frame : phoneRepos {
+  left: 3530px,
+  top: 0px,
+
+  stones {
+    contents: arc0Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneCheckout = frame : walk.phone {
+  left: 3060px,
+  top: 944px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [5, 11],
+    subrange[1].range: [24, 30],
+    subrange[1].fill[0].color: colors.site.workspace-unlock,
+    subrange[2].range: [52, 55],
+    subrange[3].range: [60, 63],
+    subrange[4].range: [119, 125],
+    subrange[4].fill[0].color: colors.site.workspace-unlock,
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[3].font-size: 14.72,
+    subrange[4].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[4].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    subrange[4].font-style: "Bold",
+    contents: "From ~/code, create the unlock workspace. Jade puts web and api side by side in one folder, each on a new branch named unlock."
+  }
+
+  command {
+    subrange[0].range: [9, 15],
+    subrange[0].fill[0].color: rgb(100%, 59.6078%, 47.0588%),
+    contents: "jade new unlock --apps web,api"
+  }
+
+  result {
+    subrange[0].range: [0, 6],
+    subrange[0].fill[0].color: rgb(100%, 59.6078%, 47.0588%),
+    contents: "unlock/  →  web  +  api"
+  }
+
+  dot0 {
+    left: 137px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 154px,
+    top: 355px
+  }
+
+  dot1 {
+    left: 195px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 212px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc1Art
+  }
+
+  step {
+    contents: "02 / 10"
+  }
+
+  chapter {
+    contents: "TWO REPOS"
+  }
+
+  headline {
+    contents: "One fix.\nTwo repos."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneCheckoutNight = frame : phoneCheckout {
+  left: 3530px,
+  top: 944px,
+
+  stones {
+    contents: arc1Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneSearch = frame : walk.phone {
+  left: 3060px,
+  top: 1888px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [28, 34],
+    subrange[0].fill[0].color: colors.site.workspace-unlock,
+    subrange[1].range: [88, 94],
+    subrange[1].fill[0].color: colors.site.workspace-nearby,
+    subrange[2].range: [119, 122],
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "While reviewers look at the unlock fix, try a better way to rank nearby docks. Create a nearby workspace with just the api repo."
+  }
+
+  command {
+    subrange[0].range: [9, 15],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "jade new nearby --apps api"
+  }
+
+  result {
+    subrange[0].range: [0, 6],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "nearby/  →  api"
+  }
+
+  dot0 {
+    left: 101px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 118px,
+    top: 355px
+  }
+
+  dot1 {
+    left: 158px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 176px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 229px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 246px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc2Art
+  }
+
+  step {
+    contents: "03 / 10"
+  }
+
+  chapter {
+    contents: "ONE REPO"
+  }
+
+  headline {
+    contents: "Start small\nduring review."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneSearchNight = frame : phoneSearch {
+  left: 3530px,
+  top: 1888px,
+
+  stones {
+    contents: arc2Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneExpand = frame : walk.phone {
+  left: 3060px,
+  top: 2832px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [27, 35],
+    subrange[1].range: [68, 76],
+    subrange[2].range: [81, 84],
+    subrange[3].range: [88, 94],
+    subrange[3].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[3].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    contents: "The new ranking works. Run jade new again with the same name to add stations and web to nearby. One crystal still represents all three repos."
+  }
+
+  command {
+    subrange[0].range: [9, 15],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "jade new nearby --apps stations,web"
+  }
+
+  result {
+    subrange[0].range: [0, 6],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "nearby/  →  api  +  stations  +  web"
+  }
+
+  dot0 {
+    left: 101px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 118px,
+    top: 355px
+  }
+
+  dot1 {
+    left: 158px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 176px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 229px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 246px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc2Art
+  }
+
+  step {
+    contents: "04 / 10"
+  }
+
+  chapter {
+    contents: "THREE REPOS"
+  }
+
+  headline {
+    contents: "Add two more\nrepos."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneExpandNight = frame : phoneExpand {
+  left: 3530px,
+  top: 2832px,
+
+  stones {
+    contents: arc2Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneCopy = frame : walk.phone {
+  left: 3060px,
+  top: 3776px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [9, 12],
+    subrange[0].fill[0].color: colors.site.workspace-map,
+    subrange[1].range: [27, 30],
+    subrange[2].range: [115, 121],
+    subrange[2].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "Create a map workspace for web. Open it in your coding agent to fix the blank map screen while you keep working in nearby."
+  }
+
+  command {
+    subrange[0].range: [9, 12],
+    subrange[0].fill[0].color: rgb(100%, 79.2157%, 39.2157%),
+    contents: "jade new map --apps web"
+  }
+
+  result {
+    subrange[0].range: [0, 3],
+    subrange[0].fill[0].color: rgb(100%, 79.2157%, 39.2157%),
+    contents: "map/  →  web"
+  }
+
+  dot0 {
+    left: 77px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 94px,
+    top: 355px
+  }
+
+  dot1 {
+    left: 135px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 152px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 204px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 221px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 276px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 293px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc3Art
+  }
+
+  step {
+    contents: "05 / 10"
+  }
+
+  chapter {
+    contents: "AN AGENT TASK"
+  }
+
+  headline {
+    contents: "Give an agent\nits own space."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneCopyNight = frame : phoneCopy {
+  left: 3530px,
+  top: 3776px,
+
+  stones {
+    contents: arc3Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneReceipts = frame : walk.phone {
+  left: 3060px,
+  top: 4720px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [35, 43],
+    subrange[0].fill[0].color: colors.site.workspace-receipts,
+    subrange[1].range: [53, 56],
+    subrange[2].range: [83, 89],
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "Customers get duplicate emails. In receipts, fix how api queues each email and how worker sends it. Your other workspaces stay untouched."
+  }
+
+  command {
+    subrange[0].range: [9, 17],
+    subrange[0].fill[0].color: rgb(45.8824%, 81.1765%, 100%),
+    contents: "jade new receipts --apps api,worker"
+  }
+
+  result {
+    subrange[0].range: [0, 8],
+    subrange[0].fill[0].color: rgb(45.8824%, 81.1765%, 100%),
+    contents: "receipts/  →  api  +  worker"
+  }
+
+  dot0 {
+    left: 33px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 50px,
+    top: 355px
+  }
+
+  dot1 {
+    left: 91px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch1 {
+    left: 108px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot2 {
+    left: 161px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 178px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 233px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 250px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot4 {
+    left: 282px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch4 {
+    left: 299px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: arc4Art
+  }
+
+  step {
+    contents: "06 / 10"
+  }
+
+  chapter {
+    contents: "PARALLEL WORK"
+  }
+
+  headline {
+    contents: "Stop duplicate\nreceipts."
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneReceiptsNight = frame : phoneReceipts {
+  left: 3530px,
+  top: 4720px,
+
+  stones {
+    contents: arc4Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneCheckoutMerged = frame : walk.phone {
+  left: 3060px,
+  top: 5664px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [23, 29],
+    subrange[0].fill[0].color: colors.site.workspace-unlock,
+    subrange[1].range: [48, 54],
+    subrange[2].range: [88, 90],
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "Both pull requests for unlock have merged. From ~/code, remove the clean workspace. The -d flag also deletes branches Git confirms are merged."
+  }
+
+  command {
+    subrange[0].range: [22, 28],
+    subrange[0].fill[0].color: rgb(100%, 59.6078%, 47.0588%),
+    contents: "jade workspace remove unlock -d"
+  }
+
+  dot0 {
+    left: 68px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 85px,
+    top: 355px
+  }
+
+  dot2 {
+    left: 126px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 143px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 198px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 215px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot4 {
+    left: 248px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch4 {
+    left: 265px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: merge6Art
+  }
+
+  step {
+    contents: "07 / 10"
+  }
+
+  chapter {
+    contents: "UNLOCK MERGED"
+  }
+
+  headline {
+    contents: "Ship the fix.\nClear its space."
+  }
+
+  result {
+    contents: "3 workspaces left"
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneCheckoutMergedNight = frame : phoneCheckoutMerged {
+  left: 3530px,
+  top: 5664px,
+
+  stones {
+    contents: merge6Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneReceiptsMerged = frame : walk.phone {
+  left: 3060px,
+  top: 6608px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress7 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [13, 16],
+    subrange[1].range: [21, 27],
+    subrange[2].range: [48, 56],
+    subrange[2].fill[0].color: colors.site.workspace-receipts,
+    subrange[3].range: [89, 92],
+    subrange[4].range: [102, 108],
+    subrange[4].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[3].font-size: 14.72,
+    subrange[4].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[4].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    subrange[4].font-style: "Bold",
+    contents: "The fixes in api and worker have merged. Remove receipts to clean up both worktrees. The api files in nearby stay put."
+  }
+
+  command {
+    subrange[0].range: [22, 30],
+    subrange[0].fill[0].color: rgb(45.8824%, 81.1765%, 100%),
+    contents: "jade workspace remove receipts -d"
+  }
+
+  dot0 {
+    left: 111px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 128px,
+    top: 355px
+  }
+
+  dot2 {
+    left: 169px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 186px,
+    top: 355px,
+    display: .visible
+  }
+
+  dot3 {
+    left: 241px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch3 {
+    left: 258px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: merge7Art
+  }
+
+  step {
+    contents: "08 / 10"
+  }
+
+  chapter {
+    contents: "RECEIPTS MERGED"
+  }
+
+  headline {
+    contents: "Clean up both\nrepos at once."
+  }
+
+  result {
+    contents: "2 workspaces left"
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneReceiptsMergedNight = frame : phoneReceiptsMerged {
+  left: 3530px,
+  top: 6608px,
+
+  stones {
+    contents: merge7Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneCopyMerged = frame : walk.phone {
+  left: 3060px,
+  top: 7552px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress7 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress8 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [34, 37],
+    subrange[1].range: [50, 53],
+    subrange[1].fill[0].color: colors.site.workspace-map,
+    subrange[2].range: [104, 110],
+    subrange[2].fill[0].color: colors.site.workspace-nearby,
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    contents: "You’ve merged the agent’s edit in web. Remove the map workspace. Your original redesign and the work in nearby are still there."
+  }
+
+  command {
+    subrange[0].range: [22, 25],
+    subrange[0].fill[0].color: rgb(100%, 79.2157%, 39.2157%),
+    contents: "jade workspace remove map -d"
+  }
+
+  dot0 {
+    left: 136px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 153px,
+    top: 355px
+  }
+
+  dot2 {
+    left: 194px,
+    top: 355px,
+    display: .visible
+  }
+
+  branch2 {
+    left: 211px,
+    top: 355px,
+    display: .visible
+  }
+
+  stones {
+    contents: merge8Art
+  }
+
+  step {
+    contents: "09 / 10"
+  }
+
+  chapter {
+    contents: "MAP MERGED"
+  }
+
+  headline {
+    contents: "Wrap up the\nagent’s work."
+  }
+
+  result {
+    contents: "1 workspace left"
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneCopyMergedNight = frame : phoneCopyMerged {
+  left: 3530px,
+  top: 7552px,
+
+  stones {
+    contents: merge8Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}
+
+phoneSearchMerged = frame : walk.phone {
+  left: 3060px,
+  top: 8496px,
+
+  progress1 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress2 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress3 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress4 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress5 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress6 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress7 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress8 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  progress9 {
+    fill[0].color: colors.site.install-accent
+  }
+
+  lede {
+    subrange[0].range: [15, 18],
+    subrange[1].range: [20, 28],
+    subrange[2].range: [33, 36],
+    subrange[3].range: [57, 63],
+    subrange[3].fill[0].color: colors.site.workspace-nearby,
+    subrange[4].range: [92, 95],
+    subrange[0].font-size: 14.72,
+    subrange[1].font-size: 14.72,
+    subrange[2].font-size: 14.72,
+    subrange[3].font-size: 14.72,
+    subrange[4].font-size: 14.72,
+    subrange[0].font-family: "JetBrains Mono",
+    subrange[1].font-family: "JetBrains Mono",
+    subrange[2].font-family: "JetBrains Mono",
+    subrange[3].font-family: "JetBrains Mono",
+    subrange[4].font-family: "JetBrains Mono",
+    subrange[0].font-style: "Bold",
+    subrange[1].font-style: "Bold",
+    subrange[2].font-style: "Bold",
+    subrange[3].font-style: "Bold",
+    subrange[4].font-style: "Bold",
+    contents: "The changes in api, stations and web have merged. Remove nearby and return to your original web folder. Your local edits are waiting for you."
+  }
+
+  command {
+    subrange[0].range: [22, 28],
+    subrange[0].fill[0].color: rgb(75.6863%, 63.9216%, 100%),
+    contents: "jade workspace remove nearby -d"
+  }
+
+  dot0 {
+    left: 172px,
+    top: 355px
+  }
+
+  branch0 {
+    left: 189px,
+    top: 355px
+  }
+
+  step {
+    contents: "10 / 10"
+  }
+
+  chapter {
+    contents: "NEARBY MERGED"
+  }
+
+  headline {
+    contents: "Back to your\nredesign."
+  }
+
+  result {
+    contents: "0 workspaces left"
+  }
+
+  nextButton {
+    buttonLabel {
+      contents: "Replay ↻"
+    }
+  }
+
+  back {
+    opacity: 1
+  }
+}
+
+@with-context(appearance="dark")
+phoneSearchMergedNight = frame : phoneSearchMerged {
+  left: 3530px,
+  top: 8496px,
+
+  stones {
+    contents: arc0Art
+  }
+
+  logo {
+    contents: darkLogo
+  }
+}

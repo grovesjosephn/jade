@@ -1,0 +1,667 @@
+@font-face {
+  font-family: Geologica;
+  src: url(./design/fonts/Geologica.ttf);
+  font-display: swap;
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url(./design/fonts/JetBrainsMono.ttf);
+  font-display: swap;
+  font-weight: 100 800;
+}
+
+:root {
+  --emerald: rgb(0 120 95);
+  --ink: rgb(5 46 39);
+  --paper: rgb(243 251 247);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  background: #fff9ee;
+  color: var(--ink);
+  font-family: Geologica, sans-serif;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.stage {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+.field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hero {
+  position: relative;
+  max-width: 1440px;
+  margin: auto;
+  padding-inline: 5%;
+}
+nav {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 28px 0;
+}
+nav img {
+  display: block;
+  width: 130px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  height: 54px;
+  padding-inline: 24px;
+  background: #c23b1c;
+  color: #fff9ee;
+  font-weight: 600;
+}
+.install {
+  height: 46px;
+}
+.walkthrough {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  min-height: 0;
+  padding: 18px 0;
+}
+.copy {
+  min-width: 0;
+}
+.eyebrow,
+figcaption {
+  display: flex;
+  align-items: center;
+  font:
+    500 14px 'JetBrains Mono',
+    monospace;
+}
+.eyebrow {
+  gap: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#step {
+  color: var(--install-accent);
+}
+#chapter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+#chapter::before {
+  content: '';
+  width: 36px;
+  height: 1px;
+  background: currentColor;
+}
+h1 {
+  white-space: pre-line;
+  font-size: min(5.65vw, 9.5dvh, 80px);
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  color: var(--heading);
+  margin-block: 24px;
+}
+.lede {
+  font-size: clamp(17px, 1.45vw, 21px);
+  line-height: 1.5;
+  max-width: min(94%, 540px);
+  min-height: 6em;
+}
+.lede code {
+  font:
+    700 0.92em/1 'JetBrains Mono',
+    monospace;
+  white-space: nowrap;
+}
+.lede code,
+figcaption span {
+  color: var(--workspace, inherit);
+}
+@media (prefers-color-scheme: dark) {
+  .lede code,
+  figcaption span {
+    color: var(--workspace-dark, inherit);
+  }
+}
+.terminal span {
+  color: var(--workspace-dark);
+}
+/* The hero's buttons and the terminal share one place, so neither moves the layout. */
+.slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 22px;
+}
+.slot > * {
+  grid-area: 1 / 1;
+}
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 12px;
+}
+.stage:not(.intro) .start,
+.intro :is(.terminal, figcaption, #back, #next) {
+  visibility: hidden;
+}
+.intro :is(#back, #next) {
+  opacity: 0;
+}
+.intro #step,
+.intro #chapter::before {
+  display: none;
+}
+.terminal {
+  background: #191b39;
+  color: #fff9ee;
+  padding: 16px 22px;
+  max-width: min(96%, 540px);
+  border-radius: 8px;
+}
+.terminal code,
+.terminal samp {
+  display: block;
+  font:
+    500 16px/1.7 'JetBrains Mono',
+    monospace;
+  white-space: pre-wrap;
+}
+.terminal code::before {
+  content: '$ ';
+  color: #49dfb2;
+}
+.terminal samp {
+  color: #bfc3dc;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-weight: 600;
+}
+#back {
+  height: 44px;
+  white-space: nowrap;
+}
+
+figure {
+  min-width: 0;
+}
+.kite {
+  width: min(100%, 72dvh);
+  margin: auto;
+  display: block;
+  aspect-ratio: 158/125;
+}
+figcaption {
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: 8px 18px;
+  min-height: 52px;
+  margin-top: 16px;
+}
+figcaption span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+figcaption span::before {
+  content: '';
+  height: 12px;
+  width: 9px;
+  background: var(--stone);
+  clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%);
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    background: #0b0e20;
+    color: #e3e6f5;
+  }
+  .brand {
+    content: url(/brand/jade-color-dark.svg);
+  }
+}
+:root {
+  color-scheme: light dark;
+  --surface: #fffaf2;
+  --heading: #1a1c3b;
+
+  --line: #ded9df;
+  --install-accent: #b7381c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #111429;
+    --heading: #fff8ee;
+    --line: #353954;
+    --install-accent: #ff9975;
+  }
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+
+.button:hover {
+  background: #a92c10;
+}
+/* A button's own text is too pale to outline it against the page. */
+.button:focus-visible {
+  outline-color: var(--heading);
+}
+.secondary {
+  background: var(--surface);
+  color: var(--heading);
+  border: 1px solid currentColor;
+}
+.secondary:hover {
+  background: var(--line);
+}
+html {
+  overscroll-behavior-y: none;
+}
+.hero {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+.source {
+  margin-left: auto;
+  font-weight: 500;
+}
+.terminal code,
+.terminal samp {
+  font-size: clamp(13px, 1.18vw, 16px);
+  overflow-wrap: anywhere;
+}
+.actions {
+  position: relative;
+  margin: 0;
+  padding: 22px 0 32px;
+  border-top: 1px solid var(--line);
+}
+.hint {
+  font-size: 15px;
+  font-weight: 500;
+}
+.track {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  margin: 0 2vw;
+}
+.track i {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.track .filled {
+  background: var(--install-accent);
+}
+#next {
+  min-width: 132px;
+}
+#back:hover,
+.source:hover,
+dialog a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+dialog {
+  margin: auto;
+  border: none;
+  color: var(--heading);
+  background: var(--surface);
+  border-radius: 14px;
+  width: min(90%, 640px);
+  padding: clamp(20px, 5vw, 40px);
+}
+dialog::backdrop {
+  background: #05051abb;
+}
+dialog button {
+  float: right;
+  font-size: 28px;
+  width: 40px;
+  height: 40px;
+}
+dialog h2 {
+  font-size: 32px;
+  margin-bottom: 16px;
+}
+dialog pre {
+  color: #fff9ee;
+  background: #191b39;
+  padding: 20px;
+  border-radius: 8px;
+  margin: 24px auto;
+  overflow: auto;
+}
+dialog code {
+  font:
+    14px/1.8 'JetBrains Mono',
+    monospace;
+}
+/* Between steps only the text is snapshotted: with the root left out, the
+   canvases stay live. */
+:root {
+  view-transition-name: none;
+  --rise: 16px;
+}
+:root[data-direction='back'] {
+  --rise: -16px;
+}
+.eyebrow {
+  view-transition-name: eyebrow;
+}
+h1 {
+  view-transition-name: headline;
+}
+.lede {
+  view-transition-name: lede;
+}
+.slot {
+  view-transition-name: slot;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* The old text is gone before the new arrives, so the two never read at once. */
+::view-transition-old(eyebrow),
+::view-transition-old(headline),
+::view-transition-old(lede),
+::view-transition-old(slot) {
+  animation: leave 100ms ease-out both;
+}
+::view-transition-new(eyebrow),
+::view-transition-new(headline),
+::view-transition-new(lede),
+::view-transition-new(slot) {
+  animation: arrive 270ms cubic-bezier(0.2, 0.7, 0.2, 1) 80ms both;
+}
+::view-transition-new(headline) {
+  animation-delay: 120ms;
+}
+::view-transition-new(lede) {
+  animation-delay: 150ms;
+}
+::view-transition-new(slot) {
+  animation-delay: 180ms;
+}
+/* A workspace label that leaves makes way before the others glide over. */
+::view-transition-old(*):only-child {
+  animation-duration: 100ms;
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--rise));
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--rise);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track i {
+    transition: background-color 0.3s;
+  }
+  /* On a phone the hint trades places with Previous and Next, so what leaves is
+     gone before the other arrives. */
+  #back,
+  #next,
+  .hint {
+    transition: opacity 0.25s 0.1s;
+  }
+  /* Leaving, they turn hidden once faded; arriving, they show at once. */
+  .intro :is(#back, #next),
+  .stage:not(.intro) .hint {
+    transition:
+      opacity 0.1s,
+      visibility 0s 0.1s;
+  }
+}
+@media (max-width: 900px), (max-height: 755px) {
+  nav {
+    gap: 16px;
+    padding: 14px 0;
+  }
+  nav img {
+    width: 100px;
+  }
+  .install {
+    height: 40px;
+    padding-inline: 16px;
+  }
+  .actions {
+    padding: 12px 0;
+    gap: 14px;
+  }
+  .actions .button,
+  .start .button {
+    height: 46px;
+  }
+  h1 {
+    margin-block: 14px;
+  }
+  .lede {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .slot {
+    margin-top: 14px;
+  }
+  .terminal {
+    padding: 12px 14px;
+  }
+}
+@media (max-width: 800px) and (orientation: portrait), (max-width: 620px) {
+  nav {
+    font-size: 14px;
+  }
+  .walkthrough {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: center;
+    gap: 2dvh;
+    padding: 0 0 14px;
+  }
+  .copy,
+  figure {
+    width: min(100%, 510px);
+  }
+  .kite {
+    width: min(88vw, 37dvh, 420px);
+  }
+  figcaption {
+    font-size: 12px;
+    gap: 4px 12px;
+    min-height: 36px;
+    margin: 0;
+  }
+  .eyebrow {
+    font-size: 12px;
+  }
+  h1 {
+    font-size: min(11vw, 5.7dvh, 58px);
+  }
+  .lede {
+    max-width: none;
+    min-height: 7em;
+  }
+  .terminal {
+    max-width: none;
+  }
+  .terminal code,
+  .terminal samp {
+    font-size: min(3.55vw, 15px);
+  }
+  /* The hero has no Previous or Next, so the hint takes their place. */
+  .hint {
+    position: absolute;
+    right: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+  .intro .hint {
+    opacity: 1;
+    visibility: visible;
+  }
+  .track {
+    margin: 0;
+    gap: 3px;
+  }
+  .actions {
+    font-size: 14px;
+  }
+  #next {
+    min-width: 95px;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 620px) and (max-height: 740px) {
+  nav {
+    padding: 6px 0;
+    gap: 10px;
+    font-size: 13px;
+  }
+  nav img {
+    width: 82px;
+  }
+  .install {
+    padding-inline: 12px;
+    height: 36px;
+  }
+  .walkthrough {
+    gap: 5px;
+    padding-bottom: 6px;
+  }
+  .kite {
+    width: 26dvh;
+  }
+  .lede {
+    font-size: 14px;
+    line-height: 1.32;
+    min-height: 6.6em;
+  }
+  h1 {
+    margin-block: 8px;
+  }
+  .slot {
+    margin-top: 8px;
+  }
+  .start {
+    gap: 8px;
+  }
+  .start .button {
+    height: 36px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+  .terminal {
+    padding: 8px 10px;
+  }
+  .actions {
+    padding: 6px 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  nav {
+    padding: 4px 0;
+  }
+  .walkthrough {
+    padding: 6px 0;
+  }
+  h1 {
+    font-size: min(4.8vw, 8dvh);
+    margin-block: 6px;
+  }
+  .lede {
+    font-size: 13px;
+    min-height: 0;
+  }
+  .slot {
+    margin-top: 6px;
+  }
+  .start {
+    gap: 8px;
+  }
+  .start .button {
+    height: 34px;
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+  .terminal {
+    padding: 6px 10px;
+  }
+  .terminal code,
+  .terminal samp {
+    font-size: 11px;
+  }
+  .actions {
+    padding: 4px 0;
+  }
+  figcaption {
+    font-size: 11px;
+    margin-top: 0;
+    min-height: 36px;
+  }
+  .kite {
+    width: min(100%, 58dvh);
+  }
+}
+
+@media (min-width: 801px) and (max-height: 610px) {
+  .kite {
+    width: min(100%, 60dvh);
+  }
+  .walkthrough {
+    padding-block: 4px;
+  }
+}
+@media (min-width: 621px) and (max-width: 800px) and (orientation: landscape) {
+  .terminal code,
+  .terminal samp {
+    font-size: 10px;
+  }
+  .lede {
+    font-size: 14px;
+  }
+}
